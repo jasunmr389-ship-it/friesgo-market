@@ -11,7 +11,7 @@
 //   - ENG03: Auth-proxied attachments (zero unauthenticated presigned URLs; immediate 401 on session revoke)
 
 import { requireAuth, resolveTenantContext, runIdempotentOperation } from "../auth.js";
-import { base64ToBytes, bytesToBase64, hashPassword, randomHex, randomId, sha256Hex } from "../crypto.js";
+import { base64ToBytes, bytesToBase64, hashPassword, randomHex, randomId, sha256Hex, validatePasswordStrength } from "../crypto.js";
 import { formatMinor, getCurrencySpec, parseExactSafeIntBigInt } from "../money.js";
 import {
   addDaysIso,
@@ -82,6 +82,39 @@ function isManagerRole(ctx) {
 
 function isInternalRole(ctx) {
   return ctx.role === "super_admin" || ctx.role === "manager" || ctx.role === "staff";
+}
+
+// A4 / S02: Strictly verify an assignee belongs to orgId as an active member;
+// legacy main-org internal fallback ONLY applies when the employee has ZERO org_memberships rows of any status
+// (never allowing an independent_trial Org B user or disabled-membership partner to receive main-org leads!).
+async function isValidActiveOrgAssignee(db, orgId, employeeId) {
+  const cleanEmpId = String(employeeId || "").trim();
+  if (!cleanEmpId) return false;
+  const targetMem = await db
+    .prepare(
+      `SELECT m.employee_id
+       FROM org_memberships m
+       JOIN employees e ON e.id = m.employee_id
+       WHERE m.org_id = ? AND m.employee_id = ? AND m.status = 'active' AND e.status = 'active'
+       LIMIT 1`
+    )
+    .bind(orgId, cleanEmpId)
+    .first();
+  if (targetMem) return true;
+  if (orgId === "org_friesgo_main") {
+    const legacyEmp = await db
+      .prepare(
+        `SELECT e.id
+         FROM employees e
+         WHERE e.id = ? AND e.status = 'active' AND e.role IN ('super_admin','manager','staff')
+           AND NOT EXISTS (SELECT 1 FROM org_memberships m WHERE m.employee_id = e.id)
+         LIMIT 1`
+      )
+      .bind(cleanEmpId)
+      .first();
+    return Boolean(legacyEmp);
+  }
+  return false;
 }
 
 function isPartnerRole(ctx) {
@@ -1054,6 +1087,13 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
     const appId = decodeURIComponent(appPatchMatch[1]);
     const existing = await env.DB.prepare("SELECT * FROM applications WHERE id = ?").bind(appId).first();
     if (!existing) return json({ ok: false, code: "APPLICATION_NOT_FOUND", error: "申请记录不存在" }, 404, cors);
+    if (existing.status === "active") {
+      return json(
+        { ok: false, code: "APPLICATION_ALREADY_ACTIVATED", error: "该入驻申请已完成正式激活，不可回退审核状态" },
+        409,
+        cors
+      );
+    }
     const body = await parseJsonBody(request, 16384);
     const allowedNext = new Set(["pending_review", "interviewing", "need_more_info", "approved", "rejected", "training", "closed"]);
     const nextStatus = String(body.status || existing.status).trim();
@@ -1067,7 +1107,7 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
       .prepare(
         `UPDATE applications
          SET status = ?, reviewer_id = ?, review_note = ?, quiz_score = ?, quiz_passed_at = ?, updated_at = ?
-         WHERE id = ?`
+         WHERE id = ? AND status != 'active'`
       )
       .bind(nextStatus, auth.actor.id, String(body.review_note ?? existing.review_note ?? "").slice(0, 500), quizScore, quizPassedAt, now, appId)
       .run();
@@ -1083,6 +1123,13 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
     const appId = decodeURIComponent(appActivateMatch[1]);
     const app = await env.DB.prepare("SELECT * FROM applications WHERE id = ?").bind(appId).first();
     if (!app) return json({ ok: false, code: "APPLICATION_NOT_FOUND", error: "申请记录不存在" }, 404, cors);
+    if (app.status === "active" || app.linked_employee_id || app.linked_membership_id) {
+      return json(
+        { ok: false, code: "APPLICATION_ALREADY_ACTIVATED", error: "该入驻申请已完成激活，不可重复激活" },
+        409,
+        cors
+      );
+    }
     if (!["approved", "training"].includes(app.status)) {
       return json(
         { ok: false, code: "ACTIVATION_REQUIRES_APPROVAL", error: "申请与激活严格分离：须先审核至 approved 或 training 状态方可正式激活" },
@@ -1092,13 +1139,20 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
     }
     const body = await parseJsonBody(request, 16384);
     const loginId = String(body.login_id || "").trim().toLowerCase();
-    const initialPassword = String(body.initial_password || `Fg${randomHex(4)}9!`).trim();
+    const hasCustomPwd = body.initial_password !== undefined && body.initial_password !== null && String(body.initial_password) !== "";
+    const initialPassword = hasCustomPwd ? String(body.initial_password).trim() : `Fg${randomHex(4)}9!`;
     if (!loginId || !/^[a-z0-9._-]{3,40}$/.test(loginId)) {
       return json({ ok: false, code: "INVALID_LOGIN_ID", error: "请指定合法的登录账号 login_id（3–40位字母/数字/._-）" }, 400, cors);
     }
+    if (hasCustomPwd) {
+      const pwdCheck = validatePasswordStrength(initialPassword);
+      if (!pwdCheck.ok) {
+        return json({ ok: false, code: "WEAK_PASSWORD", error: pwdCheck.error || "初始密码强度不足" }, 400, cors);
+      }
+    }
 
     const now = nowIso();
-    let empId = app.linked_employee_id;
+    const empId = randomId("emp");
     let targetOrgId = "org_friesgo_main";
     let memRole = "staff";
 
@@ -1107,38 +1161,6 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
     } else if (app.app_type === "tool_trial") {
       targetOrgId = randomId("org_trial");
       memRole = "independent_user";
-    }
-
-    if (!empId) {
-      const existsEmp = await env.DB.prepare("SELECT id FROM employees WHERE login_id = ?").bind(loginId).first();
-      if (existsEmp) {
-        return json({ ok: false, code: "LOGIN_ID_EXISTS", error: "该 login_id 已存在，请更换登录名" }, 409, cors);
-      }
-      empId = randomId("emp");
-      const pwdHash = await hashPassword(initialPassword, env.AUTH_PEPPER);
-      await env.DB
-        .prepare(
-          `INSERT INTO employees (id, login_id, display_name, role, status, pwd_hash, pwd_salt, pwd_iter, must_reset_pwd, gmaps_monthly_cap, created_at, updated_at)
-           VALUES (?, ?, ?, 'staff', 'active', ?, ?, ?, 1, 0, ?, ?)`
-        )
-        .bind(empId, loginId, app.applicant_name, pwdHash.hashHex, pwdHash.saltHex, pwdHash.iterations, now, now)
-        .run();
-    }
-
-    if (app.app_type === "tool_trial") {
-      await env.DB
-        .prepare(
-          `INSERT INTO orgs (id, org_type, name, status, settings_json, created_at, updated_at)
-           VALUES (?, 'independent_trial', ?, 'active', ?, ?, ?)`
-        )
-        .bind(
-          targetOrgId,
-          `${app.applicant_name} Independent Workspace`,
-          JSON.stringify({ trialOriginApplicationNo: app.application_no }),
-          now,
-          now
-        )
-        .run();
     }
 
     const membershipId = randomId("mem");
@@ -1151,24 +1173,100 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
         ? String(body.partner_approved_title || "Authorized Partner Contact").trim().slice(0, 120)
         : "";
 
-    await env.DB
-      .prepare(
-        `INSERT INTO org_memberships (
-           id, employee_id, org_id, role, partner_ref_code, partner_approved_title,
-           status, approved_by, activated_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
-      )
-      .bind(membershipId, empId, targetOrgId, memRole, partnerRefCode, partnerApprovedTitle, auth.actor.id, now, now, now)
-      .run();
+    const existsEmp = await env.DB.prepare("SELECT id FROM employees WHERE login_id = ?").bind(loginId).first();
+    if (existsEmp) {
+      return json({ ok: false, code: "LOGIN_ID_EXISTS", error: "该 login_id 已存在，请更换登录名" }, 409, cors);
+    }
+    if (partnerRefCode) {
+      const existsRef = await env.DB.prepare("SELECT id FROM org_memberships WHERE partner_ref_code = ?").bind(partnerRefCode).first();
+      if (existsRef) {
+        return json({ ok: false, code: "PARTNER_REF_CODE_EXISTS", error: "该伙伴推荐码已被占用，请更换" }, 409, cors);
+      }
+    }
 
-    await env.DB
-      .prepare(
-        `UPDATE applications
-         SET status = 'active', linked_employee_id = ?, linked_membership_id = ?, reviewer_id = ?, updated_at = ?
-         WHERE id = ?`
-      )
-      .bind(empId, membershipId, auth.actor.id, now, appId)
-      .run();
+    const pwdHash = await hashPassword(initialPassword, env.AUTH_PEPPER);
+
+    // A2: Single atomic CAS DB.batch() — Stmt 1 claims applications.status -> 'active' iff still approved/training & unlinked;
+    // Stmts 2..N conditionally INSERT employees / trial org / org_memberships ONLY when Stmt 1 succeeded, preventing double-activation & orphan rows!
+    const stmts = [
+      env.DB
+        .prepare(
+          `UPDATE applications
+           SET status = 'active', linked_employee_id = ?, linked_membership_id = ?, reviewer_id = ?, updated_at = ?
+           WHERE id = ? AND status IN ('approved', 'training') AND linked_employee_id = '' AND linked_membership_id = ''`
+        )
+        .bind(empId, membershipId, auth.actor.id, now, appId),
+      env.DB
+        .prepare(
+          `INSERT INTO employees (id, login_id, display_name, role, status, pwd_hash, pwd_salt, pwd_iter, must_reset_pwd, gmaps_monthly_cap, created_at, updated_at)
+           SELECT ?, ?, ?, 'staff', 'active', ?, ?, ?, 1, 0, ?, ?
+           WHERE EXISTS (
+             SELECT 1 FROM applications WHERE id = ? AND status = 'active' AND linked_employee_id = ? AND linked_membership_id = ?
+           )`
+        )
+        .bind(empId, loginId, app.applicant_name, pwdHash.hashHex, pwdHash.saltHex, pwdHash.iterations, now, now, appId, empId, membershipId),
+    ];
+
+    if (app.app_type === "tool_trial") {
+      stmts.push(
+        env.DB
+          .prepare(
+            `INSERT INTO orgs (id, org_type, name, status, settings_json, created_at, updated_at)
+             SELECT ?, 'independent_trial', ?, 'active', ?, ?, ?
+             WHERE EXISTS (
+               SELECT 1 FROM applications WHERE id = ? AND status = 'active' AND linked_employee_id = ? AND linked_membership_id = ?
+             )`
+          )
+          .bind(
+            targetOrgId,
+            `${app.applicant_name} Independent Workspace`,
+            JSON.stringify({ trialOriginApplicationNo: app.application_no }),
+            now,
+            now,
+            appId,
+            empId,
+            membershipId
+          )
+      );
+    }
+
+    stmts.push(
+      env.DB
+        .prepare(
+          `INSERT INTO org_memberships (
+             id, employee_id, org_id, role, partner_ref_code, partner_approved_title,
+             status, approved_by, activated_at, created_at, updated_at
+           )
+           SELECT ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?
+           WHERE EXISTS (
+             SELECT 1 FROM applications WHERE id = ? AND status = 'active' AND linked_employee_id = ? AND linked_membership_id = ?
+           )`
+        )
+        .bind(membershipId, empId, targetOrgId, memRole, partnerRefCode, partnerApprovedTitle, auth.actor.id, now, now, now, appId, empId, membershipId)
+    );
+
+    let batchRes;
+    try {
+      batchRes = await executeAtomicBatch(env.DB, stmts);
+    } catch (err) {
+      const msg = String((err && err.message) || err || "");
+      if (msg.includes("UNIQUE") && msg.includes("login_id")) {
+        return json({ ok: false, code: "LOGIN_ID_EXISTS", error: "该 login_id 已存在，请更换登录名" }, 409, cors);
+      }
+      if (msg.includes("UNIQUE") && msg.includes("partner_ref_code")) {
+        return json({ ok: false, code: "PARTNER_REF_CODE_EXISTS", error: "该伙伴推荐码已被占用，请更换" }, 409, cors);
+      }
+      throw err;
+    }
+
+    const claimed = Number((batchRes[0] && batchRes[0].meta && batchRes[0].meta.changes) || 0);
+    if (claimed !== 1) {
+      return json(
+        { ok: false, code: "APPLICATION_ALREADY_ACTIVATED", error: "该入驻申请已被并发激活，未产生重复账号或空间" },
+        409,
+        cors
+      );
+    }
 
     await writeAuditLog(env.DB, auth.actor, "V3_APPLICATION_ACTIVATED", "application", appId, `emp=${empId} org=${targetOrgId} role=${memRole}`);
 
@@ -1178,7 +1276,7 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
         application_id: appId,
         employee_id: empId,
         login_id: loginId,
-        initial_password_once: body.initial_password ? undefined : initialPassword,
+        initial_password_once: hasCustomPwd ? undefined : initialPassword,
         org_id: targetOrgId,
         membership_id: membershipId,
         role: memRole,
@@ -1726,6 +1824,15 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
           minor: prevEffs.length > 0 ? prevSummary.actualSpendMinor : existing.actual_spend_minor,
           currency: prevEffs.length > 0 ? (prevSummary.spendCurrency || "") : (existing.spend_currency || ""),
         };
+        const prevCurUpper = String(prevEffs.length > 0 ? (prevSummary.spendCurrency || "") : (existing.spend_currency || "")).toUpperCase();
+        if (spendProvided && prevCurUpper === "MULTI") {
+          return {
+            ok: false,
+            status: 409,
+            code: "MULTI_CURRENCY_USE_EFFORTS_LEDGER",
+            error: "该任务已包含多币种投入流水，请通过按日投入明细接口（POST /efforts）按具体币种登记追加或更正，不支持单币种绝对覆盖",
+          };
+        }
         if (spendProvided) {
           const rawSpend = body.actual_spend_minor === undefined ? spendParsed.minor : body.actual_spend_minor;
           spendParsed = parseTaskSpendStrict(rawSpend, body.spend_currency, spendParsed.currency || "");
@@ -2442,7 +2549,15 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
       const inqId = randomId("inq");
       const ymd = now.slice(0, 10).replace(/-/g, "");
       const inqNo = `FG-INQ-${ymd}-${randomHex(3).toUpperCase()}`;
-      await executeAtomicBatch(env.DB, [
+      // A3: Atomic CAS claim on demand_signals.linked_inquiry_id = '' followed by conditional INSERT into inquiries!
+      const batchRes = await executeAtomicBatch(env.DB, [
+        env.DB
+          .prepare(
+            `UPDATE demand_signals
+             SET linked_inquiry_id = ?, contact_result = 'converted_inquiry', updated_at = ?
+             WHERE id = ? AND org_id = ? AND linked_inquiry_id = '' AND opt_out_locked = 0`
+          )
+          .bind(inqId, now, signalId, ctx.orgId),
         env.DB
           .prepare(
             `INSERT INTO inquiries (
@@ -2450,7 +2565,11 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
                source_platform, acquisition_mode, country_en, product_line, summary,
                specs_json, contact_channel, referrer_employee_id, primary_owner_id,
                status, created_by, created_at, updated_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`
+             )
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?
+             WHERE EXISTS (
+               SELECT 1 FROM demand_signals WHERE id = ? AND org_id = ? AND linked_inquiry_id = ?
+             )`
           )
           .bind(
             inqId,
@@ -2470,12 +2589,38 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
             auth.actor.id,
             auth.actor.id,
             now,
-            now
+            now,
+            signalId,
+            ctx.orgId,
+            inqId
           ),
-        env.DB
-          .prepare("UPDATE demand_signals SET linked_inquiry_id = ?, contact_result = 'converted_inquiry', updated_at = ? WHERE id = ? AND org_id = ?")
-          .bind(inqId, now, signalId, ctx.orgId),
       ]);
+      const claimed = Number((batchRes[0] && batchRes[0].meta && batchRes[0].meta.changes) || 0);
+      if (claimed !== 1) {
+        const latestSig = await env.DB
+          .prepare("SELECT linked_inquiry_id, opt_out_locked FROM demand_signals WHERE id = ? AND org_id = ?")
+          .bind(signalId, ctx.orgId)
+          .first();
+        if (latestSig && Number(latestSig.opt_out_locked || 0) === 1) {
+          return json(
+            {
+              ok: false,
+              code: "OPT_OUT_BLOCKED",
+              error: "该信号已被并发退订锁定，无法转为正式询盘",
+            },
+            409,
+            cors
+          );
+        }
+        if (latestSig && latestSig.linked_inquiry_id) {
+          return json(
+            { ok: true, signal_id: signalId, inquiry_id: latestSig.linked_inquiry_id, alreadyConverted: true },
+            200,
+            cors
+          );
+        }
+        return json({ ok: false, code: "SIGNAL_CONVERSION_CONFLICT", error: "信号状态已并发变更，请刷新后重试" }, 409, cors);
+      }
       return json({ ok: true, action: "convert_inquiry", signal_id: signalId, inquiry_id: inqId, inquiry_no: inqNo }, 201, cors);
     }
 
@@ -3488,25 +3633,8 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
           return { status: 409, body: { ok: false, code: "INVALID_ASSIGNMENT_STATE", error: `当前状态 ${cur.assignment_status} 不可直接派发，请使用转派接口` } };
         }
 
-        // Verify target assignee is an active member of ctx.orgId
-        const targetMem = await env.DB
-          .prepare(
-            `SELECT m.employee_id, m.lead_cap_inquiry, m.lead_cap_dev
-             FROM org_memberships m
-             JOIN employees e ON e.id = m.employee_id
-             WHERE m.org_id = ? AND m.employee_id = ? AND m.status = 'active' AND e.status = 'active'
-             LIMIT 1`
-          )
-          .bind(ctx.orgId, assigneeId)
-          .first();
-        let validAssignee = Boolean(targetMem);
-        if (!validAssignee && ctx.orgId === "org_friesgo_main") {
-          const legacyEmp = await env.DB
-            .prepare("SELECT id FROM employees WHERE id = ? AND status = 'active' AND role IN ('super_admin','manager','staff')")
-            .bind(assigneeId)
-            .first();
-          validAssignee = Boolean(legacyEmp);
-        }
+        // Verify target assignee is an active member of ctx.orgId (A4 / S02: blocks cross-org trial users & disabled memberships)
+        const validAssignee = await isValidActiveOrgAssignee(env.DB, ctx.orgId, assigneeId);
         if (!validAssignee) {
           return { status: 400, body: { ok: false, code: "INVALID_ASSIGNEE", error: "目标接单人不是当前组织空间的有效在职成员" } };
         }
@@ -3725,6 +3853,11 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
 
     const cur = await env.DB.prepare("SELECT * FROM lead_assignments WHERE id = ? AND org_id = ?").bind(assignmentId, ctx.orgId).first();
     if (!cur) return json({ ok: false, code: "ASSIGNMENT_NOT_FOUND", error: "派单任务不存在" }, 404, cors);
+
+    const validReassignee = await isValidActiveOrgAssignee(env.DB, ctx.orgId, toAssignee);
+    if (!validReassignee) {
+      return json({ ok: false, code: "INVALID_ASSIGNEE", error: "目标接单人不是当前组织空间的有效在职成员" }, 400, cors);
+    }
 
     const now = nowIso();
     const opId = randomId("op");

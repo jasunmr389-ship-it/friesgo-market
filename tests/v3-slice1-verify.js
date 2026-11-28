@@ -2177,6 +2177,287 @@ async function main() {
       assert.equal(myIg.spend_display, "JPY 200 + USD 2.00");
     }
 
+    // --- A1–A5: Independent Adversarial Security, Concurrency, Atomicity & Tenant-Isolation Matrix ---
+    {
+      // A1: Hosted production ?api=https://evil-attacker.example must NEVER hijack join.html or rfq.html; official Staging origin remains allowed
+      const vm = require("node:vm");
+      const probeHtmlApiTarget = (fileName, testUrl) => {
+        const html = fs.readFileSync(path.join(ROOT, fileName), "utf8");
+        const m = html.match(/<script>([\s\S]*?)<\/script>/i);
+        assert.ok(m, `A1: missing inline script in ${fileName}`);
+        const scriptSrc = m[1];
+        const startIdx = scriptSrc.indexOf("var TRUSTED_PUBLIC_API_ORIGINS");
+        const endIdx = scriptSrc.indexOf("function newIdemKey()");
+        assert.ok(startIdx >= 0 && endIdx > startIdx, `A1: missing TRUSTED_PUBLIC_API_ORIGINS allowlist in ${fileName}`);
+        const u = new URL(testUrl);
+        const sandbox = {
+          URL,
+          URLSearchParams,
+          DEFAULT_API: "https://friesgo-api.ntigravity-project.workers.dev",
+          location: { protocol: u.protocol, hostname: u.hostname, search: u.search, href: u.href },
+          qs: u.searchParams,
+          window: {},
+          localStorage: { getItem: () => "https://evil-stored.example" },
+        };
+        vm.runInNewContext(`${scriptSrc.slice(startIdx, endIdx)}\n__res = resolveApiTarget();`, sandbox);
+        return sandbox.__res;
+      };
+      const joinEvil = probeHtmlApiTarget("join.html", "https://jasunmr389-ship-it.github.io/friesgo-market/join.html?api=https://evil-attacker.example");
+      const rfqEvil = probeHtmlApiTarget("rfq.html", "https://jasunmr389-ship-it.github.io/friesgo-market/rfq.html?api=https://evil-attacker.example");
+      const joinStaging = probeHtmlApiTarget("join.html", "https://jasunmr389-ship-it.github.io/friesgo-market/join.html?api=https://friesgo-api-staging.ntigravity-project.workers.dev");
+      assert.equal(joinEvil.url, "https://friesgo-api.ntigravity-project.workers.dev", "A1: join.html must reject untrusted ?api= and untrusted localStorage on production");
+      assert.equal(joinEvil.rejectedUntrustedOverride, true);
+      assert.equal(rfqEvil.url, "https://friesgo-api.ntigravity-project.workers.dev", "A1: rfq.html must reject untrusted ?api= and untrusted localStorage on production");
+      assert.equal(rfqEvil.rejectedUntrustedOverride, true);
+      assert.equal(joinStaging.ok, true);
+      assert.equal(joinStaging.url, "https://friesgo-api-staging.ntigravity-project.workers.dev");
+
+      // Barrier helper matching any configurable SQL regex for A2/A3/A5 concurrent races
+      let advBarrierRegex = null;
+      let advBarrierExpected = 0;
+      let advBarrierWaiters = [];
+      let advTxChain = Promise.resolve();
+      const setAdvBarrier = (regex, n) => {
+        advBarrierRegex = regex;
+        advBarrierExpected = n;
+        advBarrierWaiters = [];
+      };
+      const maybeAdvBarrier = async (sql) => {
+        if (advBarrierExpected > 0 && advBarrierRegex && advBarrierRegex.test(sql)) {
+          await new Promise((resolve) => {
+            advBarrierWaiters.push(resolve);
+            if (advBarrierWaiters.length >= advBarrierExpected) {
+              advBarrierExpected = 0;
+              advBarrierRegex = null;
+              const ws = advBarrierWaiters;
+              advBarrierWaiters = [];
+              setImmediate(() => ws.forEach((fn) => fn()));
+            }
+          });
+        }
+      };
+      const advDb = {
+        prepare(sql) {
+          const makeBound = (params) => ({
+            _sql: sql,
+            _params: params,
+            bind(...nextParams) {
+              return makeBound(nextParams);
+            },
+            async first() {
+              const row = db.raw.prepare(sql).get(...params) || null;
+              await maybeAdvBarrier(sql);
+              return row;
+            },
+            async all() {
+              const results = db.raw.prepare(sql).all(...params);
+              await maybeAdvBarrier(sql);
+              return { results };
+            },
+            async run() {
+              const op = async () => {
+                const info = db.raw.prepare(sql).run(...params);
+                return { success: true, meta: { changes: Number(info.changes || 0) } };
+              };
+              const p = advTxChain.then(op, op);
+              advTxChain = p.then(() => {}, () => {});
+              return p;
+            },
+          });
+          return makeBound([]);
+        },
+        async batch(stmts) {
+          const op = async () => {
+            db.raw.exec("BEGIN IMMEDIATE");
+            try {
+              const out = [];
+              for (const s of stmts) {
+                const info = db.raw.prepare(s._sql).run(...s._params);
+                out.push({ success: true, meta: { changes: Number(info.changes || 0) } });
+              }
+              db.raw.exec("COMMIT");
+              return out;
+            } catch (e) {
+              try { db.raw.exec("ROLLBACK"); } catch (_) {}
+              throw e;
+            }
+          };
+          const p = advTxChain.then(op, op);
+          advTxChain = p.then(() => {}, () => {});
+          return p;
+        },
+      };
+      const advEnv = { ...env, DB: advDb };
+
+      // A2: Concurrent double-activation + active status regression block + weak password block + mid-flight partner_ref_code rollback
+      const pubA2 = await callApi(worker, advEnv, "POST", "/api/public/applications", {
+        body: {
+          app_type: "tool_trial",
+          applicant_name: "TEST A2 Concurrent Trial",
+          contact_channel: "email",
+          contact_value: "a2-conc@example.test",
+          privacyConsent: true,
+          turnstile_token: "ts_once_a2_trial_1",
+        },
+      });
+      assert.equal(pubA2.status, 201);
+      const a2App = db.raw.prepare("SELECT id FROM applications WHERE application_no = ?").get(pubA2.data.application_no);
+      const a2Rev = await callApi(worker, advEnv, "PATCH", `/api/v3/applications/${a2App.id}`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { status: "approved", review_note: "A2 approve" },
+      });
+      assert.equal(a2Rev.status, 200);
+
+      setAdvBarrier(/SELECT \* FROM applications WHERE id = \?/i, 2);
+      const [a2Act1, a2Act2] = await Promise.all([
+        callApi(worker, advEnv, "POST", `/api/v3/applications/${a2App.id}/activate`, { token: adminToken, orgId: "org_friesgo_main", body: { login_id: "a2_conc_one" } }),
+        callApi(worker, advEnv, "POST", `/api/v3/applications/${a2App.id}/activate`, { token: adminToken, orgId: "org_friesgo_main", body: { login_id: "a2_conc_two" } }),
+      ]);
+      assert.deepEqual([a2Act1.status, a2Act2.status].sort(), [200, 409], "A2: concurrent activate must allow exactly 1 winner and return 409 for loser");
+      const a2Loser = a2Act1.status === 409 ? a2Act1 : a2Act2;
+      const a2Winner = a2Act1.status === 200 ? a2Act1 : a2Act2;
+      assert.equal(a2Loser.data.code, "APPLICATION_ALREADY_ACTIVATED");
+      assert.equal(db.raw.prepare("SELECT COUNT(*) AS c FROM employees WHERE login_id IN ('a2_conc_one','a2_conc_two')").get().c, 1);
+
+      // Active application cannot regress back to approved
+      const a2Regress = await callApi(worker, advEnv, "PATCH", `/api/v3/applications/${a2App.id}`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { status: "approved" },
+      });
+      assert.equal(a2Regress.status, 409);
+      assert.equal(a2Regress.data.code, "APPLICATION_ALREADY_ACTIVATED");
+
+      // Weak custom password & partner_ref_code collision rollback (0 orphan employee!)
+      const pubA2P1 = await callApi(worker, advEnv, "POST", "/api/public/applications", {
+        body: { app_type: "partner", partner_mode: "followup", applicant_name: "TEST A2 P1", contact_channel: "email", contact_value: "a2p1@example.test", privacyConsent: true, turnstile_token: "ts_once_a2_p1" },
+      });
+      const pubA2P2 = await callApi(worker, advEnv, "POST", "/api/public/applications", {
+        body: { app_type: "partner", partner_mode: "followup", applicant_name: "TEST A2 P2", contact_channel: "email", contact_value: "a2p2@example.test", privacyConsent: true, turnstile_token: "ts_once_a2_p2" },
+      });
+      const a2P1 = db.raw.prepare("SELECT id FROM applications WHERE application_no = ?").get(pubA2P1.data.application_no);
+      const a2P2 = db.raw.prepare("SELECT id FROM applications WHERE application_no = ?").get(pubA2P2.data.application_no);
+      await callApi(worker, advEnv, "PATCH", `/api/v3/applications/${a2P1.id}`, { token: adminToken, orgId: "org_friesgo_main", body: { status: "approved" } });
+      await callApi(worker, advEnv, "PATCH", `/api/v3/applications/${a2P2.id}`, { token: adminToken, orgId: "org_friesgo_main", body: { status: "approved" } });
+      const a2P1Act = await callApi(worker, advEnv, "POST", `/api/v3/applications/${a2P1.id}/activate`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { login_id: "a2_ptn_1", partner_ref_code: "PTN-A2DUP" },
+      });
+      assert.equal(a2P1Act.status, 200);
+      const a2Weak = await callApi(worker, advEnv, "POST", `/api/v3/applications/${a2P2.id}/activate`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { login_id: "a2_ptn_weak", initial_password: "123" },
+      });
+      assert.equal(a2Weak.status, 400);
+      assert.equal(a2Weak.data.code, "WEAK_PASSWORD");
+      const a2DupRef = await callApi(worker, advEnv, "POST", `/api/v3/applications/${a2P2.id}/activate`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { login_id: "a2_ptn_orphan_check", partner_ref_code: "PTN-A2DUP" },
+      });
+      assert.equal(a2DupRef.status, 409);
+      assert.equal(a2DupRef.data.code, "PARTNER_REF_CODE_EXISTS");
+      assert.equal(db.raw.prepare("SELECT COUNT(*) AS c FROM employees WHERE login_id = 'a2_ptn_orphan_check'").get().c, 0);
+      assert.equal(db.raw.prepare("SELECT status FROM applications WHERE id = ?").get(a2P2.id).status, "approved");
+
+      // A3: Barrier-synchronized concurrent convert_inquiry creates exact 1 inquiry and returns identical inquiry_id
+      const sigA3 = await callApi(worker, advEnv, "POST", "/api/v3/acq/signals", {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: {
+          source_platform: "linkedin",
+          acquisition_mode: "manual_discovery",
+          country_en: "Malaysia",
+          product_line: "HDPE Pipe",
+          demand_summary: "TEST A3 concurrent convert inquiry barrier",
+          contact_channel: "email:a3-verify@example.test",
+        },
+      });
+      assert.equal(sigA3.status, 201);
+      const sigA3Id = sigA3.data.signal.id;
+      setAdvBarrier(/SELECT \* FROM demand_signals WHERE id = \? AND org_id = \?/i, 2);
+      const [conv1, conv2] = await Promise.all([
+        callApi(worker, advEnv, "POST", `/api/v3/acq/signals/${sigA3Id}/contact-action`, { token: adminToken, orgId: "org_friesgo_main", body: { action: "convert_inquiry" } }),
+        callApi(worker, advEnv, "POST", `/api/v3/acq/signals/${sigA3Id}/contact-action`, { token: adminToken, orgId: "org_friesgo_main", body: { action: "convert_inquiry" } }),
+      ]);
+      assert.deepEqual([conv1.status, conv2.status].sort(), [200, 201], "A3: concurrent convert_inquiry must return [201, 200] idempotently");
+      assert.equal(conv1.data.inquiry_id, conv2.data.inquiry_id, "A3: both concurrent callers must receive the exact same inquiry_id");
+      assert.equal(db.raw.prepare("SELECT COUNT(*) AS c FROM inquiries WHERE source_signal_id = ?").get(sigA3Id).c, 1);
+
+      // A4: Cross-org independent_trial user & nonexistent user rejected by BOTH /dispatch/assign AND /dispatch/:id/reassign
+      const trialEmpId = a2Winner.data.employee_id;
+      const rfqA4 = await callApi(worker, advEnv, "POST", "/api/public/rfq", {
+        body: {
+          companyName: "TEST A4 Main Buyer",
+          country_en: "Malaysia",
+          productLine: "Valves",
+          demandSummary: "TEST A4 cross-org dispatch assignee guard",
+          contactChannel: "email",
+          contactValue: "a4-buyer@example.test",
+          privacyConsent: true,
+          turnstile_token: "ts_once_a4_rfq",
+        },
+      });
+      assert.equal(rfqA4.status, 201);
+      const asgA4 = db.raw.prepare("SELECT id FROM lead_assignments ORDER BY created_at DESC LIMIT 1").get();
+      const assignCross = await callApi(worker, advEnv, "POST", "/api/v3/dispatch/assign", {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { assignment_id: asgA4.id, assignee_employee_id: trialEmpId },
+      });
+      assert.equal(assignCross.status, 400);
+      assert.equal(assignCross.data.code, "INVALID_ASSIGNEE");
+      const reassignCross = await callApi(worker, advEnv, "POST", `/api/v3/dispatch/${asgA4.id}/reassign`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { to_assignee_id: trialEmpId, reason: "A4 cross-org block" },
+      });
+      assert.equal(reassignCross.status, 400);
+      assert.equal(reassignCross.data.code, "INVALID_ASSIGNEE");
+      const reassignGhost = await callApi(worker, advEnv, "POST", `/api/v3/dispatch/${asgA4.id}/reassign`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { to_assignee_id: "emp_nonexistent_ghost_999", reason: "A4 ghost block" },
+      });
+      assert.equal(reassignGhost.status, 400);
+      assert.equal(reassignGhost.data.code, "INVALID_ASSIGNEE");
+
+      // A5: Concurrent public same-idem_key payload mismatch returns 409 IDEMPOTENCY_PAYLOAD_MISMATCH + MULTI-currency PATCH spend rejected 409
+      setAdvBarrier(/FROM\s+idempotency_keys[\s\S]*org_id\s*=\s*'public'/i, 2);
+      const [pubRace1, pubRace2] = await Promise.all([
+        callApi(worker, advEnv, "POST", "/api/public/applications", {
+          body: { app_type: "partner", partner_mode: "followup", applicant_name: "TEST A5 One", contact_channel: "email", contact_value: "a5@example.test", privacyConsent: true, idem_key: "a5_race_key_1", turnstile_token: "ts_once_a5_1" },
+        }),
+        callApi(worker, advEnv, "POST", "/api/public/applications", {
+          body: { app_type: "partner", partner_mode: "followup", applicant_name: "TEST A5 Different", contact_channel: "email", contact_value: "a5@example.test", privacyConsent: true, idem_key: "a5_race_key_1", turnstile_token: "ts_once_a5_2" },
+        }),
+      ]);
+      assert.deepEqual([pubRace1.status, pubRace2.status].sort(), [201, 409]);
+      const pubRaceLoser = pubRace1.status === 409 ? pubRace1 : pubRace2;
+      assert.equal(pubRaceLoser.data.code, "IDEMPOTENCY_PAYLOAD_MISMATCH");
+
+      const tMultiA5 = await callApi(worker, advEnv, "POST", "/api/v3/acq/tasks", {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { platform: "linkedin", acquisition_mode: "manual_discovery", title: "TEST A5 Multi-Cur Guard", hours_logged_tenths: 50, actual_spend_minor: 200, spend_currency: "USD" },
+      });
+      await callApi(worker, advEnv, "POST", `/api/v3/acq/tasks/${tMultiA5.data.task.id}/efforts`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { hours_delta_tenths: 10, spend_delta_minor: 300, spend_currency: "JPY" },
+      });
+      const patchMultiA5 = await callApi(worker, advEnv, "PATCH", `/api/v3/acq/tasks/${tMultiA5.data.task.id}`, {
+        token: adminToken,
+        orgId: "org_friesgo_main",
+        body: { actual_spend_minor: 500, spend_currency: "USD" },
+      });
+      assert.equal(patchMultiA5.status, 409);
+      assert.equal(patchMultiA5.data.code, "MULTI_CURRENCY_USE_EFFORTS_LEDGER");
+    }
+
     // --- N08 API Contract Check: Full HTTPS deepLinkUrl inside wechatSafeCard ---
     const todosApi = await callApi(worker, env, "GET", "/api/v3/dispatch/my-todos?scope=all", {
       token: adminToken,
@@ -2194,7 +2475,7 @@ async function main() {
       "N08: wechatSafeCard must embed the full clickable deepLinkUrl"
     );
 
-    console.log("PASS BLOCK 7 (N01/N02/N03-PeriodLedger/I01-CAS/N04/N08-API): CI gate, USD+JPY multi-currency isolation, period occurred_at ledger, barrier-synchronized I01 CAS concurrency/conflict/retry/rollback, UTC+8 half-open date window & HTTPS WeChat deep-link verified");
+    console.log("PASS BLOCK 7 (N01/N02/N03-PeriodLedger/I01-CAS/A1-A5/N04/N08-API): CI gate, USD+JPY multi-currency isolation, period occurred_at ledger, barrier-synchronized I01 CAS & A1-A5 security/atomicity/concurrency/cross-org matrix, UTC+8 half-open date window & HTTPS WeChat deep-link verified");
   }
 
   // =========================================================================
@@ -2702,9 +2983,49 @@ async function main() {
     })()`);
     assert.equal(dlUnauth, true, "N08: Unauthorized org deep-link must render neutral #v3DeepLinkUnauthNotice");
 
+    // 8.6 A6 Real Browser Check: Tab 2 exact decimal parser rejects fractional JPY 10.5 client-side with 0 API writes
+    await chrome.navigate(`${baseUrl}/index.html`);
+    await sleep(450);
+    const a6UiCheck = await chrome.evalJs(`(async () => {
+      window.FG_V3_UI.openHub("tasks");
+      for (let i = 0; i < 20; i++) {
+        if (document.getElementById("v3BtnCreateTask")) break;
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      const beforeTasks = (await window.FG_V3.listTasks()).tasks.length;
+      document.getElementById("v3TaskTitle").value = "TEST A6 Bad JPY Fraction";
+      document.getElementById("v3TaskCurrency").value = "JPY";
+      document.getElementById("v3TaskSpend").value = "10.5";
+      document.getElementById("v3BtnCreateTask").click();
+      await new Promise((r) => setTimeout(r, 200));
+      const toastBar = document.getElementById("v3ToastBar");
+      const toastTxt = toastBar ? toastBar.textContent : "";
+      const afterTasks = (await window.FG_V3.listTasks()).tasks.length;
+      return { toastTxt, beforeTasks, afterTasks };
+    })()`);
+    assert.ok(a6UiCheck.toastTxt.includes("不支持小数位"), `A6-UI: Expected JPY fractional rejection toast, got "${a6UiCheck.toastTxt}"`);
+    assert.equal(a6UiCheck.afterTasks, a6UiCheck.beforeTasks, "A6-UI: Rejected fractional JPY input must not create any task");
+
+    // 8.7 A1 Real Browser Check: Untrusted external ?api=https://evil-attacker.example rejected on join.html & rfq.html
+    await chrome.navigate(`${baseUrl}/join.html?api=https://evil-attacker.example`);
+    await sleep(300);
+    const joinEvilBanner = await chrome.evalJs(`(() => {
+      const b = document.getElementById("localApiGuardBanner");
+      return Boolean(b && !b.hidden);
+    })()`);
+    assert.equal(joinEvilBanner, true, "A1-Browser: Untrusted ?api=https://evil-attacker.example on localhost join.html must be rejected and keep guard banner visible");
+
+    await chrome.navigate(`${baseUrl}/rfq.html?api=https://evil-attacker.example`);
+    await sleep(300);
+    const rfqEvilBanner = await chrome.evalJs(`(() => {
+      const b = document.getElementById("localApiGuardBanner");
+      return Boolean(b && !b.hidden);
+    })()`);
+    assert.equal(rfqEvilBanner, true, "A1-Browser: Untrusted ?api=https://evil-attacker.example on localhost rfq.html must be rejected and keep guard banner visible");
+
     assert.equal(chrome.pageErrors.length, 0, "Zero uncaught Chrome pageErrors: " + chrome.pageErrors.join(" | "));
 
-    console.log("PASS BLOCK 8 (Real Headless Chrome Desktop + 360px Mobile): N09 localhost guard + client validation, N10 bilingual <option>, N06 3x reload draft, N07 lost-response reload replay, N08 deep-link (found/missing/unauth), N02-UI USD+JPY, REV01 contextEpoch, ACQ04 scoped drafts, 0px mobile overflow & 0 pageErrors verified");
+    console.log("PASS BLOCK 8 (Real Headless Chrome Desktop + 360px Mobile): N09 localhost guard + client validation, N10 bilingual <option>, N06 3x reload draft, N07 lost-response reload replay, N08 deep-link (found/missing/unauth), N02-UI USD+JPY, A1/A6 browser guards, REV01 contextEpoch, ACQ04 scoped drafts, 0px mobile overflow & 0 pageErrors verified");
   } finally {
     await chrome.close();
     server.close();

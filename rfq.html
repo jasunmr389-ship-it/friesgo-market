@@ -347,25 +347,60 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     return (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || key;
   }
 
+  var TRUSTED_PUBLIC_API_ORIGINS = [
+    "https://friesgo-api.ntigravity-project.workers.dev",
+    "https://friesgo-api-staging.ntigravity-project.workers.dev"
+  ];
+
   function isLocalPreviewHost() {
     var h = String(location.hostname || "").toLowerCase();
     return location.protocol === "file:" || h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "[::1]";
   }
 
+  function sanitizeAllowedApiUrl(rawUrl) {
+    try {
+      var u = new URL(String(rawUrl || "").trim());
+      if (u.username || u.password) return "";
+      var origin = u.origin.toLowerCase();
+      if (TRUSTED_PUBLIC_API_ORIGINS.indexOf(origin) >= 0) {
+        return origin;
+      }
+      if (isLocalPreviewHost() && u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
+        return origin;
+      }
+      return "";
+    } catch (_) {
+      return "";
+    }
+  }
+
   function resolveApiTarget() {
+    var rejectedUntrustedOverride = false;
     if (window.FG_CLOUD_API_OVERRIDE) {
-      return { ok: true, url: String(window.FG_CLOUD_API_OVERRIDE).replace(/\/+$/, "") };
+      var safeWin = sanitizeAllowedApiUrl(window.FG_CLOUD_API_OVERRIDE);
+      if (safeWin) return { ok: true, url: safeWin };
+      rejectedUntrustedOverride = true;
     }
     try {
       var qsApi = qs.get("api");
-      if (qsApi && /^https?:\/\//i.test(qsApi)) return { ok: true, url: qsApi.replace(/\/+$/, "") };
+      if (qsApi) {
+        var safeQs = sanitizeAllowedApiUrl(qsApi);
+        if (safeQs) return { ok: true, url: safeQs };
+        if (isLocalPreviewHost()) {
+          return { ok: false, blockedLocalProd: true, rejectedUntrustedOverride: true, url: "" };
+        }
+        return { ok: true, rejectedUntrustedOverride: true, url: DEFAULT_API };
+      }
       var saved = localStorage.getItem("friesgo_cloud_api_url_v1");
-      if (saved && /^https?:\/\//i.test(saved)) return { ok: true, url: saved.replace(/\/+$/, "") };
+      if (saved) {
+        var safeSaved = sanitizeAllowedApiUrl(saved);
+        if (safeSaved) return { ok: true, url: safeSaved };
+      }
     } catch (_) {}
     if (isLocalPreviewHost()) {
-      return { ok: false, blockedLocalProd: true, url: "" };
+      return { ok: false, blockedLocalProd: true, rejectedUntrustedOverride: rejectedUntrustedOverride, url: "" };
     }
-    return { ok: true, url: DEFAULT_API };
+    return { ok: true, rejectedUntrustedOverride: rejectedUntrustedOverride, url: DEFAULT_API };
   }
 
   function newIdemKey() {

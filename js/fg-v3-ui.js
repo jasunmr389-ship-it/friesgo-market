@@ -543,66 +543,143 @@
     }
     body.innerHTML = html;
 
+    function parseMajorToMinorStrict(raw, decimals, allowNeg) {
+      var s = String(raw === undefined || raw === null ? "" : raw).trim();
+      if (!s) return { ok: true, value: null };
+      var m = s.match(/^([+-]?)(\d+)(?:\.(\d+))?$/);
+      if (!m) return { ok: false, error: "金额格式非法（仅支持十进制数字）" };
+      var sign = m[1] === "-" ? -1 : 1;
+      if (sign < 0 && !allowNeg) return { ok: false, error: "初始金额不可为负数" };
+      var intPart = m[2];
+      var fracPart = m[3] || "";
+      if (fracPart.length > decimals) {
+        return { ok: false, error: decimals === 0 ? "该币种不支持小数位" : ("该币种最多支持 " + decimals + " 位小数") };
+      }
+      var paddedFrac = fracPart + "0".repeat(decimals - fracPart.length);
+      var combined = (intPart + paddedFrac).replace(/^0+(?=\d)/, "");
+      var num = Number(combined);
+      if (!Number.isSafeInteger(num)) return { ok: false, error: "金额超出安全整数范围" };
+      return { ok: true, value: sign < 0 ? -num : num };
+    }
+
+    function parseHoursToTenthsStrict(raw, allowNeg) {
+      var s = String(raw === undefined || raw === null ? "" : raw).trim();
+      if (!s) return { ok: true, value: 0 };
+      var m = s.match(/^([+-]?)(\d+)(?:\.(\d))?$/);
+      if (!m) return { ok: false, error: "工时格式非法（仅支持最多 1 位小数，如 1.5 或 -0.5）" };
+      var sign = m[1] === "-" ? -1 : 1;
+      if (sign < 0 && !allowNeg) return { ok: false, error: "工时不可为负数" };
+      var tenths = Number(m[2]) * 10 + Number(m[3] || 0);
+      if (!Number.isSafeInteger(tenths)) return { ok: false, error: "工时超出安全整数范围" };
+      return { ok: true, value: sign < 0 ? -tenths : tenths };
+    }
+
     var btnCreate = body.querySelector("#v3BtnCreateTask");
     if (btnCreate) {
       btnCreate.addEventListener("click", async function () {
+        if (btnCreate.disabled) return;
         var rawSpend = body.querySelector("#v3TaskSpend").value.trim();
         var curCode = body.querySelector("#v3TaskCurrency").value || "USD";
         var dec = Object.prototype.hasOwnProperty.call(CURRENCY_DECIMALS, curCode) ? CURRENCY_DECIMALS[curCode] : 2;
-        var spendMinor = rawSpend !== "" && Number.isFinite(Number(rawSpend)) ? Math.round(Number(rawSpend) * Math.pow(10, dec)) : null;
-        var r = await global.FG_V3.createTask({
-          platform: body.querySelector("#v3TaskPlat").value,
-          acquisition_mode: body.querySelector("#v3TaskMode").value,
-          title: body.querySelector("#v3TaskTitle").value.trim(),
-          country_scope: body.querySelector("#v3TaskCountry").value.trim() || "ANY",
-          product_keywords: body.querySelector("#v3TaskProd").value.trim(),
-          intent_keywords: body.querySelector("#v3TaskIntent").value.trim(),
-          exclude_keywords: body.querySelector("#v3TaskExcl").value.trim(),
-          actual_spend_minor: spendMinor,
-          spend_currency: spendMinor !== null ? curCode : "",
-        });
-        toast(r.ok ? "发现任务已创建" : ("创建失败：" + (r.error || r.code)));
-        if (r.ok) renderCurrentTab();
+        var parsedSpend = parseMajorToMinorStrict(rawSpend, dec, false);
+        if (!parsedSpend.ok) {
+          toast("创建失败：" + parsedSpend.error);
+          return;
+        }
+        var spendMinor = parsedSpend.value;
+        btnCreate.disabled = true;
+        try {
+          var r = await global.FG_V3.createTask({
+            platform: body.querySelector("#v3TaskPlat").value,
+            acquisition_mode: body.querySelector("#v3TaskMode").value,
+            title: body.querySelector("#v3TaskTitle").value.trim(),
+            country_scope: body.querySelector("#v3TaskCountry").value.trim() || "ANY",
+            product_keywords: body.querySelector("#v3TaskProd").value.trim(),
+            intent_keywords: body.querySelector("#v3TaskIntent").value.trim(),
+            exclude_keywords: body.querySelector("#v3TaskExcl").value.trim(),
+            actual_spend_minor: spendMinor,
+            spend_currency: spendMinor !== null ? curCode : "",
+          });
+          toast(r.ok ? "发现任务已创建" : ("创建失败：" + (r.error || r.code)));
+          if (r.ok) renderCurrentTab();
+        } finally {
+          btnCreate.disabled = false;
+        }
       });
     }
     body.querySelectorAll("[data-add-hr]").forEach(function (b) {
       b.addEventListener("click", async function () {
+        if (b.disabled) return;
         var tenths = Number(b.getAttribute("data-tenths") || 5);
-        var r = await global.FG_V3.addTaskEffort(b.getAttribute("data-add-hr"), { hours_delta_tenths: tenths, entry_type: "log", note: "快捷工时登记" });
-        toast(r.ok ? ("已登记今日 +" + (tenths / 10).toFixed(1) + "h 工时明细") : ("登记失败：" + (r.error || r.code)));
-        if (r.ok) renderCurrentTab();
+        b.disabled = true;
+        try {
+          var r = await global.FG_V3.addTaskEffort(b.getAttribute("data-add-hr"), { hours_delta_tenths: tenths, entry_type: "log", note: "快捷工时登记" });
+          toast(r.ok ? ("已登记今日 +" + (tenths / 10).toFixed(1) + "h 工时明细") : ("登记失败：" + (r.error || r.code)));
+          if (r.ok || r.code === "TASK_EFFORT_CONFLICT") renderCurrentTab();
+        } finally {
+          b.disabled = false;
+        }
       });
     });
     body.querySelectorAll("[data-log-effort]").forEach(function (b) {
       b.addEventListener("click", async function () {
+        if (b.disabled) return;
         var tid = b.getAttribute("data-log-effort");
-        var occDate = global.prompt("请输入投入发生日期（YYYY-MM-DD，留空为今天）：", "") || "";
-        var hrsStr = global.prompt("本次工时变动（小时，历史更正可填负数，如 1.5 或 -0.5，无变动填 0）：", "0");
+        var occDate = global.prompt("请输入投入发生日期（YYYY-MM-DD，留空为今天）：", "");
+        if (occDate === null) return;
+        var hrsStr = global.prompt("本次工时变动（小时，最多 1 位小数，历史更正可填负数，如 1.5 或 -0.5，无变动填 0）：", "0");
         if (hrsStr === null) return;
+        var parsedHrs = parseHoursToTenthsStrict(hrsStr, true);
+        if (!parsedHrs.ok) {
+          toast("记账失败：" + parsedHrs.error);
+          return;
+        }
         var spendStr = global.prompt("本次费用变动（主货币单位，如 25.50，无费用请留空）：", "");
         if (spendStr === null) return;
-        var curCode = spendStr.trim() ? (global.prompt("请输入币种（USD/CNY/EUR/GBP/JPY/AED/SAR）：", "USD") || "USD").trim().toUpperCase() : "";
-        var hoursDelta = Math.round(Number(hrsStr || 0) * 10);
-        var dec = Object.prototype.hasOwnProperty.call(CURRENCY_DECIMALS, curCode) ? CURRENCY_DECIMALS[curCode] : 2;
-        var spendDelta = spendStr.trim() ? Math.round(Number(spendStr) * Math.pow(10, dec)) : null;
+        var curCode = "";
+        var spendDelta = null;
+        if (spendStr.trim()) {
+          var curInput = global.prompt("请输入币种（USD/CNY/EUR/GBP/JPY/AED/SAR）：", "USD");
+          if (curInput === null) return;
+          curCode = curInput.trim().toUpperCase();
+          var dec = Object.prototype.hasOwnProperty.call(CURRENCY_DECIMALS, curCode) ? CURRENCY_DECIMALS[curCode] : 2;
+          var parsedSpend = parseMajorToMinorStrict(spendStr, dec, true);
+          if (!parsedSpend.ok) {
+            toast("记账失败：" + parsedSpend.error);
+            return;
+          }
+          spendDelta = parsedSpend.value;
+        }
+        var hoursDelta = parsedHrs.value;
         var isAdj = hoursDelta < 0 || (spendDelta !== null && spendDelta < 0);
-        var r = await global.FG_V3.addTaskEffort(tid, {
-          occurred_at: occDate.trim() || undefined,
-          hours_delta_tenths: hoursDelta,
-          spend_delta_minor: spendDelta,
-          spend_currency: spendDelta !== null ? curCode : "",
-          entry_type: isAdj ? "adjustment" : "log",
-          note: isAdj ? "人工历史更正" : "按日投入登记",
-        });
-        toast(r.ok ? "投入流水已记账并对账更新" : ("记账失败：" + (r.error || r.code)));
-        if (r.ok) renderCurrentTab();
+        b.disabled = true;
+        try {
+          var r = await global.FG_V3.addTaskEffort(tid, {
+            occurred_at: occDate.trim() || undefined,
+            hours_delta_tenths: hoursDelta,
+            spend_delta_minor: spendDelta,
+            spend_currency: spendDelta !== null ? curCode : "",
+            entry_type: isAdj ? "adjustment" : "log",
+            note: isAdj ? "人工历史更正" : "按日投入登记",
+          });
+          toast(r.ok ? "投入流水已记账并对账更新" : ("记账失败：" + (r.error || r.code)));
+          if (r.ok || r.code === "TASK_EFFORT_CONFLICT") renderCurrentTab();
+        } finally {
+          b.disabled = false;
+        }
       });
     });
     body.querySelectorAll("[data-toggle-task]").forEach(function (b) {
       b.addEventListener("click", async function () {
-        var r = await global.FG_V3.patchTask(b.getAttribute("data-toggle-task"), { status: b.getAttribute("data-next-st") });
-        toast(r.ok ? "任务状态已更新" : ("更新失败：" + r.error));
-        if (r.ok) renderCurrentTab();
+        if (b.disabled) return;
+        b.disabled = true;
+        try {
+          var r = await global.FG_V3.patchTask(b.getAttribute("data-toggle-task"), { status: b.getAttribute("data-next-st") });
+          toast(r.ok ? "任务状态已更新" : ("更新失败：" + (r.error || r.code)));
+          if (r.ok || r.code === "TASK_EFFORT_CONFLICT") renderCurrentTab();
+        } finally {
+          b.disabled = false;
+        }
       });
     });
   }

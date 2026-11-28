@@ -138,40 +138,51 @@ async function checkPublicIdemBeforeTurnstile(db, scope, idemKey, reqHash) {
 
 async function acquirePublicIdemLease(db, scope, idemKey, reqHash, expiredInProgress) {
   const cleanKey = String(idemKey || "").trim();
-  if (!cleanKey) return { ok: true };
+  const leaseToken = randomId("lease");
+  if (!cleanKey) return { ok: true, leaseToken };
   const now = nowIso();
   const leaseUntil = addSecondsIso(30);
+  const leaseMarker = JSON.stringify({ _leaseToken: leaseToken });
   if (expiredInProgress) {
     const res = await db
       .prepare(
         `UPDATE idempotency_keys
-         SET lease_expires_at = ?, updated_at = ?
+         SET lease_expires_at = ?, response_json = ?, updated_at = ?
          WHERE org_id = 'public' AND actor_id = 'anon' AND scope = ? AND target_id = '' AND idem_key = ? AND state = 'in_progress' AND lease_expires_at <= ?`
       )
-      .bind(leaseUntil, now, scope, cleanKey, now)
+      .bind(leaseUntil, leaseMarker, now, scope, cleanKey, now)
       .run();
     if (Number((res && res.meta && res.meta.changes) || 0) !== 1) {
-      return { ok: false };
+      return { ok: false, leaseToken: "" };
     }
-    return { ok: true };
+    return { ok: true, leaseToken };
   }
   try {
     await db
       .prepare(
         `INSERT INTO idempotency_keys (org_id, actor_id, scope, target_id, idem_key, request_sha256, state, response_status, response_json, lease_expires_at, created_at, updated_at)
-         VALUES ('public', 'anon', ?, '', ?, ?, 'in_progress', 0, '{}', ?, ?, ?)`
+         VALUES ('public', 'anon', ?, '', ?, ?, 'in_progress', 0, ?, ?, ?, ?)`
       )
-      .bind(scope, cleanKey, reqHash, leaseUntil, now, now)
+      .bind(scope, cleanKey, reqHash, leaseMarker, leaseUntil, now, now)
       .run();
-    return { ok: true };
+    return { ok: true, leaseToken };
   } catch {
-    return { ok: false };
+    return { ok: false, leaseToken: "" };
   }
 }
 
-function buildCompletePublicIdemStmt(db, scope, idemKey, status, safeBodyObj) {
+function buildCompletePublicIdemStmt(db, scope, idemKey, status, safeBodyObj, leaseToken) {
   const cleanKey = String(idemKey || "").trim();
   if (!cleanKey) return null;
+  if (leaseToken) {
+    return db
+      .prepare(
+        `UPDATE idempotency_keys
+         SET state = 'completed', response_status = ?, response_json = ?, updated_at = ?
+         WHERE org_id = 'public' AND actor_id = 'anon' AND scope = ? AND target_id = '' AND idem_key = ? AND state = 'in_progress' AND response_json = ?`
+      )
+      .bind(status, JSON.stringify(safeBodyObj), nowIso(), scope, cleanKey, JSON.stringify({ _leaseToken: leaseToken }));
+  }
   return db
     .prepare(
       `UPDATE idempotency_keys
@@ -181,17 +192,27 @@ function buildCompletePublicIdemStmt(db, scope, idemKey, status, safeBodyObj) {
     .bind(status, JSON.stringify(safeBodyObj), nowIso(), scope, cleanKey);
 }
 
-async function releasePublicIdem(db, scope, idemKey) {
+async function releasePublicIdem(db, scope, idemKey, leaseToken) {
   const cleanKey = String(idemKey || "").trim();
   if (!cleanKey) return;
   try {
-    await db
-      .prepare(
-        `DELETE FROM idempotency_keys
-         WHERE org_id = 'public' AND actor_id = 'anon' AND scope = ? AND target_id = '' AND idem_key = ? AND state = 'in_progress'`
-      )
-      .bind(scope, cleanKey)
-      .run();
+    if (leaseToken) {
+      await db
+        .prepare(
+          `DELETE FROM idempotency_keys
+           WHERE org_id = 'public' AND actor_id = 'anon' AND scope = ? AND target_id = '' AND idem_key = ? AND state = 'in_progress' AND response_json = ?`
+        )
+        .bind(scope, cleanKey, JSON.stringify({ _leaseToken: leaseToken }))
+        .run();
+    } else {
+      await db
+        .prepare(
+          `DELETE FROM idempotency_keys
+           WHERE org_id = 'public' AND actor_id = 'anon' AND scope = ? AND target_id = '' AND idem_key = ? AND state = 'in_progress'`
+        )
+        .bind(scope, cleanKey)
+        .run();
+    }
   } catch {}
 }
 
@@ -353,6 +374,10 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
 
     const lease = await acquirePublicIdemLease(env.DB, "public_application", idemKey, reqHash, Boolean(preCheck.expiredInProgress));
     if (!lease.ok) {
+      const postCheck = await checkPublicIdemBeforeTurnstile(env.DB, "public_application", idemKey, reqHash);
+      if (postCheck.hit) {
+        return json(postCheck.body, postCheck.status, cors);
+      }
       return json({ ok: false, code: "IDEMPOTENCY_IN_PROGRESS", error: "相同申请正在处理中，请稍候片刻" }, 409, cors);
     }
 
@@ -404,7 +429,7 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
           now,
           now
         );
-      const completeStmt = buildCompletePublicIdemStmt(env.DB, "public_application", idemKey, 201, safeReplayBody);
+      const completeStmt = buildCompletePublicIdemStmt(env.DB, "public_application", idemKey, 201, safeReplayBody, lease.leaseToken);
       const batchStmts = completeStmt ? [insertAppStmt, completeStmt] : [insertAppStmt];
       if (typeof env.DB.batch === "function") {
         await env.DB.batch(batchStmts);
@@ -423,7 +448,7 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
         cors
       );
     } catch (err) {
-      await releasePublicIdem(env.DB, "public_application", idemKey);
+      await releasePublicIdem(env.DB, "public_application", idemKey, lease.leaseToken);
       throw err;
     }
   }
@@ -540,6 +565,10 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
 
     const lease = await acquirePublicIdemLease(env.DB, "public_rfq", idemKey, reqHash, Boolean(preCheck.expiredInProgress));
     if (!lease.ok) {
+      const postCheck = await checkPublicIdemBeforeTurnstile(env.DB, "public_rfq", idemKey, reqHash);
+      if (postCheck.hit) {
+        return json(postCheck.body, postCheck.status, cors);
+      }
       return json({ ok: false, code: "IDEMPOTENCY_IN_PROGRESS", error: "询价请求正在提交，请稍候" }, 409, cors);
     }
 
@@ -687,7 +716,7 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
           )
           .bind(randomId("aev"), assignmentId, opId, JSON.stringify({ inquiryNo, acquisitionMode, refRecorded }), now),
       ];
-      const completeStmt = buildCompletePublicIdemStmt(env.DB, "public_rfq", idemKey, 201, safeResp);
+      const completeStmt = buildCompletePublicIdemStmt(env.DB, "public_rfq", idemKey, 201, safeResp, lease.leaseToken);
       if (completeStmt) stmts.push(completeStmt);
 
       if (typeof env.DB.batch === "function") {
@@ -698,7 +727,7 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
 
       return json({ ...safeResp, replayed: false }, 201, cors);
     } catch (err) {
-      await releasePublicIdem(env.DB, "public_rfq", idemKey);
+      await releasePublicIdem(env.DB, "public_rfq", idemKey, lease.leaseToken);
       throw err;
     }
   }
