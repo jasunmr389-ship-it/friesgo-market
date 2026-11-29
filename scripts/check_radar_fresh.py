@@ -74,6 +74,7 @@ def main():
     age_h = None
     degraded_sources = []
     healthy_sources = []
+    empty_valid_sources = []
     sources_detail = {}
 
     if isinstance(feed, dict):
@@ -97,18 +98,30 @@ def main():
                 v = v if isinstance(v, dict) else {}
                 ok = bool(v.get("ok"))
                 stale_fb = bool(v.get("staleFallback"))
+                cnt = int(v.get("count") or 0)
+                if stale_fb:
+                    src_state = "stale_fallback"
+                elif not ok:
+                    src_state = "source_error"
+                elif cnt == 0:
+                    src_state = "empty_valid"
+                else:
+                    src_state = "ok_nonempty"
                 sources_detail[k] = {
                     "ok": ok,
                     "staleFallback": stale_fb,
-                    "count": int(v.get("count") or 0),
+                    "sourceState": src_state,
+                    "count": cnt,
                     "lastOk": v.get("lastOk") or "",
                     "error": v.get("error") or "",
                 }
                 if (not ok) or stale_fb:
                     degraded_sources.append(k)
-                    warnings.append(f"source '{k}' degraded (ok={ok}, staleFallback={stale_fb}, lastOk={v.get('lastOk') or 'unknown'})")
+                    warnings.append(f"source '{k}' degraded (state={src_state}, ok={ok}, staleFallback={stale_fb}, lastOk={v.get('lastOk') or 'unknown'})")
                 else:
                     healthy_sources.append(k)
+                    if src_state == "empty_valid":
+                        empty_valid_sources.append(k)
 
             if not healthy_sources:
                 errors.append("all upstream radar sources failed or are staleFallback")
@@ -142,6 +155,7 @@ def main():
         "ageHours": round(age_h, 2) if age_h is not None else None,
         "aiEnriched": bool(feed.get("aiEnriched")) if isinstance(feed, dict) else False,
         "healthySources": healthy_sources,
+        "emptyValidSources": empty_valid_sources,
         "degradedSources": degraded_sources,
         "sourcesStatus": sources_detail,
         "trade": trade_summary,

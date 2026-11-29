@@ -1646,6 +1646,7 @@ def main():
         if ok and fresh_items:
             return fresh_items, {
                 "ok": True,
+                "sourceState": "ok_nonempty",
                 "count": len(fresh_items),
                 "lastOk": now_cn_str,
                 "staleFallback": False,
@@ -1664,6 +1665,7 @@ def main():
             print(f"[WARN] Preserving {len(prior_cat)} prior '{cat}' items due to {key} fetch error: {err}")
             return prior_cat, {
                 "ok": False,
+                "sourceState": "stale_fallback",
                 "count": len(prior_cat),
                 "lastOk": (prev_status.get(key) or {}).get("lastOk") or prev_feed.get("updatedCn") or "",
                 "staleFallback": True,
@@ -1671,6 +1673,7 @@ def main():
             }
         return fresh_items, {
             "ok": bool(ok),
+            "sourceState": "empty_valid" if ok else "source_error",
             "count": len(fresh_items),
             "lastOk": now_cn_str if ok else ((prev_status.get(key) or {}).get("lastOk") or ""),
             "staleFallback": False,
@@ -1747,18 +1750,18 @@ def main():
         f"(contentSha256={content_sha256[:12]}, degradedSources={degraded_sources or 'none'})"
     )
 
-    mode = "fetch-and-notify"
+    # V22-Q04 single-sender invariant: default strictly to fetch-only; legacy direct push requires explicit opt-in flag.
+    mode = "fetch-only"
     if "--mode" in sys.argv:
         idx = sys.argv.index("--mode")
         if idx + 1 < len(sys.argv):
             mode = sys.argv[idx + 1].strip().lower()
-    elif os.environ.get("FETCH_ONLY", "").strip().lower() in ("1", "true", "yes"):
-        mode = "fetch-only"
+    allow_legacy_notify = "--allow-legacy-notify" in sys.argv
 
-    if mode == "fetch-only":
-        print("[INFO] mode=fetch-only: skipping notification dispatch (handled post-publish by dispatch_radar_notify.py).")
+    if mode != "fetch-and-notify" or not allow_legacy_notify:
+        print("[INFO] fetch-only default active (V22-Q04): morning brief notifications are owned by Cloudflare Worker + OPS_DB.")
     elif os.environ.get("SKIP_PUSH", "").strip().lower() in ("1", "true", "yes"):
-        print("[INFO] SKIP_PUSH=true: skipping WeChat/webhook morning brief push.")
+        print("[INFO] SKIP_PUSH=true: skipping legacy push.")
     else:
         push_notifications(feed)
 

@@ -66,69 +66,135 @@ def compute_file_sha256(path: str) -> str:
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def http_get_json(url: str, timeout: float = 12.0):
+def http_get_raw(url: str, timeout: float = 12.0) -> tuple[bytes, str]:
     req = urllib.request.Request(url, headers={"User-Agent": "FriesGo-Notify-Dispatcher/3.1", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
-        return json.loads(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest()
+        return raw, hashlib.sha256(raw).hexdigest()
 
 
-def http_post_json(url: str, payload: dict, timeout: float = 12.0):
+def http_get_json(url: str, timeout: float = 12.0):
+    raw, digest = http_get_raw(url, timeout=timeout)
+    return json.loads(raw.decode("utf-8")), digest
+
+
+def http_post_json(url: str, payload: dict, timeout: float = 12.0, extra_headers=None):
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=data,
-        headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": "FriesGo-Notify-Dispatcher/3.1"},
-        method="POST",
-    )
+    headers = {"Content-Type": "application/json; charset=utf-8", "User-Agent": "FriesGo-Notify-Dispatcher/3.1"}
+    if extra_headers:
+        headers.update(extra_headers)
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def verify_public_deployment(public_url: str, expected_commit: str, expected_content_sha: str, expected_file_sha: str, retries: int = 3, delay_s: float = 3.0, timeout: float = 10.0):
+def canonical_sha256_obj(obj) -> str:
+    raw = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def parse_inline_radar_js(js_text: str):
+    m = re.match(r"^window\.RADAR_FEED_INLINE\s*=\s*([\s\S]+?)\s*;?\s*$", js_text.strip())
+    if not m:
+        raise ValueError("radar_feed.js missing window.RADAR_FEED_INLINE assignment")
+    return json.loads(m.group(1))
+
+
+def verify_public_deployment(
+    public_url: str,
+    expected_commit: str,
+    expected_content_sha: str,
+    expected_file_sha: str,
+    retries: int = 3,
+    delay_s: float = 3.0,
+    timeout: float = 10.0,
+    expected_js_sha: str = "",
+    expected_index_sha: str = "",
+):
+    """V21-P01 Dual-Source Public Verification:
+    Verifies BOTH `.build-manifest.json` AND actual live `/data/radar_feed.json`,
+    live `/data/radar_feed.js` canonical parity, and `/index.html` script reference integrity.
+    A spoofed manifest with stale radar_feed.json or mismatched radar_feed.js MUST FAIL!
+    """
     base = public_url.rstrip("/")
     last_err = ""
     for attempt in range(1, max(1, retries) + 1):
+        errors = []
+        ts = int(time.time())
+        manifest = None
+        pub_feed = None
+        pub_raw_sha = ""
+        pub_csha = ""
+        pub_js_sha = ""
+        pub_idx_sha = ""
         try:
-            # Prefer .build-manifest.json if published by ci-quality-gate
-            manifest_url = f"{base}/.build-manifest.json?t={int(time.time())}"
-            manifest, _ = http_get_json(manifest_url, timeout=timeout)
+            manifest, _ = http_get_json(f"{base}/.build-manifest.json?t={ts}", timeout=timeout)
+        except Exception as exc:
+            errors.append(f"manifest fetch error: {exc}")
+
+        try:
+            pub_feed, pub_raw_sha = http_get_json(f"{base}/data/radar_feed.json?t={ts}", timeout=timeout)
+            pub_csha = compute_feed_sha256(pub_feed)
+        except Exception as exc:
+            errors.append(f"radar_feed.json fetch error: {exc}")
+
+        try:
+            js_raw, pub_js_sha = http_get_raw(f"{base}/data/radar_feed.js?t={ts}", timeout=timeout)
+            js_obj = parse_inline_radar_js(js_raw.decode("utf-8"))
+            if pub_feed is not None and canonical_sha256_obj(pub_feed) != canonical_sha256_obj(js_obj):
+                errors.append("DUAL_SOURCE_MISMATCH: live radar_feed.js canonical content does not match radar_feed.json")
+        except Exception as exc:
+            errors.append(f"radar_feed.js verify error: {exc}")
+
+        try:
+            idx_raw, pub_idx_sha = http_get_raw(f"{base}/index.html?t={ts}", timeout=timeout)
+            idx_text = idx_raw.decode("utf-8", errors="replace")
+            if "data/radar_feed.js" not in idx_text:
+                errors.append("index.html missing data/radar_feed.js reference")
+        except Exception as exc:
+            errors.append(f"index.html verify error: {exc}")
+
+        if manifest is not None:
             pub_commit = str(manifest.get("commitSha") or "")
             pub_file_sha = str(manifest.get("radarFeedSha256") or "")
             pub_content_sha = str(manifest.get("radarContentSha256") or "")
-            commit_ok = (not expected_commit) or (pub_commit == expected_commit)
-            hash_ok = (pub_content_sha == expected_content_sha) or (pub_file_sha == expected_file_sha)
-            if commit_ok and hash_ok:
-                return {
-                    "ok": True,
-                    "source": "build-manifest",
-                    "attempt": attempt,
-                    "verifiedAt": utc_now_iso(),
-                    "publicCommitSha": pub_commit,
-                    "publicRadarSha256": pub_file_sha or pub_content_sha,
-                }
-            last_err = (
-                f"manifest mismatch (expected commit={expected_commit[:8] or 'any'} content={expected_content_sha[:12]}, "
-                f"got commit={pub_commit[:8]} content={pub_content_sha[:12]} file={pub_file_sha[:12]})"
-            )
-        except Exception as exc:
-            last_err = f"manifest check error: {exc}"
-            # Fallback: directly check live data/radar_feed.json contentSha256 when manifest is absent
-            try:
-                feed_url = f"{base}/data/radar_feed.json?t={int(time.time())}"
-                pub_feed, pub_raw_sha = http_get_json(feed_url, timeout=timeout)
-                pub_csha = compute_feed_sha256(pub_feed)
-                if (pub_csha == expected_content_sha or pub_raw_sha == expected_file_sha) and not expected_commit:
-                    return {
-                        "ok": True,
-                        "source": "radar_feed.json",
-                        "attempt": attempt,
-                        "verifiedAt": utc_now_iso(),
-                        "publicRadarSha256": pub_csha,
-                    }
-                last_err = f"public radar_feed mismatch (got {pub_csha[:12]}, expected {expected_content_sha[:12]})"
-            except Exception as exc2:
-                last_err = f"{last_err}; radar_feed check error: {exc2}"
+            pub_manifest_js_sha = str(manifest.get("radarFeedJsSha256") or "")
+            pub_manifest_idx_sha = str(manifest.get("indexHtmlSha256") or "")
+            if expected_commit and pub_commit != expected_commit:
+                errors.append(f"manifest commit mismatch (expected {expected_commit[:8]}, got {pub_commit[:8]})")
+            if pub_content_sha != expected_content_sha:
+                errors.append(f"manifest contentSha mismatch (expected {expected_content_sha[:12]}, got {pub_content_sha[:12]})")
+            if pub_csha and pub_content_sha != pub_csha:
+                errors.append("DUAL_SOURCE_MISMATCH: manifest radarContentSha256 != live radar_feed.json contentSha256")
+            if pub_file_sha and pub_raw_sha and pub_file_sha != pub_raw_sha:
+                errors.append("DUAL_SOURCE_MISMATCH: manifest radarFeedSha256 != live radar_feed.json bytes")
+            if pub_manifest_js_sha and pub_js_sha and pub_manifest_js_sha != pub_js_sha:
+                errors.append("DUAL_SOURCE_MISMATCH: manifest radarFeedJsSha256 != live radar_feed.js bytes")
+            if pub_manifest_idx_sha and pub_idx_sha and pub_manifest_idx_sha != pub_idx_sha:
+                errors.append("DUAL_SOURCE_MISMATCH: manifest indexHtmlSha256 != live index.html bytes")
+
+        if pub_csha and pub_csha != expected_content_sha:
+            errors.append(f"live radar_feed.json contentSha mismatch (got {pub_csha[:12]}, expected {expected_content_sha[:12]})")
+        if expected_file_sha and pub_raw_sha and pub_raw_sha != expected_file_sha:
+            errors.append("live radar_feed.json raw SHA mismatch")
+        if expected_js_sha and pub_js_sha and pub_js_sha != expected_js_sha:
+            errors.append("live radar_feed.js raw SHA mismatch")
+        if expected_index_sha and pub_idx_sha and pub_idx_sha != expected_index_sha:
+            errors.append("live index.html raw SHA mismatch")
+
+        if not errors:
+            return {
+                "ok": True,
+                "source": "dual-source-verified",
+                "attempt": attempt,
+                "verifiedAt": utc_now_iso(),
+                "publicCommitSha": str((manifest or {}).get("commitSha") or ""),
+                "publicRadarSha256": pub_raw_sha,
+                "publicContentSha256": pub_csha,
+                "publicRadarJsSha256": pub_js_sha,
+                "publicIndexHtmlSha256": pub_idx_sha,
+            }
+        last_err = "; ".join(errors)
         if attempt < retries:
             time.sleep(delay_s)
     return {"ok": False, "error": last_err, "verifiedAt": utc_now_iso()}
@@ -159,7 +225,7 @@ def strip_emoji(s: str) -> str:
     return re.sub(r"[^\u4e00-\u9fffA-Za-z0-9\s\-\.\$\(\)（）：:、/|，,]", "", str(s or "")).strip()
 
 
-def build_wechat_template_data(feed: dict, public_url: str) -> tuple[str, dict]:
+def build_wechat_template_data(feed: dict, public_url: str, edition_id: str = "", slot: str = "morning_0725", edition_revision: int = 1) -> tuple[str, dict]:
     items = feed.get("items") or []
     stats = feed.get("stats") or {"total": len(items), "award": 0, "loan": 0, "news": 0, "weather": 0}
     awards = [x for x in items if x.get("cat") == "award"]
@@ -168,7 +234,15 @@ def build_wechat_template_data(feed: dict, public_url: str) -> tuple[str, dict]:
     weathers = [x for x in items if x.get("cat") == "weather"]
     primary_id = (awards + loans + news + weathers)[0].get("id", "") if items else ""
     base = public_url.rstrip("/")
-    deep_url = f"{base}/?radar={urllib.parse.quote(str(primary_id))}#radar" if primary_id else f"{base}/#radar"
+    bdate = str(feed.get("updatedDate") or utc_now_iso()[:10])
+    ed_id = edition_id or f"{bdate}:{slot}"
+    qs_parts = []
+    if primary_id:
+        qs_parts.append(f"radar={urllib.parse.quote(str(primary_id))}")
+    qs_parts.append(f"edition={urllib.parse.quote(ed_id)}")
+    qs_parts.append(f"slot={urllib.parse.quote(slot)}")
+    qs_parts.append(f"rev={int(edition_revision)}")
+    deep_url = f"{base}/?{'&'.join(qs_parts)}#radar"
 
     degraded = [k for k, v in (feed.get("sourcesStatus") or {}).items() if (not v.get("ok")) or v.get("staleFallback")]
     degraded_note = f"（注:{'/'.join(degraded)}沿用上期）" if degraded else ""
@@ -230,15 +304,20 @@ def send_independent_alert(title: str, detail: str):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Post-publish radar notification dispatcher with per-recipient ledger")
+    parser = argparse.ArgumentParser(description="Post-publish radar verifier, OPS_DB edition preparer, and emergency fallback dispatcher")
+    parser.add_argument("--mode", choices=["legacy-send", "prepare-ops-edition"], default="legacy-send")
     parser.add_argument("--feed-path", default="data/radar_feed.json")
     parser.add_argument("--public-url", default=os.environ.get("PUBLIC_SITE_URL", "https://jasunmr389-ship-it.github.io/friesgo-market/"))
     parser.add_argument("--expected-commit", default=os.environ.get("EXPECTED_COMMIT_SHA", ""))
+    parser.add_argument("--ops-api-url", default=os.environ.get("OPS_API_URL", ""))
+    parser.add_argument("--ops-env", default=os.environ.get("OPS_ENV", "production"))
+    parser.add_argument("--slot", default="morning_0725")
+    parser.add_argument("--create-new-revision", action="store_true")
     parser.add_argument("--ledger-file", default=os.environ.get("NOTIFY_LEDGER_FILE", "/tmp/friesgo-notify-ledger.json"))
     parser.add_argument("--wx-api-base", default=os.environ.get("WX_API_BASE", "https://api.weixin.qq.com"))
     parser.add_argument("--refresh-only", action="store_true", help="Send 0 notifications and exit 0")
     parser.add_argument("--force-resend", action="store_true", help="Explicitly re-send even if recipient already accepted")
-    parser.add_argument("--resend-reason", default="", help="Required audit reason when --force-resend is set")
+    parser.add_argument("--resend-reason", default="", help="Required audit reason when --force-resend or --create-new-revision is set")
     parser.add_argument("--retry-unknown", action="store_true", help="Explicitly retry entries previously stuck in unknown timeout state")
     parser.add_argument("--verify-retries", type=int, default=4)
     parser.add_argument("--verify-delay", type=float, default=3.0)
@@ -248,8 +327,8 @@ def main():
     args = parser.parse_args()
 
     started_at = utc_now_iso()
-    if args.force_resend and len(args.resend_reason.strip()) < 3:
-        print(json.dumps({"ok": False, "code": "RESEND_REASON_REQUIRED", "error": "--force-resend requires --resend-reason (>=3 chars)"}))
+    if (args.force_resend or args.create_new_revision) and len(args.resend_reason.strip()) < 3:
+        print(json.dumps({"ok": False, "code": "RESEND_REASON_REQUIRED", "error": "--force-resend / --create-new-revision requires --resend-reason (>=3 chars)"}))
         sys.exit(2)
 
     feed = json.load(open(args.feed_path, encoding="utf-8"))
@@ -260,14 +339,16 @@ def main():
 
     run_summary = {
         "startedAt": started_at,
+        "mode": args.mode,
         "businessDate": business_date,
         "expectedCommit": args.expected_commit or None,
         "contentSha256": content_sha,
         "refreshOnly": bool(args.refresh_only),
         "forceResend": bool(args.force_resend),
-        "resendReason": args.resend_reason.strip() if args.force_resend else "",
+        "resendReason": args.resend_reason.strip() if (args.force_resend or args.create_new_revision) else "",
         "publicVerify": None,
-        "channel": "wechat_template",
+        "opsEdition": None,
+        "channel": "ops_edition_prepare" if args.mode == "prepare-ops-edition" else "wechat_template",
         "counts": {"accepted": 0, "skipped_duplicate": 0, "failed": 0, "unknown": 0, "skipped_unknown": 0},
         "recipients": [],
         "fallbackAlertsSent": [],
@@ -282,7 +363,8 @@ def main():
         print(json.dumps(run_summary, ensure_ascii=False, indent=2))
         sys.exit(0)
 
-    # Gate 1: Verify live public site serves this exact version BEFORE sending any notification!
+    # Gate 1: Dual-source verification of live public site BEFORE registering edition or sending!
+    ver = None
     if not args.skip_public_check:
         ver = verify_public_deployment(
             args.public_url,
@@ -295,15 +377,62 @@ def main():
         )
         run_summary["publicVerify"] = ver
         if not ver.get("ok"):
-            err_msg = f"Public site verification failed; refusing to notify stale link: {ver.get('error')}"
+            err_msg = f"Public dual-source verification failed; refusing to prepare/notify stale link: {ver.get('error')}"
             run_summary["ok"] = False
             run_summary["errors"].append(err_msg)
-            run_summary["fallbackAlertsSent"] = send_independent_alert("⚠️ FriesGo 早报发布核验未通过（已拦截发送）", err_msg)
+            run_summary["fallbackAlertsSent"] = send_independent_alert("⚠️ FriesGo 早报公网双源核验未通过（已拦截）", err_msg)
             run_summary["finishedAt"] = utc_now_iso()
             ledger["runs"].append({k: run_summary[k] for k in ("startedAt", "finishedAt", "businessDate", "contentSha256", "counts", "ok", "errors")})
             save_ledger(args.ledger_file, ledger)
             print(json.dumps(run_summary, ensure_ascii=False, indent=2))
             sys.exit(1)
+
+    # Architecture A1 / V22-Q04: Register verified edition in OPS_DB & exit 0 with ZERO direct WeChat sends!
+    if args.mode == "prepare-ops-edition":
+        ops_url = args.ops_api_url.rstrip("/")
+        ops_token = os.environ.get("OPS_SERVICE_TOKEN", "").strip()
+        if not ops_url or not ops_token:
+            run_summary["ok"] = False
+            run_summary["errors"].append("OPS_API_URL and OPS_SERVICE_TOKEN are required in --mode prepare-ops-edition")
+            run_summary["finishedAt"] = utc_now_iso()
+            print(json.dumps(run_summary, ensure_ascii=False, indent=2))
+            sys.exit(1)
+        req_id = f"prep_{business_date}_{int(time.time())}"
+        payload = {
+            "business_date": business_date,
+            "slot": args.slot,
+            "commit_sha": args.expected_commit or (ver or {}).get("publicCommitSha") or "",
+            "payload_sha256": content_sha,
+            "radar_feed_sha256": (ver or {}).get("publicRadarSha256") or file_sha,
+            "radar_feed_js_sha256": (ver or {}).get("publicRadarJsSha256") or "",
+            "index_html_sha256": (ver or {}).get("publicIndexHtmlSha256") or "",
+            "public_url": args.public_url,
+            "feed": feed,
+            "published_verified": True,
+            "create_new_revision": bool(args.create_new_revision),
+            "resend_reason": args.resend_reason.strip(),
+        }
+        try:
+            prep_res = http_post_json(
+                f"{ops_url}/api/internal/ops/editions/prepare",
+                payload,
+                timeout=args.http_timeout,
+                extra_headers={
+                    "X-OPS-Service-Token": ops_token,
+                    "X-OPS-Env": args.ops_env,
+                    "X-Request-Id": req_id,
+                    "X-OPS-Actor": "github-actions:daily-radar",
+                },
+            )
+            run_summary["opsEdition"] = prep_res
+            run_summary["ok"] = bool(prep_res.get("ok"))
+        except Exception as exc:
+            run_summary["ok"] = False
+            run_summary["errors"].append(f"OPS edition prepare failed: {exc}")
+            run_summary["fallbackAlertsSent"] = send_independent_alert("⚠️ FriesGo 早报版次写入 OPS_DB 失败", str(exc))
+        run_summary["finishedAt"] = utc_now_iso()
+        print(json.dumps(run_summary, ensure_ascii=False, indent=2))
+        sys.exit(0 if run_summary["ok"] else 1)
 
     wx_appid = os.environ.get("WX_APP_ID", "").strip()
     wx_secret = os.environ.get("WX_APP_SECRET", "").strip()

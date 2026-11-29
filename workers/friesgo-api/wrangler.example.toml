@@ -14,13 +14,22 @@ SESSION_TTL_DAYS = "30"
 GMAPS_TEAM_MONTHLY_CAP = "950"
 GMAPS_EMP_MONTHLY_CAP = "250"
 V3_SLICE1_ENABLED = "0"
+V31_AI_ASSIST_ENABLED = "0"
+OPS_GENERATION = "gen1"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "friesgo-pool-prod"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 
-# Dedicated V3.0 Slice-1 Staging Environment (isolated Worker + isolated D1 database)
+# Physically isolated V3.1 OPS_DB (never rolled back by business DB restore!)
+[[d1_databases]]
+binding = "OPS_DB"
+database_name = "friesgo-ops-prod"
+database_id = "REPLACE_WITH_PROD_OPS_D1_DATABASE_ID"
+migrations_dir = "../friesgo-ops-migrations"
+
+# Dedicated V3.0/V3.1 Staging Environment (isolated Worker + isolated business DB + isolated OPS_DB)
 [env.staging]
 name = "friesgo-api-staging"
 
@@ -32,16 +41,26 @@ SESSION_TTL_DAYS = "30"
 GMAPS_TEAM_MONTHLY_CAP = "950"
 GMAPS_EMP_MONTHLY_CAP = "250"
 V3_SLICE1_ENABLED = "1"
+V31_AI_ASSIST_ENABLED = "0"
+OPS_GENERATION = "gen1"
 
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "friesgo-pool-staging"
 database_id = "REPLACE_WITH_STAGING_D1_DATABASE_ID"
 
+[[env.staging.d1_databases]]
+binding = "OPS_DB"
+database_name = "friesgo-ops-staging"
+database_id = "REPLACE_WITH_STAGING_OPS_D1_DATABASE_ID"
+migrations_dir = "../friesgo-ops-migrations"
+
 # Mandatory Worker Secrets (set via `npx wrangler secret put <NAME>`):
-# - AUTH_PEPPER         (32+ byte random hex string for PBKDF2 pre-pepper)
-# - TOTP_ENC_KEY        (32-byte base64 AES-256-GCM key for encrypting TOTP secrets at rest)
-# - BOOTSTRAP_SECRET    (one-time secret to create first super_admin, delete immediately after bootstrap!)
+# - AUTH_PEPPER           (32+ byte random hex string for PBKDF2 pre-pepper)
+# - TOTP_ENC_KEY          (32-byte base64 AES-256-GCM key for encrypting TOTP secrets at rest)
+# - BOOTSTRAP_SECRET      (one-time secret to create first super_admin, delete immediately after bootstrap!)
+# - OPS_SERVICE_TOKEN     (32+ byte random token for GitHub Actions -> /api/internal/ops/*; never a user Bearer token)
 # Optional Worker Secrets:
-# - GOOGLE_MAPS_API_KEY (Google Places API (New) key for employee-authenticated proxy)
-# - TURNSTILE_SECRET_KEY (Cloudflare Turnstile secret for /api/public/* intake protection)
+# - OPS_SERVICE_TOKEN_PREV (optional previous service token during zero-downtime key rotation)
+# - GOOGLE_MAPS_API_KEY   (Google Places API (New) key for employee-authenticated proxy)
+# - TURNSTILE_SECRET_KEY  (Cloudflare Turnstile secret for /api/public/* intake protection)
