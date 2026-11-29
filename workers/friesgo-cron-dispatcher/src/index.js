@@ -869,63 +869,83 @@ export default {
       const auth = authenticateDispatcherOps(request, env);
       if (!auth.ok) return auth.res;
 
-      if (url.pathname === "/internal/ops/run-watchdog" && request.method === "POST") {
-        const wd = await runFullChainWatchdog(env);
-        if (env && env.OPS_DB) {
-          await writeOpsAudit(env.OPS_DB, {
-            envName: auth.envName,
-            opsGeneration: auth.opsGeneration,
-            actor: "ops_service",
-            action: "dispatcher.run_watchdog",
-            targetType: "watchdog",
-            targetId: wd.todayBjt,
-            requestId: auth.requestId,
-            detail: { status: wd.status, dualSourceOk: wd.dualSourceOk, editionStatus: wd.editionStatus },
-          });
+      try {
+        if (url.pathname === "/internal/ops/run-watchdog" && request.method === "POST") {
+          const wd = await runFullChainWatchdog(env);
+          if (env && env.OPS_DB) {
+            try {
+              await writeOpsAudit(env.OPS_DB, {
+                envName: auth.envName,
+                opsGeneration: auth.opsGeneration,
+                actor: "ops_service",
+                action: "dispatcher.run_watchdog",
+                targetType: "watchdog",
+                targetId: wd.todayBjt,
+                requestId: auth.requestId,
+                detail: { status: wd.status, dualSourceOk: wd.dualSourceOk, editionStatus: wd.editionStatus },
+              });
+            } catch {}
+          }
+          return jsonResp({ ok: true, requestId: auth.requestId, watchdog: wd }, 200);
         }
-        return jsonResp({ ok: true, requestId: auth.requestId, watchdog: wd }, 200);
-      }
 
-      if (url.pathname === "/internal/ops/run-morning-send" && request.method === "POST") {
-        const res = await runScheduledMorningSend(env);
-        if (env && env.OPS_DB) {
-          await writeOpsAudit(env.OPS_DB, {
-            envName: auth.envName,
-            opsGeneration: auth.opsGeneration,
-            actor: "ops_service",
-            action: "dispatcher.run_morning_send",
-            targetType: "radar_edition",
-            targetId: res.editionId ? `${res.editionId}#r${res.editionRevision}` : res.businessDate,
-            requestId: auth.requestId,
-            detail: { stateCode: res.stateCode, batchAttempted: res.batchAttempted },
-          });
+        if (url.pathname === "/internal/ops/run-morning-send" && request.method === "POST") {
+          const res = await runScheduledMorningSend(env);
+          if (env && env.OPS_DB) {
+            try {
+              await writeOpsAudit(env.OPS_DB, {
+                envName: auth.envName,
+                opsGeneration: auth.opsGeneration,
+                actor: "ops_service",
+                action: "dispatcher.run_morning_send",
+                targetType: "radar_edition",
+                targetId: res.editionId ? `${res.editionId}#r${res.editionRevision}` : res.businessDate,
+                requestId: auth.requestId,
+                detail: { stateCode: res.stateCode, batchAttempted: res.batchAttempted },
+              });
+            } catch {}
+          }
+          return jsonResp({ ok: true, requestId: auth.requestId, send: res }, 200);
         }
-        return jsonResp({ ok: true, requestId: auth.requestId, send: res }, 200);
-      }
 
-      if (url.pathname === "/internal/ops/probe-wechat-egress" && request.method === "POST") {
-        const probe = await probeWeChatEgress(env);
-        if (env && env.OPS_DB) {
-          await writeOpsAudit(env.OPS_DB, {
-            envName: auth.envName,
-            opsGeneration: auth.opsGeneration,
-            actor: "ops_service",
-            action: "dispatcher.probe_wechat_egress",
-            targetType: "wechat_egress",
-            targetId: auth.envName,
-            requestId: auth.requestId,
-            detail: {
-              credentialsConfigured: probe.credentialsConfigured,
-              wxErrcode: probe.wxErrcode,
-              ipWhitelistBlocked40164: probe.ipWhitelistBlocked40164,
-              extractedEgressIp: probe.extractedEgressIp,
-            },
-          });
+        if (url.pathname === "/internal/ops/probe-wechat-egress" && request.method === "POST") {
+          const probe = await probeWeChatEgress(env);
+          if (env && env.OPS_DB) {
+            try {
+              await writeOpsAudit(env.OPS_DB, {
+                envName: auth.envName,
+                opsGeneration: auth.opsGeneration,
+                actor: "ops_service",
+                action: "dispatcher.probe_wechat_egress",
+                targetType: "wechat_egress",
+                targetId: auth.envName,
+                requestId: auth.requestId,
+                detail: {
+                  credentialsConfigured: probe.credentialsConfigured,
+                  wxErrcode: probe.wxErrcode,
+                  ipWhitelistBlocked40164: probe.ipWhitelistBlocked40164,
+                  extractedEgressIp: probe.extractedEgressIp,
+                },
+              });
+            } catch {}
+          }
+          return jsonResp({ ok: true, requestId: auth.requestId, probe }, 200);
         }
-        return jsonResp({ ok: true, requestId: auth.requestId, probe }, 200);
-      }
 
-      return jsonResp({ ok: false, error: "Not Found" }, 404);
+        return jsonResp({ ok: false, error: "Not Found" }, 404);
+      } catch (err) {
+        const msg = String((err && err.message) || err || "Internal error").slice(0, 320);
+        const isD1Limit = /free tier daily|row write limit|D1_ERROR/i.test(msg);
+        return jsonResp(
+          {
+            ok: false,
+            code: isD1Limit ? "OPS_DB_QUOTA_OR_D1_ERROR" : "OPS_DISPATCHER_RUNTIME_ERROR",
+            requestId: auth.requestId,
+            error: msg,
+          },
+          500
+        );
+      }
     }
 
     return jsonResp({ ok: false, error: "Not Found" }, 404);
