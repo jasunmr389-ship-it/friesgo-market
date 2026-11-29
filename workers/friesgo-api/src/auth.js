@@ -1007,13 +1007,18 @@ export async function requireAuth(request, env, cors, opts = {}) {
     };
   }
 
-  // Throttle last_seen_at write to reduce D1 write rows (update once per >=5 min)
+  // Throttle last_seen_at write to reduce D1 write rows (update once per >=5 min).
+  // Best-effort telemetry: never fail an authenticated read request if D1 write quota is temporarily hit.
   const lastMs = Date.parse(row.last_seen_at || "") || 0;
   if (Date.now() - lastMs > 300000) {
-    await env.DB
-      .prepare("UPDATE sessions SET last_seen_at = ? WHERE session_id = ?")
-      .bind(now, row.session_id)
-      .run();
+    try {
+      await env.DB
+        .prepare("UPDATE sessions SET last_seen_at = ? WHERE session_id = ?")
+        .bind(now, row.session_id)
+        .run();
+    } catch {
+      // Non-critical session heartbeat failure must not break authenticated reads
+    }
   }
 
   return {
