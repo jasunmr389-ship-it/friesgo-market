@@ -21,11 +21,13 @@ Optional Environment Variables (GitHub Secrets):
 """
 
 import datetime
+import hashlib
 import html as html_lib
 import json
 import os
 import re
 import ssl
+import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -1688,23 +1690,43 @@ def main():
 
     award_cnt = sum(1 for x in wb_items if x.get("cat") == "award")
     loan_cnt = sum(1 for x in wb_items if x.get("cat") == "loan")
+    sources_status = {
+        "gdacs": st_gdacs,
+        "worldbank": st_wb,
+        "gnews": st_news,
+    }
+    degraded_sources = [k for k, v in sources_status.items() if (not v.get("ok")) or v.get("staleFallback")]
+    stats_obj = {
+        "total": len(all_items),
+        "award": award_cnt,
+        "loan": loan_cnt,
+        "news": len(news_items),
+        "weather": len(weather_items),
+    }
+    updated_date = now_cn.strftime("%Y-%m-%d")
+    canonical_core = json.dumps(
+        {
+            "updatedDate": updated_date,
+            "sourcesStatus": sources_status,
+            "stats": stats_obj,
+            "items": all_items,
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    content_sha256 = hashlib.sha256(canonical_core).hexdigest()
+
     feed = {
         "updatedIso": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "fetchAttemptIso": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "updatedCn": now_cn_str,
-        "updatedDate": now_cn.strftime("%Y-%m-%d"),
+        "updatedDate": updated_date,
+        "contentSha256": content_sha256,
         "aiEnriched": ai_used,
-        "sourcesStatus": {
-            "gdacs": st_gdacs,
-            "worldbank": st_wb,
-            "gnews": st_news,
-        },
-        "stats": {
-            "total": len(all_items),
-            "award": award_cnt,
-            "loan": loan_cnt,
-            "news": len(news_items),
-            "weather": len(weather_items),
-        },
+        "degradedSources": degraded_sources,
+        "sourcesStatus": sources_status,
+        "stats": stats_obj,
         "items": all_items,
     }
 
@@ -1720,8 +1742,22 @@ def main():
         f.write(";\n")
     os.replace(tmp_js, JS_OUT)
 
-    print(f"[SUCCESS] Wrote {len(all_items)} items to {JSON_OUT} and {JS_OUT}")
-    if os.environ.get("SKIP_PUSH", "").strip().lower() in ("1", "true", "yes"):
+    print(
+        f"[SUCCESS] Wrote {len(all_items)} items to {JSON_OUT} and {JS_OUT} "
+        f"(contentSha256={content_sha256[:12]}, degradedSources={degraded_sources or 'none'})"
+    )
+
+    mode = "fetch-and-notify"
+    if "--mode" in sys.argv:
+        idx = sys.argv.index("--mode")
+        if idx + 1 < len(sys.argv):
+            mode = sys.argv[idx + 1].strip().lower()
+    elif os.environ.get("FETCH_ONLY", "").strip().lower() in ("1", "true", "yes"):
+        mode = "fetch-only"
+
+    if mode == "fetch-only":
+        print("[INFO] mode=fetch-only: skipping notification dispatch (handled post-publish by dispatch_radar_notify.py).")
+    elif os.environ.get("SKIP_PUSH", "").strip().lower() in ("1", "true", "yes"):
         print("[INFO] SKIP_PUSH=true: skipping WeChat/webhook morning brief push.")
     else:
         push_notifications(feed)

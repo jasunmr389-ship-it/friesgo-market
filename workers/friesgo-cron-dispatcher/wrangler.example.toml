@@ -1,0 +1,19 @@
+# FriesGo Global V3.1 Isolated Cron Dispatcher Template (copy to wrangler.toml before deploying)
+# NOTE: Do NOT commit real secrets. Set secrets via `npx wrangler secret put <NAME>`:
+#   - GITHUB_ACTIONS_DISPATCH_TOKEN (Fine-Grained PAT scoped ONLY to jasunmr389-ship-it/friesgo-market Actions: Read & Write)
+#   - Optional independent alert webhook: FEISHU_WEBHOOK / DINGTALK_WEBHOOK / WECOM_WEBHOOK
+
+name = "friesgo-cron-dispatcher"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+GITHUB_REPO = "jasunmr389-ship-it/friesgo-market"
+WORKFLOW_FILE = "daily-radar.yml"
+TARGET_REF = "main"
+PUBLIC_SITE_URL = "https://jasunmr389-ship-it.github.io/friesgo-market"
+
+[triggers]
+# 23:20 UTC = 07:20 Beijing Time (primary dispatch target)
+# 00:00 UTC = 08:00 Beijing Time (full-chain freshness & manifest watchdog + single catch-up)
+crons = ["20 23 * * *", "0 0 * * *"]

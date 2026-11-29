@@ -6,25 +6,51 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        description: "Exact commit SHA to verify and (optionally) publish"
+        required: false
+        type: string
+        default: ""
+      deploy_pages:
+        description: "Deploy verified Pages artifact after full quality gate passes (main ref only)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: "pages-main"
-  cancel-in-progress: false
-
 jobs:
   quality-gate:
     name: Unit, API Security, R01-R07, E2E Chrome & Policy Freshness Gate
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      verified_sha: ${{ steps.pin-sha.outputs.verified_sha }}
+      radar_file_sha256: ${{ steps.build-pages.outputs.radar_file_sha256 }}
+      radar_content_sha256: ${{ steps.build-pages.outputs.radar_content_sha256 }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout exact repository revision
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.checkout_ref || github.sha }}
+
+      - name: Pin & verify exact commit SHA (V31-02 traceability)
+        id: pin-sha
+        run: |
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          EXPECTED_REF="${{ inputs.checkout_ref }}"
+          if [ -n "$EXPECTED_REF" ] && [ "$ACTUAL_SHA" != "$EXPECTED_REF" ]; then
+            echo "ERROR: Checked out SHA ($ACTUAL_SHA) does not match requested checkout_ref ($EXPECTED_REF)" >&2
+            exit 1
+          fi
+          echo "verified_sha=$ACTUAL_SHA" >> "$GITHUB_OUTPUT"
+          echo "Verified exact commit SHA: $ACTUAL_SHA"
 
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
@@ -50,8 +76,8 @@ jobs:
           node -c js/fg-cloud-ui.js
           node -c js/fg-v3-client.js
           node -c js/fg-v3-ui.js
-          for f in workers/friesgo-api/src/*.js workers/friesgo-api/src/routes/*.js; do
-            node -c "$f"
+          for f in workers/friesgo-api/src/*.js workers/friesgo-api/src/routes/*.js workers/friesgo-cron-dispatcher/src/*.js; do
+            if [ -f "$f" ]; then node -c "$f"; fi
           done
 
       - name: Run Node Unit Tests (fg-core)
@@ -62,6 +88,12 @@ jobs:
 
       - name: Run V3.0 Slice-1 Security, Isolation, Monetary, Public Intake & Browser Gate
         run: node tests/v3-slice1-verify.js
+
+      - name: Run V3.1 0B Data Publish, Per-Source Freshness & Decoupled Notification Gate
+        run: node tests/v31-data-notify-verify.js
+
+      - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
+        run: node tests/v31-social-1a-verify.js
 
       - name: Run V2.1 R01-R07 & CSV 10k Directed Reliability/Security Gate
         run: node tests/v21-r01-r07-verify.js
@@ -92,19 +124,25 @@ jobs:
       - name: Run Full E2E & 10k Stress Suite
         run: node tests/e2e-and-stress.js
 
-      - name: Run Policy Shelf-Life Check
-        run: python3 scripts/check_policy_review.py
+      - name: Run Radar/Trade Pair Integrity & Policy Shelf-Life Check (V31-07)
+        run: |
+          python3 scripts/check_radar_fresh.py data/radar_feed.json 720 --check-trade data/trade_data.json
+          python3 scripts/check_policy_review.py
 
-      - name: Assemble & verify static site artifact for GitHub Pages (R06 / N01)
+      - name: Assemble & verify static site artifact with SHA-256 build manifest (R06 / N01 / V31-02)
+        id: build-pages
         run: |
           rm -rf _pages_dist
           mkdir -p _pages_dist
           cp index.html join.html rfq.html privacy.html terms.html favicon.png apple-touch-icon.png _pages_dist/
           cp -R js data _pages_dist/
           touch _pages_dist/.nojekyll
+          COMMIT_SHA="$(git rev-parse HEAD)"
           node -e '
             const fs = require("fs");
             const path = require("path");
+            const crypto = require("crypto");
+            const shaFile = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
             const requiredHtml = ["index.html", "join.html", "rfq.html", "privacy.html", "terms.html"];
             for (const f of requiredHtml) {
               const p = path.join("_pages_dist", f);
@@ -117,20 +155,42 @@ jobs:
                 if (!fs.existsSync(jsPath)) throw new Error("Missing script referenced by " + f + ": " + jsPath);
               }
             }
-            console.log("PASS _pages_dist asset completeness verified:", requiredHtml.join(", "));
-          '
+            const radar = JSON.parse(fs.readFileSync("_pages_dist/data/radar_feed.json", "utf8"));
+            const radarFileSha = shaFile("_pages_dist/data/radar_feed.json");
+            const radarContentSha = radar.contentSha256 || radarFileSha;
+            const manifest = {
+              schemaVersion: 1,
+              commitSha: process.argv[1],
+              builtAtUtc: new Date().toISOString(),
+              radarUpdatedDate: radar.updatedDate || null,
+              radarUpdatedIso: radar.updatedIso || null,
+              radarFeedSha256: radarFileSha,
+              radarContentSha256: radarContentSha,
+              tradeDataSha256: shaFile("_pages_dist/data/trade_data.json"),
+              policySourcesSha256: shaFile("_pages_dist/data/policy_sources.json"),
+            };
+            fs.writeFileSync("_pages_dist/.build-manifest.json", JSON.stringify(manifest, null, 2));
+            if (process.env.GITHUB_OUTPUT) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "radar_file_sha256=" + radarFileSha + "\n");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "radar_content_sha256=" + radarContentSha + "\n");
+            }
+            console.log("PASS _pages_dist asset completeness & build manifest verified:", JSON.stringify(manifest));
+          ' "$COMMIT_SHA"
 
       - name: Upload verified GitHub Pages artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_call' && inputs.deploy_pages == true && github.ref == 'refs/heads/main')
         uses: actions/upload-pages-artifact@v3
         with:
           path: _pages_dist
 
   deploy-pages:
-    name: Deploy Verified SHA to GitHub Pages (R06 Gated)
+    name: Deploy Verified SHA to GitHub Pages (R06 / V31-02 Single Trusted Gate)
     needs: quality-gate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_call' && inputs.deploy_pages == true && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    concurrency:
+      group: "pages-main"
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
