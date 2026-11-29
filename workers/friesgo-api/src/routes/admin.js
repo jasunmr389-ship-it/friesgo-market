@@ -186,6 +186,30 @@ const V5_SOCIAL_1A_TABLE_RULES = {
   signal_import_batches: { pk: "id", required: ["id", "org_id", "actor_id", "request_sha256", "created_at"] },
 };
 
+const V6_COLLAB_BACKUP_TABLES = [
+  "support_requests",
+  "support_request_events",
+];
+
+const V6_COLLAB_TABLE_COLUMNS = {
+  support_requests: new Set([
+    "id", "org_id", "signal_id", "inquiry_id", "company_id", "project_id",
+    "request_type", "title", "question", "status", "priority", "requester_id",
+    "assignee_id", "external_answer", "internal_note", "version",
+    "created_at", "updated_at", "answered_at", "closed_at",
+  ]),
+  support_request_events: new Set([
+    "id", "org_id", "request_id", "event_type", "actor_id", "from_status", "to_status",
+    "from_assignee_id", "to_assignee_id", "public_comment", "internal_comment",
+    "version_after", "created_at",
+  ]),
+};
+
+const V6_COLLAB_TABLE_RULES = {
+  support_requests: { pk: "id", required: ["id", "org_id", "request_type", "title", "requester_id", "created_at", "updated_at"] },
+  support_request_events: { pk: "id", required: ["id", "org_id", "request_id", "event_type", "actor_id", "created_at"] },
+};
+
 async function resolveBackupSpec(db, env) {
   const probe = await probeSchemaHealth(db, env);
   if (probe.schemaVersion < 4) {
@@ -215,6 +239,22 @@ async function resolveBackupSpec(db, env) {
     colMap.demand_signals.add("observed_text");
     colMap.demand_signals.add("import_batch_id");
     for (const [k, s] of Object.entries(V5_SOCIAL_1A_TABLE_COLUMNS)) colMap[k] = new Set(s);
+    if (probe.schemaVersion >= 6) {
+      colMap.competitor_watchlists.add("target_type");
+      colMap.competitor_watchlists.add("priority_reason");
+      colMap.competitor_watchlists.add("owner_employee_id");
+      colMap.product_catalog_approvals.add("cert_details_json");
+      colMap.product_catalog_approvals.add("fact_freshness_json");
+      colMap.product_catalog_approvals.add("version");
+      for (const [k, s] of Object.entries(V6_COLLAB_TABLE_COLUMNS)) colMap[k] = new Set(s);
+      return {
+        schemaVersion: 6,
+        backupVersion: "v3.1-collab-backup-6",
+        tableList: [...BACKUP_TABLES, ...V4_SLICE1_BACKUP_TABLES, ...V5_SOCIAL_1A_BACKUP_TABLES, ...V6_COLLAB_BACKUP_TABLES],
+        columnMap: colMap,
+        ruleMap: { ...TABLE_RULES, ...V4_SLICE1_TABLE_RULES, ...V5_SOCIAL_1A_TABLE_RULES, ...V6_COLLAB_TABLE_RULES },
+      };
+    }
     return {
       schemaVersion: 5,
       backupVersion: "v3.1-social-1a-backup-5",

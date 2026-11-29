@@ -11632,6 +11632,20 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     var rid = String(radarId || "").trim();
     if(!rid) return false;
     var dlBanner = document.getElementById("rfDeepLinkBanner");
+    var linkEdition = "";
+    var linkSlot = "";
+    var linkRev = "";
+    try {
+      var sp = new URLSearchParams(window.location.search || "");
+      linkEdition = String(sp.get("edition") || "").trim();
+      linkSlot = String(sp.get("slot") || "").trim();
+      linkRev = String(sp.get("rev") || "").trim();
+    } catch(_){}
+    var editionDate = linkEdition ? linkEdition.split(":")[0] : "";
+    var liveDate = String((feedData && feedData.updatedDate) || "").trim();
+    var editionDiffers = Boolean(editionDate && liveDate && editionDate !== liveDate);
+    var revTag = linkEdition ? ('（早报版次 <code>' + esc(linkEdition) + (linkRev ? ('#r' + esc(linkRev)) : '') + '</code>）') : '';
+
     navigateTo("radar-live", { skipScroll: true });
     var items = (feedData && Array.isArray(feedData.items)) ? sortRadarForAction(feedData.items) : [];
     var foundIdx = -1;
@@ -11644,13 +11658,21 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       renderFeed();
       if(dlBanner){
         dlBanner.hidden = false;
-        dlBanner.innerHTML = '⚠️ <b>早报商机已过时或更新下架：</b>未在当前最新商机流中找到编号 <code>' + esc(rid) + '</code>，已为您定位到今日最新有效商机情报。';
+        dlBanner.innerHTML = '⚠️ <b>早报商机已过时或更新下架' + revTag + '：</b>未在当前最新商机流（' + esc(liveDate || "最新快照") + '）中找到编号 <code>' + esc(rid) + '</code>，已为您定位到当前最新有效商机情报。';
       }
       showToast("该条早报商机已过时下架，已为您展示最新商机列表");
       return false;
     }
     pendingDeepLinkId = "";
-    if(dlBanner){ dlBanner.hidden = true; dlBanner.innerHTML = ""; }
+    if(dlBanner){
+      if(editionDiffers || (linkRev && Number(linkRev) > 1)){
+        dlBanner.hidden = false;
+        dlBanner.innerHTML = 'ℹ️ <b>早报版次差异提示' + revTag + '：</b>已定位到对应商机 <code>' + esc(rid) + '</code>；当前页面展示的是最新线上快照（<b>' + esc(liveDate || "最新") + '</b>），内容或状态可能较早报发出时刻已有更新。';
+      } else {
+        dlBanner.hidden = true;
+        dlBanner.innerHTML = "";
+      }
+    }
     rfCat = "all";
     rfProd = "all";
     rfQuery = "";

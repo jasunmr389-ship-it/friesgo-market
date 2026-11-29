@@ -100,6 +100,9 @@ jobs:
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js
 
+      - name: Run V3.1 Gate A Extended (0006 Collab/Targets, Q07 Compat, N02 Pagination, N03 Holdout Eval & T24 1k/10k Perf) Gate
+        run: node tests/v31-gate-a-extended-verify.js
+
       - name: Run V2.1 R01-R07 & CSV 10k Directed Reliability/Security Gate
         run: node tests/v21-r01-r07-verify.js
 

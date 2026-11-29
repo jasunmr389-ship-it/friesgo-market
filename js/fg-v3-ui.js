@@ -292,26 +292,37 @@
     }
 
     var allTodos = res.todos || [];
+    var mySupportReqs = Array.isArray(res.mySupportRequests) ? res.mySupportRequests : [];
+    var slaLabel = (res.slaPolicy && res.slaPolicy.label) || "未设定";
+    var isPartner = st.activeContext.role === "partner_followup" || st.activeContext.role === "partner_referrer";
     var targetTodoId = pendingDeepLink.todoId || "";
     if (targetTodoId) {
       todoBucketFilter = "all";
     }
     var buckets = [
       { key: "all", label: "全部待办" },
-      { key: "pending_accept_or_dispatch", label: "待派单 / 待接单" },
-      { key: "to_first_contact", label: "待首次联系" },
-      { key: "waiting_buyer_reply", label: "等待买方回复" },
+      { key: "to_contact", label: "待联系 / 待接单" },
+      { key: "waiting_buyer", label: "等买方回复" },
+      { key: "waiting_internal", label: "等内部支持 / 报价" },
       { key: "need_specs", label: "待补规格" },
-      { key: "waiting_internal_quote", label: "等待内部报价" },
+      { key: "disputed", label: "争议 / 冲突" },
     ];
+    function resolveBucket(t) {
+      if (t.v31_bucket) return t.v31_bucket;
+      if (t.action_bucket === "need_specs") return "need_specs";
+      if (t.action_bucket === "waiting_internal_quote") return "waiting_internal";
+      if (t.action_bucket === "waiting_buyer_reply") return "waiting_buyer";
+      return "to_contact";
+    }
     var counts = { all: allTodos.length };
     allTodos.forEach(function (t) {
-      counts[t.action_bucket] = (counts[t.action_bucket] || 0) + 1;
+      var bk = resolveBucket(t);
+      counts[bk] = (counts[bk] || 0) + 1;
     });
 
     var filtered = todoBucketFilter === "all"
       ? allTodos
-      : allTodos.filter(function (t) { return t.action_bucket === todoBucketFilter; });
+      : allTodos.filter(function (t) { return resolveBucket(t) === todoBucketFilter; });
 
     var html = "";
     if (targetTodoId) {
@@ -328,6 +339,7 @@
       var cls = todoBucketFilter === b.key ? "v3-chip active" : "v3-chip";
       html += '<button type="button" class="' + cls + '" data-todo-bucket="' + b.key + '">' + b.label + ' (' + (counts[b.key] || 0) + ')</button>';
     });
+    html += '<span class="v3-badge" id="v3SlaPolicyBadge" style="margin-left:auto">⏱️ SLA 阈值：' + esc(slaLabel) + '</span>';
     html += '</div>';
 
     if (res.assignmentEventStats && res.assignmentEventStats.length) {
@@ -346,17 +358,21 @@
           : t.fulfillment_readiness === "intelligence_only"
           ? '<span class="v3-badge">暂仅情报</span>'
           : '<span class="v3-badge warn">需技术/供应确认</span>';
+        var srBadge = Number(t.open_support_requests_count || 0) > 0
+          ? '<span class="v3-badge warn">🤝 待内部支持 ' + Number(t.open_support_requests_count) + '</span>'
+          : '';
         html +=
           '<div class="v3-card' + (isTarget ? ' v3-deeplink-highlight' : '') + '" data-todo-id="' + esc(t.id) + '">' +
           '  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
           '    <b>' + esc(t.inquiry_no || t.project_title || t.id) + ' · ' + esc(t.sig_country || "国家待核实") + ' / ' + esc(t.sig_product || "品类待确认") + '</b>' +
           '    <div style="display:flex;gap:5px;flex-wrap:wrap">' +
           readinessBadge +
+          srBadge +
           '      <span class="v3-badge">' + esc(t.assignment_status) + '</span>' +
           '    </div>' +
           '  </div>' +
           '  <div style="font-size:13px;margin:6px 0">' + esc(t.demand_summary || "—") + '</div>' +
-          '  <div style="font-size:12px;color:var(--muted)">来源：' + esc(t.source_platform || "-") + ' (' + esc(t.acquisition_mode || "-") + ') · 负责人：' + esc(t.primary_assignee_id || "未指派") + ' · 时区：' + esc(t.sla_timezone || "Asia/Singapore") + '</div>' +
+          '  <div style="font-size:12px;color:var(--muted)">来源：' + esc(t.source_platform || "-") + ' (' + esc(t.acquisition_mode || "-") + ') · 负责人：' + esc(t.primary_assignee_id || "未指派") + ' · 时区：' + esc(t.sla_timezone || "Asia/Singapore") + ' · SLA：' + esc(slaLabel) + '</div>' +
           '  <div style="font-size:12px;color:var(--muted)">联系结果：' + esc(t.contact_result || "-") + ' · 草稿：' + Number(t.draft_count || 0) + ' / 复制：' + Number(t.copy_count || 0) + ' / <b>人工实发：' + Number(t.manual_sent_count || 0) + '</b></div>' +
           '  <div class="v3-acts">' +
           (isMgr && ["pending_dispatch", "rejected", "reclaimed"].indexOf(t.assignment_status) >= 0
@@ -369,7 +385,7 @@
             ? '<button type="button" class="pill primary" data-act-accept="' + esc(t.id) + '" data-ver="' + Number(t.version || 1) + '">✅ 确认接单</button>' +
               '<button type="button" class="pill" data-act-reject="' + esc(t.id) + '">↩️ 拒单填因</button>'
             : "") +
-          (t.inquiry_id && t.inquiry_status !== "quoted" && st.activeContext.role !== "partner_referrer" && st.activeContext.role !== "partner_followup"
+          (t.inquiry_id && t.inquiry_status !== "quoted" && !isPartner
             ? '<button type="button" class="pill" data-act-quote="' + esc(t.inquiry_id) + '">💰 关联正式报价</button>'
             : "") +
           '    <button type="button" class="pill" data-copy-wx="' + esc(t.id) + '">💬 复制微信脱敏卡</button>' +
@@ -379,6 +395,58 @@
           '</div>';
       });
     }
+
+    // V21-P06: Inline One-to-Many Support Requests Collaboration Queue
+    html +=
+      '<div class="v3-card" id="v3SupportQueueCard">' +
+      '  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '    <b>🤝 内部协同支持请求（一对多并行 · 乐观锁版本防覆盖 · 对外答复与内部备注隔离）</b>' +
+      '    <span class="v3-badge">' + mySupportReqs.length + ' 条关联请求</span>' +
+      '  </div>';
+    if (!mySupportReqs.length) {
+      html += '<p class="muted" style="margin:6px 0 0;font-size:12.5px">暂无待处理的跨部门支持请求。可在「候选登记 / 审核」卡片上点击「🤝 发起支持请求」并行分派给技术、报价或合规同事。</p>';
+    } else {
+      mySupportReqs.forEach(function (sr) {
+        var stCls = sr.status === "answered" ? "ok" : (sr.status === "open" || sr.status === "reopened" ? "warn" : "");
+        html +=
+          '<div class="v3-draft-box" data-sr-id="' + esc(sr.id) + '" style="margin-top:8px;border-style:solid;border-color:var(--line)">' +
+          '  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center">' +
+          '    <b>[' + esc(sr.request_type) + '] ' + esc(sr.title) + '</b>' +
+          '    <div style="display:flex;gap:5px;flex-wrap:wrap">' +
+          '      <span class="v3-badge ' + stCls + '">' + esc(sr.status) + '</span>' +
+          '      <span class="v3-badge">v' + Number(sr.version || 1) + '</span>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div style="font-size:12px;color:var(--muted);margin-top:4px">问题：' + esc(sr.question || "—") + ' · 发起：' + esc(sr.requester_id) + ' · 处理人：' + esc(sr.assignee_id || "未指派") + (sr.inquiry_id ? (' · 关联询盘：<code>' + esc(sr.inquiry_id) + '</code>') : '') + '</div>' +
+          (sr.external_answer ? ('<div style="font-size:12.5px;margin-top:4px;color:var(--green)"><b>对外可用答复：</b>' + esc(sr.external_answer) + '</div>') : '') +
+          (!isPartner && sr.internal_note ? ('<div style="font-size:12px;margin-top:3px;color:var(--brown)"><b>仅内部可见备注：</b>' + esc(sr.internal_note) + '</div>') : '') +
+          '  <div class="v3-acts">' +
+          (!isPartner && ["open", "waiting_requester", "reopened", "answered"].indexOf(sr.status) >= 0
+            ? '<button type="button" class="pill primary" data-sr-toggle-ans="' + esc(sr.id) + '">✍️ 填写/更新答复</button>'
+            : '') +
+          (["open", "waiting_requester", "reopened", "answered"].indexOf(sr.status) >= 0
+            ? '<button type="button" class="pill" data-sr-act="close" data-srid="' + esc(sr.id) + '" data-srver="' + Number(sr.version || 1) + '">✅ 关闭</button>' +
+              '<button type="button" class="pill" data-sr-act="cancel" data-srid="' + esc(sr.id) + '" data-srver="' + Number(sr.version || 1) + '">🚫 取消</button>'
+            : '') +
+          (["answered", "closed", "cancelled"].indexOf(sr.status) >= 0
+            ? '<button type="button" class="pill" data-sr-toggle-reopen="' + esc(sr.id) + '">🔄 重开</button>'
+            : '') +
+          '  </div>' +
+          (!isPartner
+            ? '<div id="v3SrAnsPanel_' + esc(sr.id) + '" hidden style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">' +
+              '  <div class="v3-field"><label>对外可用正式答复 *（允许业务员用于回复客户）</label><textarea data-sr-ext="' + esc(sr.id) + '" placeholder="填写经确认的技术参数/报价口径/认证情况">' + esc(sr.external_answer || "") + '</textarea></div>' +
+              '  <div class="v3-field" style="margin-top:6px"><label>内部协同备注（严禁外发、严禁向伙伴展示）</label><input type="text" data-sr-int="' + esc(sr.id) + '" value="' + esc(sr.internal_note || "") + '" placeholder="如：内部底价核对/排产注意事项"></div>' +
+              '  <div class="v3-acts"><button type="button" class="pill primary" data-sr-submit-ans="' + esc(sr.id) + '" data-srver="' + Number(sr.version || 1) + '">✅ 提交答复 (CAS v' + Number(sr.version || 1) + ')</button></div>' +
+              '</div>'
+            : '') +
+          '  <div id="v3SrReopenPanel_' + esc(sr.id) + '" hidden style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">' +
+          '    <div class="v3-field"><label>重开原因 *（至少 3 字，写入不可变事件流水）</label><input type="text" data-sr-reopen-reason="' + esc(sr.id) + '" placeholder="如：客户追加了新的压力等级要求"></div>' +
+          '    <div class="v3-acts"><button type="button" class="pill primary" data-sr-submit-reopen="' + esc(sr.id) + '" data-srver="' + Number(sr.version || 1) + '">🔄 确认重开</button></div>' +
+          '  </div>' +
+          '</div>';
+      });
+    }
+    html += '</div>';
     body.innerHTML = html;
 
     if (targetTodoId) {
@@ -393,6 +461,52 @@
         pendingDeepLink.todoId = "";
         todoBucketFilter = b.getAttribute("data-todo-bucket");
         renderCurrentTab();
+      });
+    });
+
+    body.querySelectorAll("[data-sr-toggle-ans]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var el = body.querySelector("#v3SrAnsPanel_" + btn.getAttribute("data-sr-toggle-ans"));
+        if (el) el.hidden = !el.hidden;
+      });
+    });
+    body.querySelectorAll("[data-sr-toggle-reopen]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var el = body.querySelector("#v3SrReopenPanel_" + btn.getAttribute("data-sr-toggle-reopen"));
+        if (el) el.hidden = !el.hidden;
+      });
+    });
+    body.querySelectorAll("[data-sr-submit-ans]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var srid = btn.getAttribute("data-sr-submit-ans");
+        var ver = Number(btn.getAttribute("data-srver") || 1);
+        var ext = ((body.querySelector('[data-sr-ext="' + srid + '"]') || {}).value || "").trim();
+        var intr = ((body.querySelector('[data-sr-int="' + srid + '"]') || {}).value || "").trim();
+        if (ext.length < 2) { toast("请填写对外可用正式答复（至少 2 字）"); return; }
+        var r = await global.FG_V3.patchSupportRequest(srid, { action: "answer", expected_version: ver, external_answer: ext, internal_note: intr });
+        toast(r.ok ? "答复已提交并写入不可变事件流水" : ("提交失败：" + (r.error || r.code)));
+        if (r.ok) renderCurrentTab();
+      });
+    });
+    body.querySelectorAll("[data-sr-submit-reopen]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var srid = btn.getAttribute("data-sr-submit-reopen");
+        var ver = Number(btn.getAttribute("data-srver") || 1);
+        var reason = ((body.querySelector('[data-sr-reopen-reason="' + srid + '"]') || {}).value || "").trim();
+        if (reason.length < 3) { toast("重开原因至少 3 字"); return; }
+        var r = await global.FG_V3.patchSupportRequest(srid, { action: "reopen", expected_version: ver, reason: reason });
+        toast(r.ok ? "支持请求已重开" : ("重开失败：" + (r.error || r.code)));
+        if (r.ok) renderCurrentTab();
+      });
+    });
+    body.querySelectorAll("[data-sr-act]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var act = btn.getAttribute("data-sr-act");
+        var srid = btn.getAttribute("data-srid");
+        var ver = Number(btn.getAttribute("data-srver") || 1);
+        var r = await global.FG_V3.patchSupportRequest(srid, { action: act, expected_version: ver });
+        toast(r.ok ? ("操作成功：" + act) : ("操作失败：" + (r.error || r.code)));
+        if (r.ok) renderCurrentTab();
       });
     });
 
@@ -577,33 +691,45 @@
       '</div>';
 
     if (!isPartner) {
-      // Competitor Watchlist Card (Part 1A)
+      // Multi-Type Target Watchlist Card (Part 1A + R14)
+      var targetTypeLabels = {
+        competitor: "同行竞品",
+        kol: "行业 KOL",
+        group: "采购群组",
+        hashtag: "垂类标签",
+        association: "行业协会",
+        buyer_account: "重点买方号",
+      };
       html +=
         '<div class="v3-card" id="v3WatchlistCard">' +
         '  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
-        '    <b>👀 同行社媒观察清单（人工巡检同行爆款帖与评论区）</b>' +
-        '    <span class="v3-badge">' + (wlSchemaReady ? ('共 ' + watchlists.length + ' 个观察对象') : '需应用 0005 迁移启用') + '</span>' +
+        '    <b>👀 社媒多类型监测目标清单（同行 / KOL / 群组 / 标签 / 协会人工巡检）</b>' +
+        '    <span class="v3-badge">' + (wlSchemaReady ? ('共 ' + Number((wlRes && wlRes.pagination && wlRes.pagination.total) || watchlists.length) + ' 个目标') : '需应用 0005 迁移启用') + '</span>' +
         '  </div>';
       if (wlSchemaReady) {
         html +=
           '  <div class="v3-grid-3" style="margin-top:8px">' +
           '    <div class="v3-field"><label>平台</label><select id="v3WlPlat"><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option><option value="other">Other</option></select></div>' +
-          '    <div class="v3-field"><label>同行主页名 / 账号 *</label><input id="v3WlHandle" placeholder="如：@gulf_valves_official"></div>' +
+          '    <div class="v3-field"><label>目标类型 (R14)</label><select id="v3WlTargetType"><option value="competitor">competitor · 同行竞品</option><option value="kol">kol · 行业 KOL</option><option value="group">group · 采购群组</option><option value="hashtag">hashtag · 垂类标签</option><option value="association">association · 行业协会</option><option value="buyer_account">buyer_account · 重点买方号</option></select></div>' +
+          '    <div class="v3-field"><label>目标主页名 / 账号 / 群组名 *</label><input id="v3WlHandle" placeholder="如：@gulf_valves_official 或 GCC Valve Buyers Group"></div>' +
           '    <div class="v3-field"><label>主页链接（选填 http/https）</label><input id="v3WlUrl" placeholder="https://www.facebook.com/..."></div>' +
           '    <div class="v3-field"><label>主营品类（选填）</label><input id="v3WlProd" placeholder="valves / pe_pipes / cables / steel_structure"></div>' +
           '    <div class="v3-field"><label>目标区域（逗号分隔）</label><input id="v3WlRegions" placeholder="UAE, Saudi Arabia, Vietnam"></div>' +
           '    <div class="v3-field"><label>巡检周期（天，1–30）</label><input id="v3WlCadence" type="number" min="1" max="30" value="3"></div>' +
+          '    <div class="v3-field" style="grid-column:span 2"><label>优先监测理由（选填）</label><input id="v3WlPriorityReason" placeholder="如：评论区高频出现中东项目 DN100-DN300 询盘"></div>' +
           '  </div>' +
-          '  <div class="v3-acts"><button type="button" class="pill primary" id="v3BtnCreateWatchlist">＋ 添加同行观察对象</button></div>';
+          '  <div class="v3-acts"><button type="button" class="pill primary" id="v3BtnCreateWatchlist">＋ 添加监测目标</button></div>';
         if (watchlists.length) {
           html += '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">';
           watchlists.forEach(function (w) {
             var safeHref = safeExtHref(w.profile_url);
+            var tLabel = targetTypeLabels[w.target_type || "competitor"] || w.target_type || "同行竞品";
             html +=
               '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface2)">' +
               '  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center">' +
               '    <b>[' + esc(String(w.platform || "").toUpperCase()) + '] ' + esc(w.handle_or_name) + '</b>' +
               '    <div style="display:flex;gap:5px;flex-wrap:wrap">' +
+              '      <span class="v3-badge">' + esc(tLabel) + '</span>' +
               (w.is_due_for_check ? '<span class="v3-badge warn">⏰ 待巡检</span>' : '<span class="v3-badge ok">近期已检</span>') +
               '      <span class="v3-badge">' + esc(w.status) + '</span>' +
               '    </div>' +
@@ -613,8 +739,9 @@
               ' · 周期：每 ' + Number(w.check_cadence_days || 3) + ' 天' +
               ' · 上次巡检：' + esc(w.last_checked_at ? w.last_checked_at.slice(0, 10) : "未记录") +
               ' · 已收信号：<b>' + Number(w.signals_count || 0) + '</b>（有效 ' + Number(w.verified_valid_count || 0) + ' / 询盘 ' + Number(w.inquiries_count || 0) + '）</div>' +
+              (w.priority_reason ? ('<div style="font-size:11.5px;color:var(--brown);margin-top:2px">监测理由：' + esc(w.priority_reason) + '</div>') : '') +
               '  <div class="v3-acts">' +
-              (safeHref ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(safeHref) + '">🔗 打开同行主页</a>') : '') +
+              (safeHref ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(safeHref) + '">🔗 打开目标主页</a>') : '') +
               '    <button type="button" class="pill primary" data-wl-checked="' + esc(w.id) + '">✓ 标记今日已巡检</button>' +
               '    <button type="button" class="pill" data-wl-toggle="' + esc(w.id) + '" data-next-st="' + (w.status === "active" ? "paused" : "active") + '">' + (w.status === "active" ? "⏸️ 暂停" : "▶️ 恢复") + '</button>' +
               '  </div>' +
@@ -733,13 +860,15 @@
         try {
           var r = await global.FG_V3.createWatchlist({
             platform: body.querySelector("#v3WlPlat").value,
+            target_type: (body.querySelector("#v3WlTargetType") || {}).value || "competitor",
+            priority_reason: ((body.querySelector("#v3WlPriorityReason") || {}).value || "").trim(),
             handle_or_name: body.querySelector("#v3WlHandle").value.trim(),
             profile_url: body.querySelector("#v3WlUrl").value.trim(),
             product_line: body.querySelector("#v3WlProd").value.trim(),
             target_regions: body.querySelector("#v3WlRegions").value.trim(),
             check_cadence_days: Number(body.querySelector("#v3WlCadence").value || 3),
           });
-          toast(r.ok ? "同行观察对象已添加" : ("添加失败：" + (r.error || r.code)));
+          toast(r.ok ? "监测目标已添加" : ("添加失败：" + (r.error || r.code)));
           if (r.ok) renderCurrentTab();
         } finally {
           btnCreateWl.disabled = false;
@@ -936,6 +1065,8 @@
 
     var st = global.FG_V3.getState();
     var isPartner = st.activeContext.role === "partner_followup" || st.activeContext.role === "partner_referrer";
+    var pageLimit = 50;
+    qsParts.push("limit=" + pageLimit);
     var [sigRes, taskRes, wlRes] = await Promise.all([
       global.FG_V3.listSignals(qsParts.join("&")),
       global.FG_V3.listTasks(),
@@ -945,6 +1076,7 @@
     ]);
     if (sigRes.staleContext || epoch !== global.FG_V3.getContextEpoch()) return;
     var signals = (sigRes.ok && sigRes.signals) || [];
+    var sigPagination = (sigRes.ok && sigRes.pagination) || { total: signals.length, has_more: false, next_cursor: null, as_of: "" };
     var tasks = (taskRes.ok && taskRes.tasks) || [];
     var watchlists = (wlRes && wlRes.ok && Array.isArray(wlRes.watchlists)) ? wlRes.watchlists : [];
     var savedDraft = global.FG_V3.loadScopedDraft("signal") || {};
@@ -957,6 +1089,56 @@
       return '<option value="' + esc(w.id) + '">[' + esc(String(w.platform || "").toUpperCase()) + '] ' + esc(w.handle_or_name) + '</option>';
     }).join("");
 
+    function renderSignalCardHtml(s) {
+      var reasons = (s.judgment_tags && s.judgment_tags.reasons) || [];
+      var nextQs = (s.judgment_tags && s.judgment_tags.nextQuestions) || [];
+      var auditCls = (s.audit_status === "verified_valid" || s.audit_status === "approved") ? "ok" : (s.audit_status === "pending_verify" ? "warn" : "");
+      var contactCls = s.contact_result === "opted_out" ? "err" : (s.contact_result === "active_dialogue" || s.contact_result === "converted_inquiry" ? "ok" : "");
+      return (
+        '<div class="v3-card" data-sig-card="' + esc(s.id) + '">' +
+        '  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '    <b>[' + esc(s.source_platform.toUpperCase()) + ' · ' + esc(s.acquisition_mode) + '] ' + esc(s.country_en || "国家未知") + ' / ' + esc(s.product_line || "品类待确认") + '</b>' +
+        '    <div style="display:flex;gap:5px;flex-wrap:wrap">' +
+        '      <span class="v3-badge ' + auditCls + '">审核:' + esc(s.audit_status) + '</span>' +
+        '      <span class="v3-badge ' + contactCls + '">联系:' + esc(s.contact_result) + '</span>' +
+        '    </div>' +
+        '  </div>' +
+        '  <div style="font-size:13px;margin:5px 0">' + esc(s.demand_summary) + '</div>' +
+        '  <div style="font-size:12px;color:var(--muted)">发布时间：' + esc(s.published_at || "未知 (NULL)") + ' · 买家角色：' + esc(s.buyer_role) + ' · 供货判断：' + esc(s.fulfillment_readiness) + '</div>' +
+        '  <div style="font-size:12px;color:var(--muted)">可解释判断：' + esc(reasons.join("；") || "待人工核实") + ' ｜ 缺失项：' + esc((s.missing_info || []).join(", ") || "无") + '</div>' +
+        (nextQs.length ? ('<div style="font-size:12px;color:var(--brown)">建议首轮澄清：' + esc(nextQs.join(" / ")) + '</div>') : "") +
+        '  <div style="font-size:12px;color:var(--muted);margin-top:3px">草稿：' + Number(s.draft_count || 0) + ' ｜ 复制：' + Number(s.copy_count || 0) + '（不计触达） ｜ <b>人工实发：' + Number(s.manual_sent_count || 0) + '</b></div>' +
+        '  <div class="v3-acts">' +
+        (!isPartner && s.audit_status === "pending_verify"
+          ? '<button type="button" class="pill primary" data-audit-act="verified_valid|dev_lead" data-sid="' + esc(s.id) + '">✅ 核实有效→建开发单</button>' +
+            '<button type="button" class="pill" data-audit-act="verified_valid|valid_inquiry" data-sid="' + esc(s.id) + '">📄 核实有效→直转询盘</button>' +
+            '<button type="button" class="pill" data-audit-act="seller_ad|" data-sid="' + esc(s.id) + '">🚫 同行广告</button>' +
+            '<button type="button" class="pill" data-audit-act="expired|" data-sid="' + esc(s.id) + '">⏰ 过期</button>' +
+            '<button type="button" class="pill" data-audit-act="irrelevant|" data-sid="' + esc(s.id) + '">🗑️ 无关</button>'
+          : "") +
+        '    <button type="button" class="pill" data-gen-draft="' + esc(s.id) + '" data-sig-lang="' + esc(s.language || "en") + '">✍️ 多语种/风格回复草稿</button>' +
+        '    <button type="button" class="pill" data-sig-sr-toggle="' + esc(s.id) + '">🤝 发起支持请求</button>' +
+        '    <button type="button" class="pill" data-sig-action="manual_sent" data-sid="' + esc(s.id) + '">📨 确认已人工发送</button>' +
+        '    <button type="button" class="pill" data-sig-action="replied" data-sid="' + esc(s.id) + '">💬 登记买方回复</button>' +
+        '    <button type="button" class="pill" data-sig-action="need_specs" data-sid="' + esc(s.id) + '">❓ 待补规格</button>' +
+        '    <button type="button" class="pill" data-sig-action="convert_inquiry" data-sid="' + esc(s.id) + '">📄 转为正式询盘</button>' +
+        '    <button type="button" class="pill" data-sig-action="opted_out" data-sid="' + esc(s.id) + '">⛔ 拒绝联系(退订)</button>' +
+        '  </div>' +
+        '  <div id="v3SigSrBox_' + esc(s.id) + '" class="v3-draft-box" hidden>' +
+        '    <b style="font-size:12.5px">🤝 向内部技术/报价/合规发起支持请求（支持一对多并行，转询盘自动承接）</b>' +
+        '    <div class="v3-grid" style="margin-top:6px">' +
+        '      <div class="v3-field"><label>支持类别</label><select data-ssr-type="' + esc(s.id) + '"><option value="tech_spec">tech_spec · 技术参数核对</option><option value="quotation">quotation · 报价核价</option><option value="cert_compliance">cert_compliance · 认证与合规</option><option value="sample">sample · 样品安排</option><option value="delivery">delivery · 交期确认</option><option value="logistics">logistics · 物流清关</option></select></div>' +
+        '      <div class="v3-field"><label>请求标题 *</label><input type="text" data-ssr-title="' + esc(s.id) + '" placeholder="如：确认 DN150 API 600 证书与交期"></div>' +
+        '      <div class="v3-field" style="grid-column:1/-1"><label>问题描述</label><input type="text" data-ssr-q="' + esc(s.id) + '" placeholder="写明需要同事确认的具体规格/目的地/证书问题"></div>' +
+        (!isPartner ? '<div class="v3-field" style="grid-column:1/-1"><label>内部备注（仅内部可见，严禁外发）</label><input type="text" data-ssr-int="' + esc(s.id) + '" placeholder="选填：内部协同提醒"></div>' : '') +
+        '    </div>' +
+        '    <div class="v3-acts"><button type="button" class="pill primary" data-ssr-submit="' + esc(s.id) + '">✅ 提交支持请求</button></div>' +
+        '  </div>' +
+        '  <div id="v3DraftBox_' + esc(s.id) + '" class="v3-draft-box" hidden></div>' +
+        '</div>'
+      );
+    }
+
     var html =
       // V31-05 / V31-06: Smart Paste Drawer Card (zero auto-selection, never hides sellers/irony, cancel writes 0 rows)
       '<div class="v3-card" id="v3SmartPasteCard">' +
@@ -966,10 +1148,10 @@
       '  </div>' +
       '  <div class="v3-grid" style="margin-top:8px">' +
       '    <div class="v3-field"><label>粘贴来源平台</label><select id="v3PastePlat"><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option><option value="other">Other</option></select></div>' +
-      '    <div class="v3-field"><label>关联同行观察对象（选填）</label><select id="v3PasteWatchlist">' + wlOpts + '</select></div>' +
+      '    <div class="v3-field"><label>关联监测目标（选填）</label><select id="v3PasteWatchlist">' + wlOpts + '</select></div>' +
       '    <div class="v3-field"><label>关联发现任务（选填）</label><select id="v3PasteTask">' + taskOpts + '</select></div>' +
       '    <div class="v3-field"><label>原帖链接（选填 http/https）</label><input id="v3PasteUrl" placeholder="https://www.facebook.com/..."></div>' +
-      '    <div class="v3-field" style="grid-column:1/-1"><label>粘贴多条评论或求购文本（空行或 --- 分隔；支持中/英/西/阿/葡/俄/法）</label><textarea id="v3PasteRaw" placeholder="例如：\n@ahmed_epc: Looking for 500 pcs DN100 gate valves for Dubai water project, whatsapp +971501234567\n\n@factory_cn: We supply direct from China factory, DM us for wholesale catalog"></textarea></div>' +
+      '    <div class="v3-field" style="grid-column:1/-1"><label for="v3PasteRaw">粘贴多条评论或求购文本（空行或 --- 分隔；支持中/英/西/阿/葡/俄/法；单段超 2000 字将诚实截断提示）</label><textarea id="v3PasteRaw" aria-describedby="v3PasteErrMsg" placeholder="例如：\n@ahmed_epc: Looking for 500 pcs DN100 gate valves for Dubai water project, whatsapp +971501234567\n\n@factory_cn: We supply direct from China factory, DM us for wholesale catalog"></textarea><div id="v3PasteErrMsg" role="alert" aria-live="polite" hidden style="color:var(--red);font-size:12px;margin-top:4px"></div></div>' +
       '  </div>' +
       '  <div class="v3-acts">' +
       '    <button type="button" class="pill primary" id="v3BtnParsePaste">🔍 解析粘贴文本（预览不入库）</button>' +
@@ -1001,61 +1183,117 @@
       '  <select id="v3FltPlat"><option value="">全部平台</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="youtube">YouTube</option><option value="website">Website</option><option value="worldbank">WorldBank</option><option value="gdacs">GDACS</option><option value="news">News</option></select>' +
       '  <select id="v3FltAudit"><option value="">全部审核状态</option><option value="pending_verify">pending_verify · 待核实</option><option value="verified_valid">verified_valid · 已核实有效</option><option value="seller_ad">seller_ad · 同行广告</option><option value="expired">expired · 已过期</option><option value="duplicate">duplicate · 重复</option><option value="irrelevant">irrelevant · 无关</option></select>' +
       '  <select id="v3FltContact"><option value="">全部联系结果</option><option value="to_contact">to_contact · 待联系</option><option value="manual_sent">manual_sent · 已人工实发</option><option value="active_dialogue">active_dialogue · 有有效回复</option><option value="need_specs">need_specs · 待补规格</option><option value="converted_inquiry">converted_inquiry · 已转询盘</option><option value="opted_out">opted_out · 已拒绝联系</option></select>' +
-      '  <span style="font-size:12px;color:var(--muted);margin-left:auto">共 ' + signals.length + ' 条</span>' +
-      '</div>';
-
-    signals.forEach(function (s) {
-      var reasons = (s.judgment_tags && s.judgment_tags.reasons) || [];
-      var nextQs = (s.judgment_tags && s.judgment_tags.nextQuestions) || [];
-      var auditCls = (s.audit_status === "verified_valid" || s.audit_status === "approved") ? "ok" : (s.audit_status === "pending_verify" ? "warn" : "");
-      var contactCls = s.contact_result === "opted_out" ? "err" : (s.contact_result === "active_dialogue" || s.contact_result === "converted_inquiry" ? "ok" : "");
-      html +=
-        '<div class="v3-card">' +
-        '  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">' +
-        '    <b>[' + esc(s.source_platform.toUpperCase()) + ' · ' + esc(s.acquisition_mode) + '] ' + esc(s.country_en || "国家未知") + ' / ' + esc(s.product_line || "品类待确认") + '</b>' +
-        '    <div style="display:flex;gap:5px;flex-wrap:wrap">' +
-        '      <span class="v3-badge ' + auditCls + '">审核:' + esc(s.audit_status) + '</span>' +
-        '      <span class="v3-badge ' + contactCls + '">联系:' + esc(s.contact_result) + '</span>' +
-        '    </div>' +
-        '  </div>' +
-        '  <div style="font-size:13px;margin:5px 0">' + esc(s.demand_summary) + '</div>' +
-        '  <div style="font-size:12px;color:var(--muted)">发布时间：' + esc(s.published_at || "未知 (NULL)") + ' · 买家角色：' + esc(s.buyer_role) + ' · 供货判断：' + esc(s.fulfillment_readiness) + '</div>' +
-        '  <div style="font-size:12px;color:var(--muted)">可解释判断：' + esc(reasons.join("；") || "待人工核实") + ' ｜ 缺失项：' + esc((s.missing_info || []).join(", ") || "无") + '</div>' +
-        (nextQs.length ? ('<div style="font-size:12px;color:var(--brown)">建议首轮澄清：' + esc(nextQs.join(" / ")) + '</div>') : "") +
-        '  <div style="font-size:12px;color:var(--muted);margin-top:3px">草稿：' + Number(s.draft_count || 0) + ' ｜ 复制：' + Number(s.copy_count || 0) + '（不计触达） ｜ <b>人工实发：' + Number(s.manual_sent_count || 0) + '</b></div>' +
-        '  <div class="v3-acts">' +
-        (!isPartner && s.audit_status === "pending_verify"
-          ? '<button type="button" class="pill primary" data-audit-act="verified_valid|dev_lead" data-sid="' + esc(s.id) + '">✅ 核实有效→建开发单</button>' +
-            '<button type="button" class="pill" data-audit-act="verified_valid|valid_inquiry" data-sid="' + esc(s.id) + '">📄 核实有效→直转询盘</button>' +
-            '<button type="button" class="pill" data-audit-act="seller_ad|" data-sid="' + esc(s.id) + '">🚫 同行广告</button>' +
-            '<button type="button" class="pill" data-audit-act="expired|" data-sid="' + esc(s.id) + '">⏰ 过期</button>' +
-            '<button type="button" class="pill" data-audit-act="irrelevant|" data-sid="' + esc(s.id) + '">🗑️ 无关</button>'
-          : "") +
-        '    <button type="button" class="pill" data-gen-draft="' + esc(s.id) + '" data-sig-lang="' + esc(s.language || "en") + '">✍️ 多语种/风格回复草稿</button>' +
-        '    <button type="button" class="pill" data-sig-action="manual_sent" data-sid="' + esc(s.id) + '">📨 确认已人工发送</button>' +
-        '    <button type="button" class="pill" data-sig-action="replied" data-sid="' + esc(s.id) + '">💬 登记买方回复</button>' +
-        '    <button type="button" class="pill" data-sig-action="need_specs" data-sid="' + esc(s.id) + '">❓ 待补规格</button>' +
-        '    <button type="button" class="pill" data-sig-action="convert_inquiry" data-sid="' + esc(s.id) + '">📄 转为正式询盘</button>' +
-        '    <button type="button" class="pill" data-sig-action="opted_out" data-sid="' + esc(s.id) + '">⛔ 拒绝联系(退订)</button>' +
-        '  </div>' +
-        '  <div id="v3DraftBox_' + esc(s.id) + '" class="v3-draft-box" hidden></div>' +
-        '</div>';
-    });
+      '  <span id="v3SigTotalLabel" style="font-size:12px;color:var(--muted);margin-left:auto">已加载 ' + signals.length + ' / 共 ' + Number(sigPagination.total || signals.length) + ' 条</span>' +
+      '</div>' +
+      '<div id="v3SignalsListWrap">' + signals.map(renderSignalCardHtml).join("") + '</div>' +
+      (sigPagination.has_more && sigPagination.next_cursor
+        ? '<div class="v3-acts" style="justify-content:center;margin-top:10px"><button type="button" class="pill" id="v3BtnLoadMoreSigs">📄 加载更多（保持新增上界稳定 · 不重复不遗漏）</button></div>'
+        : '');
     body.innerHTML = html;
 
-    // Wire Smart Paste Drawer (V31-05 / V31-06)
+    // Wire inline support request quick-create buttons on signals (V21-P06)
+    function bindSignalSupportButtons(scopeEl) {
+      scopeEl.querySelectorAll("[data-sig-sr-toggle]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var el = scopeEl.querySelector("#v3SigSrBox_" + btn.getAttribute("data-sig-sr-toggle"));
+          if (el) el.hidden = !el.hidden;
+        });
+      });
+      scopeEl.querySelectorAll("[data-ssr-submit]").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          var sid = btn.getAttribute("data-ssr-submit");
+          var srType = (scopeEl.querySelector('[data-ssr-type="' + sid + '"]') || {}).value || "tech_spec";
+          var title = ((scopeEl.querySelector('[data-ssr-title="' + sid + '"]') || {}).value || "").trim();
+          var q = ((scopeEl.querySelector('[data-ssr-q="' + sid + '"]') || {}).value || "").trim();
+          var intr = ((scopeEl.querySelector('[data-ssr-int="' + sid + '"]') || {}).value || "").trim();
+          if (title.length < 2) { toast("请填写支持请求标题（至少 2 字）"); return; }
+          var r = await global.FG_V3.createSupportRequest({
+            signal_id: sid,
+            request_type: srType,
+            title: title,
+            question: q,
+            internal_note: intr,
+          });
+          toast(r.ok ? "支持请求已发起（可在「今日待办」协同答复）" : ("发起失败：" + (r.error || r.code)));
+          if (r.ok) {
+            var box = scopeEl.querySelector("#v3SigSrBox_" + sid);
+            if (box) box.hidden = true;
+          }
+        });
+      });
+    }
+    bindSignalSupportButtons(body);
+
+    // Wire insert-bounded cursor Load More (V21-N02)
+    var btnLoadMore = body.querySelector("#v3BtnLoadMoreSigs");
+    if (btnLoadMore) {
+      var curCursor = sigPagination.next_cursor;
+      var curAsOf = sigPagination.as_of;
+      var loadedCount = signals.length;
+      btnLoadMore.addEventListener("click", async function () {
+        if (!curCursor || btnLoadMore.disabled) return;
+        btnLoadMore.disabled = true;
+        try {
+          var nextParts = [];
+          if (sigFilters.platform) nextParts.push("platform=" + encodeURIComponent(sigFilters.platform));
+          if (sigFilters.audit_status) nextParts.push("audit_status=" + encodeURIComponent(sigFilters.audit_status));
+          if (sigFilters.contact_result) nextParts.push("contact_result=" + encodeURIComponent(sigFilters.contact_result));
+          nextParts.push("limit=" + pageLimit);
+          if (curAsOf) nextParts.push("as_of=" + encodeURIComponent(curAsOf));
+          nextParts.push("cursor=" + encodeURIComponent(curCursor));
+          var moreRes = await global.FG_V3.listSignals(nextParts.join("&"));
+          if (moreRes.staleContext || epoch !== global.FG_V3.getContextEpoch()) return;
+          if (!moreRes.ok) { toast("加载更多失败：" + (moreRes.error || moreRes.code)); return; }
+          var moreRows = moreRes.signals || [];
+          var wrap = body.querySelector("#v3SignalsListWrap");
+          if (wrap && moreRows.length) {
+            var frag = document.createElement("div");
+            frag.innerHTML = moreRows.map(renderSignalCardHtml).join("");
+            bindSignalSupportButtons(frag);
+            while (frag.firstChild) wrap.appendChild(frag.firstChild);
+            loadedCount += moreRows.length;
+            var lbl = body.querySelector("#v3SigTotalLabel");
+            if (lbl) lbl.textContent = "已加载 " + loadedCount + " / 共 " + Number((moreRes.pagination && moreRes.pagination.total) || loadedCount) + " 条";
+          }
+          curCursor = moreRes.pagination && moreRes.pagination.has_more ? moreRes.pagination.next_cursor : null;
+          if (!curCursor) btnLoadMore.remove();
+        } finally {
+          if (btnLoadMore) btnLoadMore.disabled = false;
+        }
+      });
+    }
+
+    // Wire Smart Paste Drawer (V31-05 / V31-06 / T04 / R21)
     (function wireSmartPaste() {
       var btnParse = body.querySelector("#v3BtnParsePaste");
       var btnCancel = body.querySelector("#v3BtnCancelPaste");
       var prevBox = body.querySelector("#v3PastePreviewBox");
       var resBox = body.querySelector("#v3BatchResultBox");
+      var errEl = body.querySelector("#v3PasteErrMsg");
+      var pasteInput = body.querySelector("#v3PasteRaw");
       var parsedState = { candidates: [], platform: "facebook", parseNonce: "" };
       if (!btnParse || !prevBox) return;
 
+      function setPasteErr(msg) {
+        if (!errEl) return;
+        if (msg) {
+          errEl.textContent = msg;
+          errEl.hidden = false;
+          if (pasteInput) {
+            pasteInput.setAttribute("aria-invalid", "true");
+            pasteInput.focus();
+          }
+        } else {
+          errEl.textContent = "";
+          errEl.hidden = true;
+          if (pasteInput) pasteInput.removeAttribute("aria-invalid");
+        }
+      }
+
       function clearPasteUi() {
         parsedState = { candidates: [], platform: "facebook", parseNonce: "" };
-        var ta = body.querySelector("#v3PasteRaw");
-        if (ta) ta.value = "";
+        if (pasteInput) pasteInput.value = "";
+        setPasteErr("");
         prevBox.innerHTML = "";
         prevBox.hidden = true;
         if (resBox) { resBox.innerHTML = ""; resBox.hidden = true; }
@@ -1070,15 +1308,24 @@
 
       btnParse.addEventListener("click", async function () {
         if (btnParse.disabled) return;
-        var rawText = (body.querySelector("#v3PasteRaw") || {}).value || "";
+        var rawText = (pasteInput || {}).value || "";
         var plat = (body.querySelector("#v3PastePlat") || {}).value || "facebook";
         var defUrl = ((body.querySelector("#v3PasteUrl") || {}).value || "").trim();
-        if (!rawText.trim()) { toast("请先粘贴评论文本"); return; }
+        if (!rawText.trim()) {
+          setPasteErr("请先粘贴至少 1 条评论或需求文本再解析");
+          toast("请先粘贴评论文本");
+          return;
+        }
+        setPasteErr("");
         btnParse.disabled = true;
         try {
           var r = await global.FG_V3.parsePasteSignals({ raw_text: rawText, source_platform: plat, default_source_url: defUrl });
           if (r.staleContext || epoch !== global.FG_V3.getContextEpoch()) return;
-          if (!r.ok) { toast("解析失败：" + (r.error || r.code)); return; }
+          if (!r.ok) {
+            setPasteErr(r.error || r.code || "解析失败");
+            toast("解析失败：" + (r.error || r.code));
+            return;
+          }
           parsedState = {
             candidates: r.candidates || [],
             platform: r.source_platform || plat,
@@ -1087,6 +1334,7 @@
           var pHtml =
             '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">' +
             '  已解析 <b>' + parsedState.candidates.length + '</b> 条候选（共检出 ' + Number(r.totalDetected || 0) + ' 段' + (r.truncated ? '，已按单批上限 25 条截断' : '') + '）。<b>所有条目默认未勾选</b>，请人工复核后逐条勾选导入；疑似同行广告与反讽吐槽保留展示不自动隐藏。' +
+            (r.hasOversizedBlocks ? ' <b style="color:var(--red)">⚠️ 检测到超长文本（&gt;2000字），已诚实截断前2000字供预览，请人工核对原帖。</b>' : '') +
             '</div>';
           parsedState.candidates.forEach(function (c, idx) {
             var inf = c.inferred || {};
@@ -1104,6 +1352,7 @@
               '    </label>' +
               '    <span class="v3-badge ' + intentCls + '">' + esc(inf.intent_classification || "unclear") + '</span>' +
               '    <span class="v3-badge">语种:' + esc(inf.language || "unknown") + '</span>' +
+              (obs.exceeds_limit ? '<span class="v3-badge warn">⚠️ 超长已截断 (' + Number(obs.original_char_length || 0) + '字→2000字)</span>' : '') +
               (adv.possibleDuplicateInOrg ? '<span class="v3-badge warn">⚠️ 本空间疑似重复</span>' : '') +
               (adv.possibleOptOutBlocked ? '<span class="v3-badge err">⛔ 命中退订阻断</span>' : '') +
               '  </div>' +
@@ -1712,19 +1961,36 @@
 
       html +=
         '<div class="v3-card">' +
-        '  <b>核验产品目录与认证维护 (NEW01 — 仅已审批且未过期条目对外展示于 rfq.html 与回复草稿)</b>' +
+        '  <b>核验产品目录与认证维护（结构化证书与保鲜期 · NEW01 / V22-Q07 — 过期或超出范围证书自动拦截）</b>' +
         '  <div class="v3-grid" style="margin-top:8px">' +
         '    <div class="v3-field"><label>品类键 *</label><input id="v3CatKey" placeholder="如：valves / pe_pipes / cables / steel_structures"></div>' +
         '    <div class="v3-field"><label>供货状态</label><select id="v3CatStatus"><option value="direct_supply">direct_supply · 可直接处理</option><option value="needs_confirmation">needs_confirmation · 需技术/供应确认</option><option value="intelligence_only">intelligence_only · 暂仅情报</option></select></div>' +
         '    <div class="v3-field"><label>英文品名 *</label><input id="v3CatEn" placeholder="e.g. Industrial Gate & Ball Valves"></div>' +
         '    <div class="v3-field"><label>中文品名 *</label><input id="v3CatCn" placeholder="如：工业阀门系列"></div>' +
-        '    <div class="v3-field"><label>已核实认证（逗号分隔，未核实勿填）</label><input id="v3CatCerts" placeholder="如：ISO 9001, API 600"></div>' +
+        '    <div class="v3-field"><label>兼容展示证书名（逗号分隔，旧端兼容纯字符串）</label><input id="v3CatCerts" placeholder="如：ISO 9001, API 600"></div>' +
         '    <div class="v3-field"><label>MOQ / 供货备注</label><input id="v3CatMoq" placeholder="如：按项目规格核定"></div>' +
+        '    <div class="v3-field"><label>事实保鲜复核截止日 (fact_freshness)</label><input id="v3CatFreshDue" type="date"></div>' +
+        '    <div class="v3-field" style="grid-column:1/-1"><label>结构化证书清单（每行一条：证书名 | 编号 | 发证机构 | 适用产品键(斜杠分隔) | 有效期YYYY-MM-DD；留空保留既有记录）</label><textarea id="v3CatCertDetails" placeholder="API 600 | API-2026-001 | API | valves | 2028-12-31\nISO 9001 | ISO-9001-88 | TUV | valves/pe_pipes | 2027-06-30"></textarea></div>' +
         '  </div>' +
         '  <div class="v3-acts"><button type="button" class="pill primary" id="v3BtnSaveCat">💾 审批并发布至公开核验目录</button></div>' +
         '  <div style="margin-top:10px">' +
         cats.map(function (c) {
-          return '<div style="border-top:1px solid var(--line);padding:6px 0;font-size:12.5px"><b>' + esc(c.category_key) + '</b> (' + esc(c.title_cn) + ' / ' + esc(c.title_en) + ') · <span class="v3-badge">' + esc(c.supply_status) + '</span> · 认证：' + esc((c.verified_certs || []).join(", ") || "无") + ' · v' + Number(c.catalog_version || 1) + '</div>';
+          var todayStr = new Date().toISOString().slice(0, 10);
+          var dets = Array.isArray(c.cert_details) ? c.cert_details : [];
+          var detHtml = dets.length
+            ? ('<div style="font-size:11.5px;color:var(--muted);margin-top:3px">结构化证书：' + dets.map(function (d) {
+                var expired = !d.valid_until || d.valid_until < todayStr;
+                return '<span class="v3-badge ' + (expired ? "err" : "ok") + '">' + esc(d.cert_name) + ' (' + esc(d.valid_until || "无到期日") + (expired ? '·过期拦截' : '') + ')</span>';
+              }).join(" ") + '</div>')
+            : '';
+          var ffDue = (c.fact_freshness && c.fact_freshness.next_review_due_at) || "";
+          return (
+            '<div style="border-top:1px solid var(--line);padding:6px 0;font-size:12.5px">' +
+            '  <b>' + esc(c.category_key) + '</b> (' + esc(c.title_cn) + ' / ' + esc(c.title_en) + ') · <span class="v3-badge">' + esc(c.supply_status) + '</span> · 认证：' + esc((c.verified_certs || []).join(", ") || "无") + ' · v' + Number(c.version || c.catalog_version || 1) +
+            (ffDue ? (' · 保鲜复核日：<code>' + esc(ffDue) + '</code>') : '') +
+            detHtml +
+            '</div>'
+          );
         }).join("") +
         '  </div>' +
         '</div>';
@@ -1786,14 +2052,39 @@
       btnSaveCat.addEventListener("click", async function () {
         var key = body.querySelector("#v3CatKey").value.trim();
         if (!key) { toast("请填写品类键"); return; }
-        var r = await global.FG_V3.upsertCatalog(key, {
+        var payload = {
           title_en: body.querySelector("#v3CatEn").value.trim() || key,
           title_cn: body.querySelector("#v3CatCn").value.trim() || key,
           supply_status: body.querySelector("#v3CatStatus").value,
-          verified_certs: body.querySelector("#v3CatCerts").value.split(/[,，]/).map(function (x) { return x.trim(); }).filter(Boolean),
           moq_note: body.querySelector("#v3CatMoq").value.trim(),
-        });
-        toast(r.ok ? ("已审批发布目录：" + r.category_key + " v" + r.catalog_version) : ("保存失败：" + (r.error || r.code)));
+        };
+        var rawPlainCerts = body.querySelector("#v3CatCerts").value.split(/[,，]/).map(function (x) { return x.trim(); }).filter(Boolean);
+        if (rawPlainCerts.length) payload.verified_certs = rawPlainCerts;
+
+        var rawDetLines = ((body.querySelector("#v3CatCertDetails") || {}).value || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+        if (rawDetLines.length) {
+          payload.cert_details = rawDetLines.map(function (line) {
+            var p = line.split("|").map(function (x) { return x.trim(); });
+            return {
+              cert_name: p[0] || "",
+              cert_no: p[1] || "",
+              issuer: p[2] || "",
+              scope_products: (p[3] || "").split(/[\/,，]/).map(function (x) { return x.trim(); }).filter(Boolean),
+              valid_until: p[4] || "",
+              review_status: "approved",
+            };
+          }).filter(function (d) { return d.cert_name; });
+        }
+        var freshDue = ((body.querySelector("#v3CatFreshDue") || {}).value || "").trim();
+        if (freshDue) {
+          payload.fact_freshness = {
+            certs_verified_at: new Date().toISOString().slice(0, 10),
+            specs_verified_at: new Date().toISOString().slice(0, 10),
+            next_review_due_at: freshDue,
+          };
+        }
+        var r = await global.FG_V3.upsertCatalog(key, payload);
+        toast(r.ok ? ("已审批发布目录：" + r.category_key + " v" + (r.version || r.catalog_version)) : ("保存失败：" + (r.error || r.code)));
         if (r.ok) renderCurrentTab();
       });
     }

@@ -258,8 +258,12 @@ export async function parseSmartPasteBlocks({ rawText, sourcePlatform = "faceboo
   const buyerRe = /(looking for|need (?:a )?(?:supplier|quote|quotation|price|manufacturer|distributor|valves|pipes|cables|steel)|rfq|request for quotation|how much|send (?:me )?(?:price|catalog|catalogue|quotation|quote)|dm me|whatsapp me|price please|price\?|interested|pm price|need \d+|cotizaci[oó]n|necesito|precio|cu[aá]nto cuesta|busco proveedor|preciso|or[cç]amento|pre[cç]o|quanto custa|нужен|цена|прайс|куплю|devis|prix|besoin de|السعر|عرض سعر|بكم|مطلوب|求购|询价|报价|怎么卖|发个价格)/i;
 
   const candidates = [];
+  let hasOversizedBlocks = false;
   for (let i = 0; i < sliced.length; i++) {
     const rawBlock = sliced[i];
+    const originalCharLength = String(rawBlock || "").length;
+    const exceedsLimit = originalCharLength > 2000;
+    if (exceedsLimit) hasOversizedBlocks = true;
     const cleanBlock = sanitizePureText(rawBlock, 2000);
     const obs = extractObservedArtifacts(cleanBlock);
     const observedText = neutralizeFormulaInjection(obs.bodyText);
@@ -277,6 +281,10 @@ export async function parseSmartPasteBlocks({ rawText, sourcePlatform = "faceboo
     let intentClass = "unclear_needs_manual_review";
     let suggestedTier = "potential_demand";
     const reasons = [];
+
+    if (exceedsLimit) {
+      reasons.push(`单条原文超长（原长 ${originalCharLength} 字 > 2000 字上限），已诚实截断前 2000 字供解析预览，导入前请人工核对原帖完整内容`);
+    }
 
     if (hasIrony) {
       intentClass = "suspected_irony_or_noise";
@@ -333,6 +341,9 @@ export async function parseSmartPasteBlocks({ rawText, sourcePlatform = "faceboo
         raw_author_hint: contactNameSafe,
         extracted_contacts: obs.extractedContacts,
         extracted_specs: obs.extractedSpecs,
+        exceeds_limit: exceedsLimit,
+        original_char_length: originalCharLength,
+        truncated_to_chars: exceedsLimit ? 2000 : originalCharLength,
       },
       inferred: {
         language: lang,
@@ -355,17 +366,61 @@ export async function parseSmartPasteBlocks({ rawText, sourcePlatform = "faceboo
     totalDetected,
     returnedCount: candidates.length,
     truncated: totalDetected > maxBlocks,
+    hasOversizedBlocks,
     maxBlocks,
     candidates,
   };
 }
 
 /**
- * V31-05: Fact-grounded multi-language reply draft generator.
- * STRICT RULE: ONLY cites certifications / specs / MOQ that come verbatim from an approved,
- * non-expired `direct_supply` row in `product_catalog_approvals`!
- * When no verified catalog row matches, emits ZERO certification names, ZERO stock/lead-time promises,
- * and ZERO unverified technical claims!
+ * V21-P07 / V22-Q07: Normalize & validate structured certification entries without mutating old `verified_certs` string[].
+ */
+export function normalizeStructuredCertDetails(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (const item of rawList.slice(0, 30)) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const certName = sanitizePureText(item.cert_name || item.name || "", 80);
+    if (!certName) continue;
+    const certNo = sanitizePureText(item.cert_no || "", 80);
+    const issuer = sanitizePureText(item.issuer || "", 120);
+    const scopeProducts = Array.isArray(item.scope_products)
+      ? item.scope_products.map((s) => sanitizePureText(s, 60).toLowerCase()).filter(Boolean).slice(0, 20)
+      : [];
+    const validUntil = String(item.valid_until || "").trim().slice(0, 32);
+    const reviewStatusRaw = String(item.review_status || "approved").trim().toLowerCase();
+    const reviewStatus = ["approved", "pending", "revoked", "expired"].includes(reviewStatusRaw) ? reviewStatusRaw : "pending";
+    out.push({
+      cert_name: certName,
+      cert_no: certNo,
+      issuer,
+      scope_products: scopeProducts,
+      valid_until: validUntil,
+      review_status: reviewStatus,
+    });
+  }
+  return out;
+}
+
+function isCertValidForDate(validUntilStr, nowIsoStr) {
+  const s = String(validUntilStr || "").trim();
+  if (!s) return false;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    return s >= nowIsoStr.slice(0, 10);
+  }
+  const ms = Date.parse(s);
+  const nowMs = Date.parse(nowIsoStr);
+  return Number.isFinite(ms) && Number.isFinite(nowMs) && ms > nowMs;
+}
+
+/**
+ * V31-05 / V21-P07 / V22-Q07: Fact-grounded multi-language reply draft generator.
+ * STRICT RULES:
+ * 1. ONLY cites specs/MOQ/certs from an approved, non-expired `direct_supply` row in `product_catalog_approvals`.
+ * 2. On V6 schema (`cert_details_json !== undefined`), validates EVERY structured cert for `review_status === 'approved'`,
+ *    non-expired `valid_until > now`, AND matching `scope_products`! Expired/mismatched certs are strictly EXCLUDED,
+ *    and legacy plain strings without expiry dates are flagged in `pendingReviewCerts` (NEVER cited as definite certified claims!).
+ * 3. NEVER leaks internal notes (`support_requests.internal_note`) or unverified metadata.
  */
 export function buildFactGroundedMultiLangDraft({
   signal,
@@ -374,7 +429,9 @@ export function buildFactGroundedMultiLangDraft({
   channelStyleRaw,
   rfqGuideUrl,
   optOutBlocked,
+  nowIsoOverride = "",
 }) {
+  const nowIsoStr = nowIsoOverride || new Date().toISOString();
   const langNorm = String(langRaw || signal.language || "en").trim().toLowerCase().slice(0, 2);
   const lang = VALID_DRAFT_LANGS.has(langNorm) ? langNorm : "en";
   const channelStyle = VALID_CHANNEL_STYLES.has(channelStyleRaw) ? channelStyleRaw : "direct_message_intro";
@@ -385,31 +442,91 @@ export function buildFactGroundedMultiLangDraft({
       channel_style: channelStyle,
       approvedCatalogUsed: false,
       verifiedFactsIncluded: [],
+      excludedCerts: [],
+      pendingReviewCerts: [],
+      factsStale: false,
       factGroundingNotice: "该信号或关联企业处于退订/合规阻断锁定状态，禁止联系。",
       draftText: "[禁止联系 / DO NOT CONTACT] 该客户/信号已标记退订或阻断状态，请立即停止一切主动开发动作。",
     };
   }
 
-  // Only treat catalog row as fact-grounded when explicitly approved AND supply_status === 'direct_supply'
   const catValid = Boolean(approvedCat && approvedCat.supply_status === "direct_supply");
   let verifiedCerts = [];
+  const excludedCerts = [];
+  const pendingReviewCerts = [];
   let verifiedSpecs = [];
   let verifiedMoq = "";
+  let factsStale = false;
+
   if (catValid) {
-    try {
-      const c = JSON.parse(approvedCat.verified_certs_json || "[]");
-      if (Array.isArray(c)) verifiedCerts = c.map((x) => String(x || "").trim()).filter(Boolean);
-    } catch {}
-    try {
-      const sp = JSON.parse(approvedCat.approved_specs_json || "[]");
-      if (Array.isArray(sp)) verifiedSpecs = sp.map((x) => String(x || "").trim()).filter(Boolean);
-      else if (sp && typeof sp === "object") {
-        verifiedSpecs = Object.entries(sp)
-          .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
-          .map(([k, v]) => `${k}: ${String(v).trim()}`);
+    // Check optional V6 fact_freshness_json expiry
+    if (approvedCat.fact_freshness_json !== undefined) {
+      try {
+        const ff = JSON.parse(approvedCat.fact_freshness_json || "{}");
+        if (ff && typeof ff === "object" && ff.next_review_due_at && !isCertValidForDate(ff.next_review_due_at, nowIsoStr)) {
+          factsStale = true;
+        }
+      } catch {}
+    }
+
+    const hasV6CertSchema = approvedCat.cert_details_json !== undefined;
+    const targetProduct = String((signal && signal.product_line) || (approvedCat && approvedCat.category_key) || "").trim().toLowerCase();
+
+    if (hasV6CertSchema) {
+      let details = [];
+      try {
+        const parsed = JSON.parse(approvedCat.cert_details_json || "[]");
+        if (Array.isArray(parsed)) details = normalizeStructuredCertDetails(parsed);
+      } catch {}
+
+      if (details.length > 0) {
+        for (const c of details) {
+          if (c.review_status !== "approved") {
+            excludedCerts.push({ cert_name: c.cert_name, reason: `status_${c.review_status}` });
+            continue;
+          }
+          if (!isCertValidForDate(c.valid_until, nowIsoStr)) {
+            excludedCerts.push({ cert_name: c.cert_name, reason: "expired_or_missing_valid_until", valid_until: c.valid_until });
+            continue;
+          }
+          if (c.scope_products.length > 0 && targetProduct && !c.scope_products.includes(targetProduct)) {
+            excludedCerts.push({ cert_name: c.cert_name, reason: "product_scope_mismatch", scope_products: c.scope_products });
+            continue;
+          }
+          verifiedCerts.push(c.cert_name);
+        }
+      } else {
+        // V22-Q07: On V6 DB, legacy plain-string verified_certs without structured valid_until are NOT cited as definite certs!
+        try {
+          const legacy = JSON.parse(approvedCat.verified_certs_json || "[]");
+          if (Array.isArray(legacy)) {
+            for (const x of legacy) {
+              const s = String(x || "").trim();
+              if (s) pendingReviewCerts.push(s);
+            }
+          }
+        } catch {}
       }
-    } catch {}
-    verifiedMoq = String(approvedCat.moq_note || "").trim();
+    } else {
+      // V4/V5 backward compatibility when 0006 migration has not yet been applied
+      try {
+        const c = JSON.parse(approvedCat.verified_certs_json || "[]");
+        if (Array.isArray(c)) verifiedCerts = c.map((x) => String(x || "").trim()).filter(Boolean);
+      } catch {}
+    }
+
+    if (!factsStale) {
+      try {
+        const sp = JSON.parse(approvedCat.approved_specs_json || "[]");
+        if (Array.isArray(sp)) verifiedSpecs = sp.map((x) => String(x || "").trim()).filter(Boolean);
+        else if (sp && typeof sp === "object") {
+          verifiedSpecs = Object.entries(sp)
+            .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
+            .map(([k, v]) => `${k}: ${String(v).trim()}`);
+        }
+      } catch {}
+      verifiedMoq = String(approvedCat.moq_note || "").trim();
+    }
   }
 
   const verifiedFactsIncluded = [];
@@ -452,7 +569,6 @@ export function buildFactGroundedMultiLangDraft({
   let draftText = "";
 
   if (channelStyle === "public_comment_hook") {
-    // Short, non-spammy public comment reply guiding to DM / formal RFQ without flooding links
     draftText = {
       en: `Hi, we supply export-grade ${prodEn} at FriesGo Global. ${factLine} If you share your target size/standard and destination port via DM, our engineers can prepare a formal quotation.`,
       es: `Hola, en FriesGo Global trabajamos con ${prodEn} para exportación. ${factLine} Si nos comparte por mensaje directo las medidas/norma y puerto de destino, preparamos una cotización formal.`,
@@ -473,7 +589,6 @@ export function buildFactGroundedMultiLangDraft({
       zh: `您好，简单跟进一下之前聊到的 ${prodCn} 需求。${factLine} 如项目仍在推进，欢迎告知预估采购量与目的港，或通过此页补充需求：${rfqGuideUrl}。`,
     }[lang];
   } else {
-    // direct_message_intro (default)
     draftText = {
       en: `Hello, we noticed your discussion regarding ${prodEn}. ${factLine} To prepare an accurate official quotation from FriesGo Global, could you share your target specifications, estimated quantity, and destination country/port (if any specs are still open, our engineers can help confirm)? You may also share details directly via our inquiry form: ${rfqGuideUrl}`,
       es: `Hola, vimos su consulta sobre ${prodEn}. ${factLine} Para preparar una cotización oficial de FriesGo Global, ¿podría compartirnos las especificaciones objetivo, cantidad estimada y país/puerto de destino (si algún dato técnico sigue abierto, nuestros ingenieros ayudan a confirmarlo)? También puede enviar los detalles aquí: ${rfqGuideUrl}`,
@@ -485,14 +600,26 @@ export function buildFactGroundedMultiLangDraft({
     }[lang];
   }
 
+  let notice = catValid
+    ? "仅引用了当前组织内已审批且未过期的直供目录（direct_supply）事实。"
+    : "未匹配到已审批直供目录（direct_supply），已采用严格保守话术，未编造任何认证、库存或交期承诺。";
+  if (factsStale) {
+    notice = "该品类事实保鲜期已过（fact_freshness 过期），已暂停引用规格与 MOQ，请先复核更新目录。";
+  } else if (excludedCerts.length) {
+    notice += ` 已自动排除 ${excludedCerts.length} 项过期或超出产品范围的证书。`;
+  } else if (pendingReviewCerts.length) {
+    notice += ` 检测到 ${pendingReviewCerts.length} 项旧纯文本证书缺乏有效期与适用范围，未作为对外确定认证输出，请补全结构化证书信息。`;
+  }
+
   return {
     lang,
     channel_style: channelStyle,
-    approvedCatalogUsed: catValid,
+    approvedCatalogUsed: catValid && !factsStale,
     verifiedFactsIncluded,
-    factGroundingNotice: catValid
-      ? "仅引用了当前组织内已审批且未过期的直供目录（direct_supply）事实。"
-      : "未匹配到已审批直供目录（direct_supply），已采用严格保守话术，未编造任何认证、库存或交期承诺。",
+    excludedCerts,
+    pendingReviewCerts,
+    factsStale,
+    factGroundingNotice: notice,
     draftText,
   };
 }

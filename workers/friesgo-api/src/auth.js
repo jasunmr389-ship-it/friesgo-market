@@ -208,14 +208,20 @@ export const REQUIRED_V5_SOCIAL_TABLES = [
   "signal_import_batches",
 ];
 
+export const REQUIRED_V6_COLLAB_TABLES = [
+  "support_requests",
+  "support_request_events",
+];
+
 /**
- * Dynamically probes live SQLite/D1 schema by deployed stage (R05 / REV12 / V3.1).
- * Never hardcodes schemaVersion; never falsely breaks V2.1/V4 tests when optional V3.1 tables are not yet applied.
+ * Dynamically probes live SQLite/D1 schema by deployed stage (R05 / REV12 / V3.1 Phase 0+1).
+ * Never hardcodes schemaVersion; never falsely breaks V2.1/V4/V5 tests when optional V6 tables are not yet applied.
  */
 export async function probeSchemaHealth(db, env = null) {
-  const v5Required = Boolean(env && String(env.V3_1_SOCIAL_ENABLED || "") === "1");
+  const v6Required = Boolean(env && String(env.V3_1_COLLAB_ENABLED || "") === "1");
+  const v5Required = v6Required || Boolean(env && String(env.V3_1_SOCIAL_ENABLED || "") === "1");
   const v4Required = v5Required || Boolean(env && String(env.V3_SLICE1_ENABLED || "") === "1");
-  const baseExpected = v5Required ? 5 : v4Required ? 4 : EXPECTED_SCHEMA_VERSION;
+  const baseExpected = v6Required ? 6 : v5Required ? 5 : v4Required ? 4 : EXPECTED_SCHEMA_VERSION;
   if (!db) {
     return {
       schemaVersion: 0,
@@ -275,7 +281,32 @@ export async function probeSchemaHealth(db, env = null) {
       }
     }
 
-    const expectedVersion = v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
+    const v6Detected =
+      v6Required ||
+      tableSet.has("support_requests") ||
+      tableSet.has("support_request_events");
+    const missingV6 = [];
+    if (v6Detected && v5Detected && v4Present) {
+      for (const t of REQUIRED_V6_COLLAB_TABLES) {
+        if (!tableSet.has(t)) missingV6.push(t);
+      }
+      if (tableSet.has("competitor_watchlists")) {
+        const wlColsRes = await db.prepare("PRAGMA table_info(competitor_watchlists)").all();
+        const wlCols = new Set((wlColsRes.results || []).map((r) => String((r && r.name) || "")));
+        for (const col of ["target_type", "priority_reason", "owner_employee_id"]) {
+          if (!wlCols.has(col)) missingV6.push(`competitor_watchlists.${col}`);
+        }
+      }
+      if (tableSet.has("product_catalog_approvals")) {
+        const catColsRes = await db.prepare("PRAGMA table_info(product_catalog_approvals)").all();
+        const catCols = new Set((catColsRes.results || []).map((r) => String((r && r.name) || "")));
+        for (const col of ["cert_details_json", "fact_freshness_json", "version"]) {
+          if (!catCols.has(col)) missingV6.push(`product_catalog_approvals.${col}`);
+        }
+      }
+    }
+
+    const expectedVersion = v6Detected ? 6 : v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
     let detectedVersion = 1;
     if (!missingV2.length) {
       detectedVersion = 2;
@@ -283,7 +314,10 @@ export async function probeSchemaHealth(db, env = null) {
         detectedVersion = 3;
         if (v4Present && !missingV4.length) {
           detectedVersion = 4;
-          if (v5Detected && !missingV5.length) detectedVersion = 5;
+          if (v5Detected && !missingV5.length) {
+            detectedVersion = 5;
+            if (v6Detected && !missingV6.length) detectedVersion = 6;
+          }
         }
       }
     }
@@ -293,6 +327,7 @@ export async function probeSchemaHealth(db, env = null) {
       ...missingV3,
       ...(v4Present ? missingV4 : []),
       ...(v5Detected ? missingV5 : []),
+      ...(v6Detected ? missingV6 : []),
     ];
     return {
       schemaVersion: detectedVersion,
