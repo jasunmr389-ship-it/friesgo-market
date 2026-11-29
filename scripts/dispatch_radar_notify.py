@@ -24,11 +24,14 @@ Core guarantees:
 """
 import argparse
 import datetime
+import gzip
 import hashlib
+import http.client
 import json
 import os
 import re
 import socket
+import subprocess
 import sys
 import time
 import urllib.error
@@ -66,14 +69,56 @@ def compute_file_sha256(path: str) -> str:
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def http_get_raw(url: str, timeout: float = 12.0) -> tuple[bytes, str]:
-    req = urllib.request.Request(url, headers={"User-Agent": "FriesGo-Notify-Dispatcher/3.1", "Cache-Control": "no-cache"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read()
-        return raw, hashlib.sha256(raw).hexdigest()
+def http_get_raw(url: str, timeout: float = 25.0):
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "FriesGo-Notify-Dispatcher/3.1",
+            "Cache-Control": "no-cache",
+            "Accept-Encoding": "gzip",
+        },
+    )
+    last_exc = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read()
+                if str(resp.headers.get("Content-Encoding", "")).lower().strip() == "gzip":
+                    raw = gzip.decompress(raw)
+                return raw, hashlib.sha256(raw).hexdigest()
+        except (http.client.IncompleteRead, socket.timeout, TimeoutError) as exc:
+            last_exc = exc
+            if attempt == 0:
+                time.sleep(0.4)
+                continue
+            # Fallback to HTTP/2 curl --compressed on large chunked CDN IncompleteRead
+            if url.startswith("https://") or url.startswith("http://"):
+                try:
+                    proc = subprocess.run(
+                        [
+                            "curl",
+                            "-fsSL",
+                            "--compressed",
+                            "--max-time",
+                            str(max(5, int(timeout))),
+                            "-H",
+                            "User-Agent: FriesGo-Notify-Dispatcher/3.1",
+                            "-H",
+                            "Cache-Control: no-cache",
+                            url,
+                        ],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        check=False,
+                    )
+                    if proc.returncode == 0 and proc.stdout:
+                        return proc.stdout, hashlib.sha256(proc.stdout).hexdigest()
+                except Exception:
+                    pass
+            raise last_exc
 
 
-def http_get_json(url: str, timeout: float = 12.0):
+def http_get_json(url: str, timeout: float = 25.0):
     raw, digest = http_get_raw(url, timeout=timeout)
     return json.loads(raw.decode("utf-8")), digest
 
@@ -321,7 +366,7 @@ def main():
     parser.add_argument("--retry-unknown", action="store_true", help="Explicitly retry entries previously stuck in unknown timeout state")
     parser.add_argument("--verify-retries", type=int, default=4)
     parser.add_argument("--verify-delay", type=float, default=3.0)
-    parser.add_argument("--http-timeout", type=float, default=12.0)
+    parser.add_argument("--http-timeout", type=float, default=25.0)
     parser.add_argument("--skip-public-check", action="store_true", help="Only for isolated unit testing without public HTTP")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args()
