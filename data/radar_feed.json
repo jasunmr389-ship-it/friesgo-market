@@ -1,36 +1,36 @@
 {
-  "updatedIso": "2026-11-29T03:01:10Z",
-  "updatedCn": "2026-11-29 11:01 北京时间",
+  "updatedIso": "2026-11-29T03:48:29Z",
+  "updatedCn": "2026-11-29 11:48 北京时间",
   "updatedDate": "2026-11-29",
   "aiEnriched": true,
   "sourcesStatus": {
     "gdacs": {
       "ok": true,
       "count": 6,
-      "lastOk": "2026-11-29 11:01 北京时间",
+      "lastOk": "2026-11-29 11:48 北京时间",
       "staleFallback": false,
       "error": ""
     },
     "worldbank": {
       "ok": true,
       "count": 24,
-      "lastOk": "2026-11-29 11:01 北京时间",
+      "lastOk": "2026-11-29 11:48 北京时间",
       "staleFallback": false,
       "error": ""
     },
     "gnews": {
       "ok": true,
-      "count": 19,
-      "lastOk": "2026-11-29 11:01 北京时间",
+      "count": 18,
+      "lastOk": "2026-11-29 11:48 北京时间",
       "staleFallback": false,
       "error": ""
     }
   },
   "stats": {
-    "total": 49,
+    "total": 48,
     "award": 10,
     "loan": 14,
-    "news": 19,
+    "news": 18,
     "weather": 6
   },
   "items": [
@@ -66,12 +66,11 @@
       "contactPhone": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "建议核实其光伏支架与钢结构需求，提供性价比方案对接。",
+      "angleCn": "现成采购买家：「BARCON ENGINEERING」刚拿下该工程合同，未来 2–8 周将集中采购配套 电力电缆、配电变压器、开关柜 & 柴油发电机组，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484155",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -106,12 +105,11 @@
       "contactPhone": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "建议跟进其光伏电站建设中的五金配件与线缆配套机会。",
+      "angleCn": "现成采购买家：「SUNGEN SOLAR ENR. SIST. TIC. A.S.」刚拿下该工程合同，未来 2–8 周将集中采购配套 电力电缆、配电变压器、开关柜 & 柴油发电机组，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484164",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -146,12 +144,11 @@
       "contactPhone": "",
       "productsCn": "基建钢结构、施工机电、工业泵阀、照明电缆 & 五金工具",
       "productsEn": "steel structures, construction hardware, industrial pumps/valves & power cables",
-      "angleCn": "可关注项目所需的建筑五金与小型机械设备出口。",
+      "angleCn": "现成采购买家：「TOZZIGREEEN HYDRO MADAGASC」刚拿下该工程合同，未来 2–8 周将集中采购配套 基建钢结构、施工机电、工业泵阀、照明电缆 & 五金工具，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484240",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -186,12 +183,11 @@
       "contactPhone": "",
       "productsCn": "农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具",
       "productsEn": "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
-      "angleCn": "属于特定信息化采购，建议评估自身五金与机电配套能力。",
+      "angleCn": "现成采购买家：「KQAA CONSUMER TRADING」刚拿下该工程合同，未来 2–8 周将集中采购配套 农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484169",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -226,12 +222,11 @@
       "contactPhone": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "建议推荐适配的水泵及配套管网阀门产品。",
+      "angleCn": "现成采购买家：「AMAZON ENGINEERING」刚拿下该工程合同，未来 2–8 周将集中采购配套 电力电缆、配电变压器、开关柜 & 柴油发电机组，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484157",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -266,12 +261,11 @@
       "contactPhone": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "可切入光伏支架钢结构及线缆供应合作。",
+      "angleCn": "现成采购买家：「WALTAINSA GC PLC」刚拿下该工程合同，未来 2–8 周将集中采购配套 电力电缆、配电变压器、开关柜 & 柴油发电机组，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484156",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -306,12 +300,11 @@
       "contactPhone": "",
       "productsCn": "农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具",
       "productsEn": "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
-      "angleCn": "建议了解其实际设备清单，寻找通用工业品配套点。",
+      "angleCn": "现成采购买家：「KQAA CONSUMER TRADING」刚拿下该工程合同，未来 2–8 周将集中采购配套 农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484171",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -346,12 +339,11 @@
       "contactPhone": "",
       "productsCn": "工业阀门、离心/排涝水泵、管道法兰 & 控制柜",
       "productsEn": "industrial waterworks valves, heavy-duty pumps, pipe fittings & control panels",
-      "angleCn": "主攻水泵、阀门及灌溉管道等流体机械品类。",
+      "angleCn": "现成采购买家：「KAZANA MERCHANTS」刚拿下该工程合同，未来 2–8 周将集中采购配套 工业阀门、离心/排涝水泵、管道法兰 & 控制柜，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484246",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -386,12 +378,11 @@
       "contactPhone": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "关注其离网光伏系统的储能与线缆配件供应商。",
+      "angleCn": "现成采购买家：「GOSHOP ENERGY SARL」刚拿下该工程合同，未来 2–8 周将集中采购配套 电力电缆、配电变压器、开关柜 & 柴油发电机组，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484174",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -426,12 +417,11 @@
       "contactPhone": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "建议对接电站项目所需的钢结构支架和电气五金。",
+      "angleCn": "现成采购买家：「MFK SOLAR ENERJ MH. DAN. PRJ. & YATIRIM SAN.VE TC.LTD.T」刚拿下该工程合同，未来 2–8 周将集中采购配套 电力电缆、配电变压器、开关柜 & 柴油发电机组，建议立即查官网/LinkedIn 联系其采购与机电工程师",
       "source": "世界银行授标公告 API",
       "url": "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484262",
       "aiFields": [
-        "titleCn",
-        "angleCn"
+        "titleCn"
       ]
     },
     {
@@ -956,6 +946,33 @@
       "catLabel": "线索 · 国际开发项目立项",
       "severity": "Normal",
       "severityLabel": "线索 · 国际开发项目立项",
+      "country": "Turkey (Türkiye)",
+      "countryCn": "土耳其",
+      "region": "欧亚",
+      "lang": "en",
+      "date": "2026-11-19",
+      "ageDays": 9,
+      "title": "ADB to support Türkiye’s industrial decarbonization with financing",
+      "titleCn": "土耳其工业脱碳项目获亚行资金支持",
+      "summary": "来源：Hürriyet Daily News",
+      "amount": "",
+      "entity": "",
+      "productsCn": "基建钢结构、施工机电、工业泵阀、照明电缆 & 五金工具",
+      "productsEn": "steel structures, construction hardware, industrial pumps/valves & power cables",
+      "angleCn": "建议跟进亚行绿色信贷项目，推荐低碳钢结构与节能设备。",
+      "source": "Hürriyet Daily News",
+      "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxQZ2JvZ2prV182Vy1kaF9taXFSSlpnZ1RoYTBJeVVHMkxldExaRVdYekFtZkYtaHh4VjN3T2ZpbkcxWnJic24zX3I4akZrd1RpanlXUGlYMGZXbGlKQTdHejlNX1NlTF81LXNiWFUwUmFFSVNJaWw5QjlHME5Rem8yZFNDLVBLNklVUnRaVG1lSGR3bGJ4TnlQblV5dHBsRU44Tm56OFpKSzNkdw?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_3",
+      "cat": "news",
+      "catLabel": "线索 · 国际开发项目立项",
+      "severity": "Normal",
+      "severityLabel": "线索 · 国际开发项目立项",
       "country": "Jordan",
       "countryCn": "约旦",
       "region": "中东",
@@ -978,7 +995,34 @@
       ]
     },
     {
-      "id": "news_3",
+      "id": "news_4",
+      "cat": "news",
+      "catLabel": "线索 · 国际开发项目立项",
+      "severity": "Normal",
+      "severityLabel": "线索 · 国际开发项目立项",
+      "country": "Kyrgyz Republic",
+      "countryCn": "吉尔吉斯斯坦",
+      "region": "中亚",
+      "lang": "ru",
+      "date": "2026-11-24",
+      "ageDays": 4,
+      "title": "ADB approves financing for 15-MW floating solar project in Kyrgyzstan",
+      "titleCn": "吉尔吉斯斯坦15兆瓦浮式光伏项目获批",
+      "summary": "来源：Renewables Now",
+      "amount": "",
+      "entity": "",
+      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
+      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
+      "angleCn": "建议关注漂浮光伏电站建设所需的水泵及五金配件需求。",
+      "source": "Renewables Now",
+      "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxOb2sxV0lDUXBsTVA4SmZudncyQWt1YTc2THNYUTNLMkNoVUY0TE1FcWdhU3NBNVkzOXpFOTZBY0dGTXpsNlo4Q1pPWERNRF95SFJJY3FzVHcyYzJSQUpLZGZWdk1fdlRKaWNpOUdYTUlueWZDYW5oSXNNQTZsbUVDMWFfZklmMGNlUnJXT3JvQUM1aHJiUEE0V2pVNFVHeXRpT01MWlhzd2c4N3J0elE?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_5",
       "cat": "news",
       "catLabel": "线索 · 国际开发项目立项",
       "severity": "High",
@@ -1005,7 +1049,7 @@
       ]
     },
     {
-      "id": "news_4",
+      "id": "news_6",
       "cat": "news",
       "catLabel": "线索 · 国际开发项目立项",
       "severity": "High",
@@ -1032,7 +1076,7 @@
       ]
     },
     {
-      "id": "news_5",
+      "id": "news_7",
       "cat": "news",
       "catLabel": "线索 · 国际开发项目立项",
       "severity": "High",
@@ -1053,60 +1097,6 @@
       "angleCn": "大型化工厂建设，长期利好高端阀门、电缆与钢结构。",
       "source": "Africa Sustainability Matters",
       "url": "https://news.google.com/rss/articles/CBMi4AFBVV95cUxNcHlDTkduQnlqWFU3ZnNzU1VWeVhMMFpNN0hTRzZ2ZG5TS3FsQ3NnUXhVb3FEZjFKaFZnelRFQ2VmNGpyOTBVU1Y0a3lYdHQ2VTJZQmxoWk9udWdSM3p5bE03QmN0MVhXMkhQbUpfZ2Z5X1JmbkxZcG9MTWI3M210X2pqOUpaNVNUTjhQeGFDM0t1TnpXUm5UbEVOYjE4cFVnV2RVLTR6Rzdma0ZUWExXamd4NUNhdlBkQURWTDlpaVRPaGFfem52ajl6U0lOMFJlS0taZThGRWNQblhJX2gzcw?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_6",
-      "cat": "news",
-      "catLabel": "线索 · 国际开发项目立项",
-      "severity": "High",
-      "severityLabel": "💰 $150m",
-      "country": "Global",
-      "countryCn": "全球新兴市场",
-      "region": "全球",
-      "lang": "en",
-      "date": "2026-11-26",
-      "ageDays": 2,
-      "title": "ADB approves $150m loan to improve water, sanitation services in 8 towns",
-      "titleCn": "亚行批准1.5亿美元用于全球新兴市场八镇水务升级",
-      "summary": "来源：The Business Standard",
-      "amount": "$150m",
-      "entity": "",
-      "productsCn": "工业阀门、离心/排涝水泵、管道法兰 & 控制柜",
-      "productsEn": "industrial waterworks valves, heavy-duty pumps, pipe fittings & control panels",
-      "angleCn": "建议关注水务项目进展，跟进水泵和阀门等流体设备配套需求。",
-      "source": "The Business Standard",
-      "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxQRWV3cEt6RXFVbnFhVUJJSVpsMzBfZ255WmlaQU4zdkpBZ2NOb2ZtSjZXaWozUVRaYTh3cWxvM2hSZjhMY3ZsTTdTby1QeDBMSHNJaHZ5NGdUcDhBLXQ5VW1KMDJxWUFtdmdPdnIydF9wbzJQbS1jZVQ3M2IxcGU2LVNlVEM2R09mcEtMaVRVQWR2dDdWYThleXRjdmlmeVhBYWlTcEFka2JEdXc?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_7",
-      "cat": "news",
-      "catLabel": "线索 · 国际开发项目立项",
-      "severity": "High",
-      "severityLabel": "💰 $20 Million",
-      "country": "Kyrgyz Republic",
-      "countryCn": "吉尔吉斯斯坦",
-      "region": "中亚",
-      "lang": "ru",
-      "date": "2026-11-28",
-      "ageDays": 0,
-      "title": "ADB Approves $20 Million Financing for Kyrgyz Republic’s First 15 MW Floating Solar Project",
-      "titleCn": "亚行批准2000万美元支持吉尔吉斯斯坦首个浮动光伏项目",
-      "summary": "来源：SolarQuarter",
-      "amount": "$20 Million",
-      "entity": "",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "可关注项目中的电缆及钢结构支架等光伏配套物资供应机会。",
-      "source": "SolarQuarter",
-      "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxNdVhQTzdSLXNSTmVDTEVoYlJIT1pjSGtZZG4wSmdmLXpyRzNENFp1VEFuVG1VX3lpbUNLVmd1VHl5WUxlX3hGbC0zWktXaHJXdGpiZ1pJUTdZZS0yRGdiem55dEdFTFktaGNHZzJEYVUxaVF3T1UwZXB6NTUtVHo1TEVyN05saC1CcjVjdkpELUtxSmF6Z2NKczgwalhIVVNycWpBUDdPVDRuMGMteWlnSUVKRVJlSVc3WlQ4eWhJaEZOR1lM?oc=5",
       "aiFields": [
         "titleCn",
         "angleCn"
@@ -1145,22 +1135,22 @@
       "catLabel": "线索 · 新建厂房/扩产",
       "severity": "Normal",
       "severityLabel": "线索 · 新建厂房/扩产",
-      "country": "Nigeria",
-      "countryCn": "尼日利亚",
-      "region": "非洲",
+      "country": "India",
+      "countryCn": "印度",
+      "region": "南亚",
       "lang": "en",
-      "date": "2026-11-09",
-      "ageDays": 20,
-      "title": "Olam Agri breaks ground on New Integrated Feed Mill in Delta State, deepening investment in Nigeria’s agricultural sector",
-      "titleCn": "Olam Agri在尼日利亚三角州新建综合饲料厂",
-      "summary": "来源：Asia Food Journal",
+      "date": "2026-11-25",
+      "ageDays": 3,
+      "title": "PepsiCo India has planned to invest Rs 868 crore to establish a new greenfield food manufacturing facility in Manapparai, Tamil Nadu. The facility will span approximately 28 acres at SIPCOT Industrial Park in Kannudaiyanpatti village. It is part of the company'",
+      "titleCn": "百事印度投资新建食品制造厂",
+      "summary": "来源：Instagram",
       "amount": "",
-      "entity": "Olam Agri",
+      "entity": "",
       "productsCn": "农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具",
       "productsEn": "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
-      "angleCn": "可结合其农业项目扩建，推介厂房钢结构及农机设备。",
-      "source": "Asia Food Journal",
-      "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxOeWFhNEZGZTVGVmxZaTNaS0lmYUZwaGFiSURlbTJOQzhNakw3Ym5qVVd4RWEzWFE1R1ZXNUo5SDdvZjk5d1dzVC1tVWZNeEVhWGl6N25vcXdIeU83QThEaFRsYnc0VVU5bGlldWE3ZHk1WlhiYVlKQk1vcUlYUWRVeXVGMUIwX0VBLWpJQkppRFhXdWduTk1fX1BGQW80QlQtRFk4SzdYbE9uRUhkbjZPTl9mclZCMDd5b0x2MnF3YnhMc0R1MDJ5cVBWbnVWSmo1WjZDSF9LQm51aFpEQ2FWQXVB?oc=5",
+      "angleCn": "建议直接联系业主方，推介厂房钢结构及配套机械阀门。",
+      "source": "Instagram",
+      "url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE5vR3lQYnI4LVdLbHBORENncUhTXzhwZFJUOXNFTjdraDF1a1ExZXpwOG5YUnpDaHFBb3FHc1NsN3cyNUN5RF81a2NIR3RHLVdRMlE?oc=5",
       "aiFields": [
         "titleCn",
         "angleCn"
@@ -1168,33 +1158,6 @@
     },
     {
       "id": "news_10",
-      "cat": "news",
-      "catLabel": "线索 · 新建厂房/扩产",
-      "severity": "Normal",
-      "severityLabel": "线索 · 新建厂房/扩产",
-      "country": "Vietnam",
-      "countryCn": "越南",
-      "region": "东南亚",
-      "lang": "vi",
-      "date": "2026-11-18",
-      "ageDays": 10,
-      "title": "Chinese investors eye deep-processing agricultural industrial park in southern Vietnam",
-      "titleCn": "中资企业意向在越南南部投资农产品深加工产业园",
-      "summary": "来源：Tuoi Tre News | The News Gateway to Vietnam",
-      "amount": "",
-      "entity": "",
-      "productsCn": "农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具",
-      "productsEn": "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
-      "angleCn": "建议跟进产业园基础设施建设，提供机械设备与五金建材。",
-      "source": "Tuoi Tre News | The News Gateway to Vietnam",
-      "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxPR0dDdXAxUDlMQ0RSWU5RT2o0aWVIbVF0Y2pFMENCWWNSRmtpWHp6UmtFdXNTUGNmczJ3N3dQSzJNVUxoZnIzVXhIcXRFN0VkejUxclFDUlRoeXRjdF9hQTF1NXVRYk9yTzhGNDJjVElROEFOSTFKZ0JlMEYwdlp0TDNJRUZvLUFnOUZEc1ZleC1uVGUwR3hmUlh3STRYazlVaGlvN3hEOVY1VFhqZFNDTk00dVlYUkJsZnVNdkZnaG0wYlExUUdxUXJKRDRDZw?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_11",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -1217,30 +1180,30 @@
       "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5qUlBoTkxnYzJTN0JFZVp2X1c1eUpEMUpuNjNGemwxQzRJM2VRSWl3VE9OeFg5SWdQdTVucHJwUHdmaWpkTTJwMmRSVmljcmx0RTFPMg?oc=5"
     },
     {
-      "id": "news_12",
+      "id": "news_11",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
       "severityLabel": "线索 · 中资总包项目",
-      "country": "Norway",
-      "countryCn": "挪威",
-      "region": "欧洲",
+      "country": "Global",
+      "countryCn": "全球新兴市场",
+      "region": "全球",
       "lang": "en",
-      "date": "2026-11-12",
-      "ageDays": 16,
-      "title": "挪威签约购买印尼漂浮式光伏项目减排量",
-      "titleCn": "挪威签约购买印尼漂浮式光伏项目减排量",
-      "summary": "来源：Shangbao Indonesia",
+      "date": "2026-11-11",
+      "ageDays": 17,
+      "title": "中企助力非洲首座地热电站焕发“新生”",
+      "titleCn": "中企助力非洲首座地热电站焕发“新生”",
+      "summary": "来源：中国一带一路网",
       "amount": "",
-      "entity": "挪威",
+      "entity": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
       "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "source": "Shangbao Indonesia",
-      "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE5RYnhqWDdqVzFoT2F2ck1DNmxuVGNrVENtdEJNNUpRZ2dnaTVXTy1aeDhhb0JCLXNDLWt2cXgzeFNDUFZNZGRLNzBENGlBcWYxWjRFOFB0aWJQZEVwLVZOYTc2Qjl1UnpmRXV0cGtoS25LY1JGM2pV?oc=5"
+      "source": "中国一带一路网",
+      "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE85VGgxcWhrS1V2RlNaekFqdFlJSTVHYjg2LXQ0WFdrTkJETl9nN2ROVnZpdzl4NEVLYTh2RTVGcUlDQVg5amhfR2FUMVFReVdxS0xrR19MNA?oc=5"
     },
     {
-      "id": "news_13",
+      "id": "news_12",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -1263,7 +1226,7 @@
       "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE5ZMURNZ2JWY2Jnb2RmMHNKNjRSay1fWWRlNlJZRjkzT1JWV3BZd1lKbDFkdkQ4SGhNZllRMHpucWpBOVVERmlLUjAya3pOYWM1bnBVWlI5YmJ0UV9tRlE?oc=5"
     },
     {
-      "id": "news_14",
+      "id": "news_13",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -1286,7 +1249,53 @@
       "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE5oZ3lTeVFpdXFteEM1b2NfWk5Xc0hpRzdMczRDb3JrelBoYUp1a1hDLU4xZHlqY09HWk5ucUI0NEFTY0w1RXpHUEYtbE16XzJlLVh0WGxBOU9CeVJ5SFZZ?oc=5"
     },
     {
+      "id": "news_14",
+      "cat": "news",
+      "catLabel": "线索 · 中资总包项目",
+      "severity": "Normal",
+      "severityLabel": "线索 · 中资总包项目",
+      "country": "Morocco",
+      "countryCn": "摩洛哥",
+      "region": "中东/北非",
+      "lang": "fr",
+      "date": "2026-11-25",
+      "ageDays": 3,
+      "title": "到非洲去通电通水，这笔账怎么算？ 尼日利亚的电站、摩洛哥的风场，和一条50年前的铁路",
+      "titleCn": "到非洲去通电通水，这笔账怎么算？ 尼日利亚的电站、摩洛哥的风场，和一条50年前的铁路",
+      "summary": "来源：观察者网",
+      "amount": "",
+      "entity": "",
+      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
+      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
+      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 电力电缆、配电变压器、开关柜 & 柴油发电机组",
+      "source": "观察者网",
+      "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTFBobEM4bk80di1pRlZmWTZjUU1BLXFjYnJmWGVTZG85UWo2bDk4OXFlc3pPc3dwdzltN3ljWDdkdVY1WWlOZkpaM213SFZST3R2MjFqX2hnN3BsR1JMb2E0NDVMUVNvU2VEU0NrbA?oc=5"
+    },
+    {
       "id": "news_15",
+      "cat": "news",
+      "catLabel": "线索 · 中资总包项目",
+      "severity": "Normal",
+      "severityLabel": "线索 · 中资总包项目",
+      "country": "United Arab Emirates",
+      "countryCn": "阿联酋",
+      "region": "中东",
+      "lang": "en",
+      "date": "2026-11-10",
+      "ageDays": 18,
+      "title": "一周要闻·阿联酋&卡塔尔｜阿里云与迪拜数字经济商会签约；华为与卡塔尔Axora签署合作协议",
+      "titleCn": "一周要闻·阿联酋&卡塔尔｜阿里云与迪拜数字经济商会签约；华为与卡塔尔Axora签署合作协议",
+      "summary": "来源：36氪出海",
+      "amount": "",
+      "entity": "",
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 工业泵阀、电力电缆、钢结构与工业五金配套",
+      "source": "36氪出海",
+      "url": "https://news.google.com/rss/articles/CBMiRkFVX3lxTE82RjRpVEtuakZJTmZ3dTRXNmR3YkE2WGwwcXh0bVBoOS1IRjhkdlNCQjF1V1VKRzE1V1NhdWFiMG1tMjFFbmc?oc=5"
+    },
+    {
+      "id": "news_16",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -1309,73 +1318,27 @@
       "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE41c1hfNlNSM05hVHFfUG1RR1JmR1FSX0k4UzFNempyei1qUXlfRjl5RGRzNE56Rk5ySzAtV2M4aTZNU2VkZko2NjdJNHhxRnZD?oc=5"
     },
     {
-      "id": "news_16",
-      "cat": "news",
-      "catLabel": "线索 · 中资总包项目",
-      "severity": "High",
-      "severityLabel": "💰 16.27亿美元",
-      "country": "Global",
-      "countryCn": "全球新兴市场",
-      "region": "全球",
-      "lang": "en",
-      "date": "2026-11-12",
-      "ageDays": 16,
-      "title": "中能建16.27亿美元采购单，燃机将装进中东2.6GW调峰电站",
-      "titleCn": "中能建16.27亿美元采购单，燃机将装进中东2.6GW调峰电站",
-      "summary": "来源：见道网",
-      "amount": "16.27亿美元",
-      "entity": "",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "source": "见道网",
-      "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE02ODNCM3V3V2Q0R0wta1VsQjRfeThnNmtyeVZuTkdNSU02RHhDWGE1Zm5nWkNCT1pqSnMzUWo4UURuT1NMMkVNMkJCdEZJUGxabVdqSg?oc=5"
-    },
-    {
       "id": "news_17",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
-      "severity": "Normal",
-      "severityLabel": "线索 · 中资总包项目",
-      "country": "Global",
-      "countryCn": "全球新兴市场",
-      "region": "全球",
-      "lang": "en",
-      "date": "2026-11-13",
-      "ageDays": 15,
-      "title": "联合水务 x 上拓环境 | 联拓水技术全新启航，开启高端工业水务新程",
-      "titleCn": "联合水务 x 上拓环境 | 联拓水技术全新启航，开启高端工业水务新程",
-      "summary": "来源：中国水网",
-      "amount": "",
+      "severity": "High",
+      "severityLabel": "💰 8.7亿美元",
+      "country": "Chile",
+      "countryCn": "智利",
+      "region": "拉美",
+      "lang": "es",
+      "date": "2026-11-10",
+      "ageDays": 18,
+      "title": "智利Codelco与Pucobre公司8.7亿美元铜矿项目通过关键审批",
+      "titleCn": "智利Codelco与Pucobre公司8.7亿美元铜矿项目通过关键审批",
+      "summary": "来源：上海有色金属网",
+      "amount": "8.7亿美元",
       "entity": "",
-      "productsCn": "工业阀门、离心/排涝水泵、管道法兰 & 控制柜",
-      "productsEn": "industrial waterworks valves, heavy-duty pumps, pipe fittings & control panels",
-      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 工业阀门、离心/排涝水泵、管道法兰 & 控制柜",
-      "source": "中国水网",
-      "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5RcG5YMndCVTBiR2tVaG9KZGpObGM5a2FvSTNzOFU0VGFhd05JNzV2Y1BXajRZVVRYb3N0OXNZVTNEN1R3c0dSMVVEbFB5X1g0Z0VVNw?oc=5"
-    },
-    {
-      "id": "news_18",
-      "cat": "news",
-      "catLabel": "线索 · 中资总包项目",
-      "severity": "Normal",
-      "severityLabel": "线索 · 中资总包项目",
-      "country": "Morocco",
-      "countryCn": "摩洛哥",
-      "region": "中东/北非",
-      "lang": "fr",
-      "date": "2026-11-25",
-      "ageDays": 3,
-      "title": "到非洲去通电通水，这笔账怎么算？ 尼日利亚的电站、摩洛哥的风场，和一条50年前的铁路",
-      "titleCn": "到非洲去通电通水，这笔账怎么算？ 尼日利亚的电站、摩洛哥的风场，和一条50年前的铁路",
-      "summary": "来源：Sohu",
-      "amount": "",
-      "entity": "",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "source": "Sohu",
-      "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQdnhIS0g0enl3OTZkV0VNTzA3aUZYcVYwZnlOTVhSV0lVZmpaUURtV0QwRUZqQU05ajRXRGRjNnFHU19wUDRhdWxkZXBqUkFRamVsclBXV1RiUk5GMWZFeHdPaHBiVFRXbkhDQzc5SFZJdzJfbF9HRURhMUtYNnNiOFFKOWh3bHk5?oc=5"
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 工业泵阀、电力电缆、钢结构与工业五金配套",
+      "source": "上海有色金属网",
+      "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE5HbFR0aVhoMHI4Zi15OV9TdkVvWXZLTDU4enN1dDlUaHNDNC1sU1l0ZVB2SmVMS29wTWFZRHFmeVkwanRHUFhqaWN0WnJWNlI0NFVIQTBhNkVPSW5YLThDeFJSSmtBNlJvUGFvWGM2OWp3QQ?oc=5"
     },
     {
       "id": "pw_1",
