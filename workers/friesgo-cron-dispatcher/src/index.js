@@ -44,6 +44,36 @@ function parseOpenIdList(raw) {
   );
 }
 
+/**
+ * In Production, PUBLIC_SITE_URL points to external GitHub Pages and uses standard fetchImpl.
+ * In Cloudflare Staging, same-account *.workers.dev fetches loop back unless routed via an
+ * optional Service Binding (`env.PUBLIC_SITE_SERVICE`). Follows 301/302/307/308 asset redirects cleanly.
+ */
+function resolveSiteFetchImpl(env, siteBase, fallbackFetch = fetch) {
+  if (!env || !env.PUBLIC_SITE_SERVICE || typeof env.PUBLIC_SITE_SERVICE.fetch !== "function" || fallbackFetch !== fetch) {
+    return fallbackFetch;
+  }
+  const base = String(siteBase || "").replace(/\/+$/, "");
+  return async (input, init) => {
+    const reqUrl = typeof input === "string" ? input : input.url;
+    if (!base || !reqUrl.startsWith(base)) {
+      return fallbackFetch(input, init);
+    }
+    let currentUrl = reqUrl;
+    for (let hop = 0; hop < 4; hop += 1) {
+      const res = await env.PUBLIC_SITE_SERVICE.fetch(currentUrl, init);
+      if (res && [301, 302, 303, 307, 308].includes(res.status)) {
+        const loc = res.headers.get("location") || res.headers.get("Location");
+        if (!loc) return res;
+        currentUrl = new URL(loc, currentUrl).toString();
+        continue;
+      }
+      return res;
+    }
+    return env.PUBLIC_SITE_SERVICE.fetch(currentUrl, init);
+  };
+}
+
 async function sendOpsAlert(env, { alertKey, stateCode, text, dedupeMinutes = 30, fetchImpl = fetch, nowMs = Date.now() }) {
   const alertUrl = String((env && (env.FEISHU_WEBHOOK || env.DINGTALK_WEBHOOK || env.WECOM_WEBHOOK)) || "").trim();
   if (!alertUrl) return { sent: false, reason: "no_alert_webhook_configured" };
@@ -267,6 +297,7 @@ export async function runScheduledMorningSend(
   }
 
   // Gate 3: Dual-source live public Pages verification BEFORE sending (V21-P01 / V22-Q02)
+  const siteFetch = resolveSiteFetchImpl(env, siteBase, fetchImpl);
   const ver = await verifyPublicDualSource({
     publicUrl: siteBase,
     expectedCommitSha: edition.commit_sha,
@@ -274,7 +305,7 @@ export async function runScheduledMorningSend(
     expectedFeedFileSha256: edition.radar_feed_sha256 || "",
     expectedFeedJsSha256: edition.radar_feed_js_sha256 || "",
     expectedIndexHtmlSha256: edition.index_html_sha256 || "",
-    fetchImpl,
+    fetchImpl: siteFetch,
   });
   if (!ver.ok) {
     summary.stateCode = "stale_or_unverified";
@@ -602,7 +633,8 @@ export async function runFullChainWatchdog(env, { now = new Date(), slot = "morn
     errors: [],
   };
 
-  const ver = await verifyPublicDualSource({ publicUrl: siteBase, fetchImpl });
+  const siteFetch = resolveSiteFetchImpl(env, siteBase, fetchImpl);
+  const ver = await verifyPublicDualSource({ publicUrl: siteBase, fetchImpl: siteFetch });
   report.dualSourceOk = ver.ok;
   report.manifestOk = Boolean(ver.manifest && ver.manifest.commitSha && ver.manifest.radarContentSha256);
   report.feedOk = Boolean(ver.feed && ver.feed.updatedDate && ver.feed.sourcesStatus);
