@@ -169,11 +169,26 @@ jobs:
                 if (!fs.existsSync(jsPath)) throw new Error("Missing script referenced by " + f + ": " + jsPath);
               }
             }
+            const canonicalJson = (v) => {
+              if (Array.isArray(v)) return "[" + v.map(canonicalJson).join(",") + "]";
+              if (v && typeof v === "object") {
+                return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonicalJson(v[k])).join(",") + "}";
+              }
+              return JSON.stringify(v);
+            };
             const radar = JSON.parse(fs.readFileSync("_pages_dist/data/radar_feed.json", "utf8"));
             const radarFileSha = shaFile("_pages_dist/data/radar_feed.json");
             const radarJsSha = shaFile("_pages_dist/data/radar_feed.js");
             const indexHtmlSha = shaFile("_pages_dist/index.html");
-            const radarContentSha = radar.contentSha256 || radarFileSha;
+            const radarContentSha =
+              (typeof radar.contentSha256 === "string" && /^[0-9a-f]{64}$/i.test(radar.contentSha256))
+                ? radar.contentSha256.toLowerCase()
+                : crypto.createHash("sha256").update(canonicalJson({
+                    updatedDate: radar.updatedDate || "",
+                    sourcesStatus: radar.sourcesStatus || {},
+                    stats: radar.stats || {},
+                    items: radar.items || [],
+                  })).digest("hex");
             const manifest = {
               schemaVersion: 2,
               commitSha: process.argv[1],

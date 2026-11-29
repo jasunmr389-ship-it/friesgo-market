@@ -78,7 +78,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
           SHA="$(git rev-parse HEAD)"
-          CONTENT_SHA="$(python3 -c 'import json; d=json.load(open("data/radar_feed.json",encoding="utf-8")); print(d.get("contentSha256",""))')"
+          CONTENT_SHA="$(python3 -c 'import json; from scripts.dispatch_radar_notify import compute_feed_sha256; d=json.load(open("data/radar_feed.json",encoding="utf-8")); print(compute_feed_sha256(d))')"
           echo "data_commit_sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "radar_content_sha256=$CONTENT_SHA" >> "$GITHUB_OUTPUT"
           echo "Pinned data commit SHA: $SHA (contentSha256=$CONTENT_SHA)"

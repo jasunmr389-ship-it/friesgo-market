@@ -885,7 +885,26 @@ async function startMockServer(handler) {
     assert.equal(probeOk.wxErrcode, 0);
     assert.equal(JSON.stringify(probeOk).includes("SUPER_SECRET_ACCESS_TOKEN"), false, "probeWeChatEgress MUST NEVER leak access_token");
 
-    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback, deduped watchdog & dispatcher internal ops verified");
+    // 5j. Gate B bug-fix regression: JS ops_ledger === Python dispatch_radar_notify === CI manifest canonical radarContentSha256 even when radar_feed.json lacks embedded contentSha256
+    const ciWorkflowSrc = fs.readFileSync(path.join(ROOT, ".github/workflows/ci-quality-gate.yml"), "utf8");
+    assert.equal(
+      ciWorkflowSrc.includes("radar.contentSha256 || radarFileSha"),
+      false,
+      "ci-quality-gate.yml MUST NOT fall back to raw radarFileSha for radarContentSha256"
+    );
+    const liveFeedNoSha = JSON.parse(fs.readFileSync(path.join(ROOT, "data/radar_feed.json"), "utf8"));
+    delete liveFeedNoSha.contentSha256;
+    const jsCanonSha = await ledgerMod.computeFeedContentSha256(liveFeedNoSha);
+    const pyCanonProc = spawnSync(
+      "python3",
+      ["-c", "import json,sys; from scripts.dispatch_radar_notify import compute_feed_sha256; print(compute_feed_sha256(json.loads(sys.stdin.read())))"],
+      { cwd: ROOT, input: JSON.stringify(liveFeedNoSha), encoding: "utf8" }
+    );
+    assert.equal(pyCanonProc.status, 0, `Python canonical SHA check failed: ${pyCanonProc.stderr}`);
+    const pyCanonSha = (pyCanonProc.stdout || "").trim();
+    assert.equal(jsCanonSha, pyCanonSha, "JS computeFeedContentSha256 MUST exactly match Python compute_feed_sha256 when contentSha256 is absent");
+
+    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback, deduped watchdog, dispatcher internal ops & JS/Python canonical SHA parity verified");
     console.log("\n✅ ALL V3.1 PHASE 0 RELIABILITY, OPS_DB & DIRECT WORKER SEND GATES PASSED!");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
