@@ -27,6 +27,28 @@ import {
   safeJsonParse,
   writeAuditLog,
 } from "../utils.js";
+import {
+  VALID_WATCHLIST_PLATFORMS,
+  VALID_WATCHLIST_STATUSES,
+  buildFactGroundedMultiLangDraft,
+  computeContentFingerprint,
+  neutralizeFormulaInjection,
+  normalizeContactKey,
+  parseSmartPasteBlocks,
+  sanitizePureText,
+  sanitizeSafeHttpUrl,
+} from "../social_assist.js";
+
+async function hasV5SocialSchema(db) {
+  try {
+    const row = await db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'competitor_watchlists'")
+      .first();
+    return Boolean(row && row.name === "competitor_watchlists");
+  } catch {
+    return false;
+  }
+}
 
 const VALID_TASK_PLATFORMS = new Set(["facebook", "instagram", "linkedin", "youtube", "website", "radar", "other"]);
 const VALID_SIGNAL_PLATFORMS = new Set([
@@ -1942,6 +1964,941 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
   }
 
   // =========================================================================
+  // 6b. V3.1 Part 1A: Competitor Watchlists, Smart Paste Parser,
+  //     Batch Import Consistency Contract (V31-05 / V31-06) & Radar Promotion
+  // =========================================================================
+  if (path === "/api/v3/acq/watchlists" && method === "GET") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_WATCHLIST_ACCESS", error: "同行观察清单仅对内部成员或独立空间所有者开放" }, 403, cors);
+    }
+    if (!(await hasV5SocialSchema(env.DB))) {
+      return json({ ok: false, code: "V5_SCHEMA_NOT_MIGRATED", error: "当前数据库尚未应用 0005_v3_1_social_assist.sql 迁移" }, 503, cors);
+    }
+    const statusFilter = String(url.searchParams.get("status") || "").trim().toLowerCase();
+    const platFilter = String(url.searchParams.get("platform") || "").trim().toLowerCase();
+    let sql = "SELECT * FROM competitor_watchlists WHERE org_id = ?";
+    const binds = [ctx.orgId];
+    if (statusFilter && VALID_WATCHLIST_STATUSES.has(statusFilter)) {
+      sql += " AND status = ?";
+      binds.push(statusFilter);
+    }
+    if (platFilter && VALID_WATCHLIST_PLATFORMS.has(platFilter)) {
+      sql += " AND platform = ?";
+      binds.push(platFilter);
+    }
+    sql += " ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, updated_at DESC LIMIT 200";
+    const [wlRes, sigRollupRes] = await Promise.all([
+      env.DB.prepare(sql).bind(...binds).all(),
+      env.DB
+        .prepare(
+          `SELECT watchlist_id,
+                  COUNT(*) AS signals_count,
+                  SUM(CASE WHEN audit_status IN ('verified_valid','approved') THEN 1 ELSE 0 END) AS verified_valid_count,
+                  SUM(CASE WHEN linked_inquiry_id != '' THEN 1 ELSE 0 END) AS inquiries_count
+           FROM demand_signals
+           WHERE org_id = ? AND watchlist_id != ''
+           GROUP BY watchlist_id`
+        )
+        .bind(ctx.orgId)
+        .all(),
+    ]);
+    const statsByWl = new Map();
+    for (const r of sigRollupRes.results || []) {
+      statsByWl.set(r.watchlist_id, {
+        signals_count: Number(r.signals_count || 0),
+        verified_valid_count: Number(r.verified_valid_count || 0),
+        inquiries_count: Number(r.inquiries_count || 0),
+      });
+    }
+    const nowMs = Date.now();
+    const watchlists = (wlRes.results || []).map((w) => {
+      const st = statsByWl.get(w.id) || { signals_count: 0, verified_valid_count: 0, inquiries_count: 0 };
+      const cadenceDays = Math.max(1, Number(w.check_cadence_days || 3));
+      const lastMs = w.last_checked_at ? Date.parse(w.last_checked_at) : NaN;
+      const isDue = w.status === "active" && (!Number.isFinite(lastMs) || (nowMs - lastMs) >= cadenceDays * 86400000);
+      return {
+        ...w,
+        target_regions: safeJsonParse(w.target_regions_json, []),
+        ...st,
+        is_due_for_check: isDue,
+      };
+    });
+    return json({ ok: true, watchlists }, 200, cors);
+  }
+
+  if (path === "/api/v3/acq/watchlists" && method === "POST") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_WATCHLIST_WRITE", error: "伙伴角色无权维护同行观察清单" }, 403, cors);
+    }
+    if (!(await hasV5SocialSchema(env.DB))) {
+      return json({ ok: false, code: "V5_SCHEMA_NOT_MIGRATED", error: "当前数据库尚未应用 0005_v3_1_social_assist.sql 迁移" }, 503, cors);
+    }
+    const body = await parseJsonBody(request, 16384);
+    const platform = String(body.platform || "facebook").trim().toLowerCase();
+    if (!VALID_WATCHLIST_PLATFORMS.has(platform)) {
+      return json({ ok: false, code: "INVALID_PLATFORM", error: "不支持的社媒平台（仅支持 facebook/instagram/linkedin/youtube/other）" }, 400, cors);
+    }
+    const handle = neutralizeFormulaInjection(sanitizePureText(body.handle_or_name || "", 120));
+    if (handle.length < 2) {
+      return json({ ok: false, code: "HANDLE_REQUIRED", error: "请填写同行账号名或主页名称（至少 2 个字符）" }, 400, cors);
+    }
+    const rawUrl = String(body.profile_url || "").trim();
+    const profileUrl = sanitizeSafeHttpUrl(rawUrl, 500);
+    if (rawUrl && !profileUrl) {
+      return json({ ok: false, code: "INVALID_PROFILE_URL", error: "主页链接仅支持 http:// 或 https:// 协议" }, 400, cors);
+    }
+    const productLine = sanitizePureText(body.product_line || "", 80);
+    const regionsRaw = Array.isArray(body.target_regions)
+      ? body.target_regions
+      : String(body.target_regions || "")
+          .split(/[,，;/|]+/)
+          .filter(Boolean);
+    const targetRegions = regionsRaw.map((x) => sanitizePureText(x, 60)).filter(Boolean).slice(0, 20);
+    const cadenceRaw = Number(body.check_cadence_days === undefined ? 3 : body.check_cadence_days);
+    if (!Number.isInteger(cadenceRaw) || cadenceRaw < 1 || cadenceRaw > 30) {
+      return json({ ok: false, code: "INVALID_CADENCE", error: "巡检周期须为 1–30 天之间的整数" }, 400, cors);
+    }
+    const notes = neutralizeFormulaInjection(sanitizePureText(body.notes || "", 500));
+
+    const dup = await env.DB
+      .prepare("SELECT id FROM competitor_watchlists WHERE org_id = ? AND platform = ? AND LOWER(handle_or_name) = LOWER(?) LIMIT 1")
+      .bind(ctx.orgId, platform, handle)
+      .first();
+    if (dup) {
+      return json({ ok: false, code: "WATCHLIST_DUPLICATE", error: "该平台下已存在同名同行观察对象", existing_id: dup.id }, 409, cors);
+    }
+
+    const id = randomId("wl");
+    const now = nowIso();
+    await env.DB
+      .prepare(
+        `INSERT INTO competitor_watchlists (
+           id, org_id, platform, handle_or_name, profile_url, product_line,
+           target_regions_json, check_cadence_days, last_checked_at, status,
+           notes, created_by, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'active', ?, ?, ?, ?)`
+      )
+      .bind(id, ctx.orgId, platform, handle, profileUrl, productLine, JSON.stringify(targetRegions), cadenceRaw, notes, auth.actor.id, now, now)
+      .run();
+
+    await writeAuditLog(env.DB, auth.actor, "V31_WATCHLIST_CREATED", "competitor_watchlist", id, `org=${ctx.orgId} plat=${platform} handle=${handle.slice(0, 60)}`);
+    return json(
+      {
+        ok: true,
+        watchlist: {
+          id,
+          org_id: ctx.orgId,
+          platform,
+          handle_or_name: handle,
+          profile_url: profileUrl,
+          product_line: productLine,
+          target_regions: targetRegions,
+          check_cadence_days: cadenceRaw,
+          last_checked_at: null,
+          status: "active",
+          notes,
+          signals_count: 0,
+          verified_valid_count: 0,
+          inquiries_count: 0,
+          is_due_for_check: true,
+          created_at: now,
+          updated_at: now,
+        },
+      },
+      201,
+      cors
+    );
+  }
+
+  const wlPatchMatch = path.match(/^\/api\/v3\/acq\/watchlists\/([^/]+)$/);
+  if (wlPatchMatch && method === "PATCH") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_WATCHLIST_WRITE", error: "伙伴角色无权修改同行观察清单" }, 403, cors);
+    }
+    if (!(await hasV5SocialSchema(env.DB))) {
+      return json({ ok: false, code: "V5_SCHEMA_NOT_MIGRATED", error: "当前数据库尚未应用 0005_v3_1_social_assist.sql 迁移" }, 503, cors);
+    }
+    const wlId = decodeURIComponent(wlPatchMatch[1]);
+    const existing = await env.DB
+      .prepare("SELECT * FROM competitor_watchlists WHERE id = ? AND org_id = ?")
+      .bind(wlId, ctx.orgId)
+      .first();
+    if (!existing) {
+      return json({ ok: false, code: "WATCHLIST_NOT_FOUND", error: "观察清单项不存在或不属于当前组织空间" }, 404, cors);
+    }
+    const body = await parseJsonBody(request, 16384);
+    const nextStatus = body.status !== undefined ? String(body.status).trim().toLowerCase() : existing.status;
+    if (!VALID_WATCHLIST_STATUSES.has(nextStatus)) {
+      return json({ ok: false, code: "INVALID_STATUS", error: "状态仅支持 active / paused / archived" }, 400, cors);
+    }
+    let nextCadence = Number(existing.check_cadence_days || 3);
+    if (body.check_cadence_days !== undefined) {
+      const c = Number(body.check_cadence_days);
+      if (!Number.isInteger(c) || c < 1 || c > 30) {
+        return json({ ok: false, code: "INVALID_CADENCE", error: "巡检周期须为 1–30 天之间的整数" }, 400, cors);
+      }
+      nextCadence = c;
+    }
+    let nextUrl = existing.profile_url || "";
+    if (body.profile_url !== undefined) {
+      const rawUrl = String(body.profile_url || "").trim();
+      nextUrl = sanitizeSafeHttpUrl(rawUrl, 500);
+      if (rawUrl && !nextUrl) {
+        return json({ ok: false, code: "INVALID_PROFILE_URL", error: "主页链接仅支持 http:// 或 https:// 协议" }, 400, cors);
+      }
+    }
+    const nextProd = body.product_line !== undefined ? sanitizePureText(body.product_line, 80) : existing.product_line;
+    const nextNotes = body.notes !== undefined ? neutralizeFormulaInjection(sanitizePureText(body.notes, 500)) : existing.notes;
+    const nextRegionsJson =
+      body.target_regions !== undefined
+        ? JSON.stringify(
+            (Array.isArray(body.target_regions) ? body.target_regions : String(body.target_regions || "").split(/[,，;/|]+/))
+              .map((x) => sanitizePureText(x, 60))
+              .filter(Boolean)
+              .slice(0, 20)
+          )
+        : existing.target_regions_json;
+    const now = nowIso();
+    const nextLastChecked = body.mark_checked === true ? now : existing.last_checked_at;
+
+    await env.DB
+      .prepare(
+        `UPDATE competitor_watchlists
+         SET profile_url = ?, product_line = ?, target_regions_json = ?, check_cadence_days = ?,
+             last_checked_at = ?, status = ?, notes = ?, updated_at = ?
+         WHERE id = ? AND org_id = ?`
+      )
+      .bind(nextUrl, nextProd, nextRegionsJson, nextCadence, nextLastChecked, nextStatus, nextNotes, now, wlId, ctx.orgId)
+      .run();
+
+    return json(
+      {
+        ok: true,
+        watchlist: {
+          ...existing,
+          profile_url: nextUrl,
+          product_line: nextProd,
+          target_regions: safeJsonParse(nextRegionsJson, []),
+          check_cadence_days: nextCadence,
+          last_checked_at: nextLastChecked,
+          status: nextStatus,
+          notes: nextNotes,
+          updated_at: now,
+        },
+      },
+      200,
+      cors
+    );
+  }
+
+  // V31-05: Deterministic Smart Paste Parser (zero DB writes; strictly separates observed vs inferred; defaultSelected=false)
+  if (path === "/api/v3/acq/signals/parse-paste" && method === "POST") {
+    const body = await parseJsonBody(request, 49152);
+    const rawText = String(body.raw_text || "");
+    if (!rawText.trim()) {
+      return json({ ok: false, code: "EMPTY_PASTE_TEXT", error: "请粘贴至少 1 条评论或需求文本" }, 400, cors);
+    }
+    if (rawText.length > 30000) {
+      return json({ ok: false, code: "PASTE_TOO_LARGE", error: "单次粘贴文本上限为 30,000 字符，请分批处理" }, 400, cors);
+    }
+    const sourcePlatform = String(body.source_platform || "facebook").trim().toLowerCase();
+    if (!VALID_SIGNAL_PLATFORMS.has(sourcePlatform)) {
+      return json({ ok: false, code: "INVALID_PLATFORM", error: "不支持的来源平台枚举" }, 400, cors);
+    }
+    const defaultSourceUrl = String(body.default_source_url || "").trim();
+    if (defaultSourceUrl && !sanitizeSafeHttpUrl(defaultSourceUrl)) {
+      return json({ ok: false, code: "INVALID_SOURCE_URL", error: "原帖链接仅支持 http:// 或 https:// 协议" }, 400, cors);
+    }
+
+    const parsed = await parseSmartPasteBlocks({
+      rawText,
+      sourcePlatform,
+      defaultSourceUrl,
+      maxBlocks: 25,
+    });
+
+    // Advisory read-only duplicate & opt-out preview strictly scoped to ctx.orgId (ZERO writes!)
+    const hasV5 = await hasV5SocialSchema(env.DB);
+    const existingFpSet = new Set();
+    const optOutContactSet = new Set();
+    if (parsed.candidates.length) {
+      const sigRowsRes = await env.DB
+        .prepare(
+          hasV5
+            ? "SELECT id, content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND (source_platform = ? OR opt_out_locked = 1) LIMIT 2000"
+            : "SELECT id, '' AS content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND opt_out_locked = 1 LIMIT 2000"
+        )
+        .bind(...(hasV5 ? [ctx.orgId, sourcePlatform] : [ctx.orgId]))
+        .all();
+      for (const r of sigRowsRes.results || []) {
+        if (r.content_fingerprint) existingFpSet.add(r.content_fingerprint);
+        if (Number(r.opt_out_locked || 0) === 1 && r.contact_channel) {
+          const ck = normalizeContactKey(r.contact_channel);
+          if (ck) optOutContactSet.add(ck);
+        }
+      }
+      const blkContacts = await env.DB
+        .prepare(
+          `SELECT cc.email, cc.phone_e164
+           FROM company_contacts cc
+           JOIN companies c ON c.id = cc.company_id
+           WHERE c.org_id = ? AND (c.opt_out_status != 'none' OR c.compliance_status = 'blocked' OR cc.opt_out_flag = 1)
+           LIMIT 2000`
+        )
+        .bind(ctx.orgId)
+        .all();
+      for (const c of blkContacts.results || []) {
+        if (c.email) optOutContactSet.add(normalizeContactKey(c.email));
+        if (c.phone_e164) optOutContactSet.add(normalizeContactKey(c.phone_e164));
+      }
+    }
+
+    const candidates = parsed.candidates.map((cand) => {
+      const ck = normalizeContactKey(cand.inferred.suggested_contact_channel);
+      return {
+        ...cand,
+        advisory: {
+          possibleDuplicateInOrg: existingFpSet.has(cand.content_fingerprint),
+          possibleOptOutBlocked: Boolean(ck && optOutContactSet.has(ck)),
+        },
+      };
+    });
+
+    return json(
+      {
+        ok: true,
+        source_platform: sourcePlatform,
+        totalDetected: parsed.totalDetected,
+        returnedCount: parsed.returnedCount,
+        truncated: parsed.truncated,
+        maxBlocks: parsed.maxBlocks,
+        candidates,
+        notice: "所有解析结果默认未勾选（defaultSelected=false），疑似同行广告与反讽吐槽保留展示不自动隐藏，且不会仅凭语种猜测国家；取消操作不会写入数据库。",
+      },
+      200,
+      cors
+    );
+  }
+
+  // V31-06: Atomic Batch Import with Strict Idempotency, Content-Fingerprint Dedupe,
+  //         Same-Contact-Different-Need Collision Hint, Opt-Out Blocking & Zero Side Effects
+  if (path === "/api/v3/acq/signals/batch-import" && method === "POST") {
+    if (!(await hasV5SocialSchema(env.DB))) {
+      return json({ ok: false, code: "V5_SCHEMA_NOT_MIGRATED", error: "当前数据库尚未应用 0005_v3_1_social_assist.sql 迁移" }, 503, cors);
+    }
+    const body = await parseJsonBody(request, 131072);
+    const rawItems = Array.isArray(body.items) ? body.items : null;
+    if (!rawItems || !rawItems.length) {
+      return json({ ok: false, code: "BATCH_EMPTY", error: "请至少勾选 1 条待导入候选信号" }, 400, cors);
+    }
+    if (rawItems.length > 25) {
+      return json({ ok: false, code: "BATCH_LIMIT_EXCEEDED", error: "单次批量导入上限为 25 条，请分批提交" }, 400, cors);
+    }
+
+    const defaultPlatform = String(body.source_platform || "facebook").trim().toLowerCase();
+    if (!VALID_SIGNAL_PLATFORMS.has(defaultPlatform)) {
+      return json({ ok: false, code: "INVALID_PLATFORM", error: "不支持的默认来源平台枚举" }, 400, cors);
+    }
+    const defaultAcqMode = String(body.acquisition_mode || "manual_discovery").trim().toLowerCase();
+    if (!VALID_ACQ_MODES.has(defaultAcqMode)) {
+      return json({ ok: false, code: "INVALID_ACQ_MODE", error: "不支持的默认获客方式枚举" }, 400, cors);
+    }
+
+    const watchlistId = String(body.watchlist_id || "").trim();
+    if (watchlistId) {
+      const wl = await env.DB
+        .prepare("SELECT id FROM competitor_watchlists WHERE id = ? AND org_id = ?")
+        .bind(watchlistId, ctx.orgId)
+        .first();
+      if (!wl) {
+        return json({ ok: false, code: "WATCHLIST_NOT_FOUND", error: "关联的同行观察对象不存在或不属于当前组织空间" }, 404, cors);
+      }
+    }
+    const taskId = String(body.task_id || "").trim();
+    if (taskId) {
+      const tRow = await env.DB
+        .prepare("SELECT id FROM discovery_tasks WHERE id = ? AND org_id = ?")
+        .bind(taskId, ctx.orgId)
+        .first();
+      if (!tRow) {
+        return json({ ok: false, code: "TASK_NOT_FOUND", error: "关联的发现任务不存在或不属于当前组织空间" }, 404, cors);
+      }
+    }
+
+    const idemKey = String(request.headers.get("X-Idempotency-Key") || body.idem_key || "").trim().slice(0, 128);
+    const canonicalPayload = {
+      source_platform: defaultPlatform,
+      acquisition_mode: defaultAcqMode,
+      watchlist_id: watchlistId,
+      task_id: taskId,
+      items: rawItems.map((it) => ({
+        source_platform: String((it && it.source_platform) || defaultPlatform).trim().toLowerCase(),
+        acquisition_mode: String((it && it.acquisition_mode) || defaultAcqMode).trim().toLowerCase(),
+        external_id: String((it && it.external_id) || "").trim(),
+        observed_text: String((it && it.observed_text) || ""),
+        demand_summary: String((it && it.demand_summary) || ""),
+        source_url: String((it && it.source_url) || "").trim(),
+        published_at: it && it.published_at ? String(it.published_at).trim() : null,
+        language: String((it && it.language) || "").trim(),
+        country_en: String((it && it.country_en) || "").trim(),
+        product_line: String((it && it.product_line) || "").trim(),
+        company_name: String((it && it.company_name) || "").trim(),
+        buyer_role: String((it && it.buyer_role) || "unknown").trim(),
+        contact_name: String((it && it.contact_name) || "").trim(),
+        contact_channel: String((it && it.contact_channel) || "").trim(),
+        signal_tier: String((it && it.signal_tier) || "potential_demand").trim(),
+      })),
+    };
+    const requestSha256 = await sha256Hex(JSON.stringify(canonicalPayload));
+
+    if (idemKey) {
+      const prevBatch = await env.DB
+        .prepare("SELECT * FROM signal_import_batches WHERE org_id = ? AND actor_id = ? AND idem_key = ? LIMIT 1")
+        .bind(ctx.orgId, auth.actor.id, idemKey)
+        .first();
+      if (prevBatch) {
+        if (prevBatch.request_sha256 !== requestSha256) {
+          return json(
+            {
+              ok: false,
+              code: "IDEMPOTENCY_PAYLOAD_MISMATCH",
+              error: "同一幂等键已被用于不同的批量导入载荷，已拦截防误覆盖",
+            },
+            409,
+            cors
+          );
+        }
+        const cached = safeJsonParse(prevBatch.result_json, {});
+        return json({ ...cached, ok: true, batch_id: prevBatch.id, replayed: true }, 200, cors);
+      }
+    }
+
+    // Load org-scoped existing fingerprints, external_ids, contacts & opt-out sets strictly within ctx.orgId
+    const [existingSigsRes, blockedCompaniesRes, blockedContactsRes] = await Promise.all([
+      env.DB
+        .prepare(
+          `SELECT id, source_platform, external_id, content_fingerprint, contact_channel, company_name, opt_out_locked
+           FROM demand_signals
+           WHERE org_id = ?`
+        )
+        .bind(ctx.orgId)
+        .all(),
+      env.DB
+        .prepare(
+          `SELECT id, norm_name
+           FROM companies
+           WHERE org_id = ? AND deleted_at IS NULL AND (opt_out_status != 'none' OR compliance_status = 'blocked')`
+        )
+        .bind(ctx.orgId)
+        .all(),
+      env.DB
+        .prepare(
+          `SELECT cc.email, cc.phone_e164
+           FROM company_contacts cc
+           JOIN companies c ON c.id = cc.company_id
+           WHERE c.org_id = ? AND (c.opt_out_status != 'none' OR c.compliance_status = 'blocked' OR cc.opt_out_flag = 1)`
+        )
+        .bind(ctx.orgId)
+        .all(),
+    ]);
+
+    const extMap = new Map(); // `${plat}|${ext}` -> signalId
+    const fpMap = new Map(); // `${plat}|${fp}` -> signalId
+    const contactSignalsMap = new Map(); // normalizedContactKey -> Set(signalIds)
+    const optOutContactSet = new Set();
+    const optOutNormCompanySet = new Set();
+
+    for (const s of existingSigsRes.results || []) {
+      const p = String(s.source_platform || "").toLowerCase();
+      if (s.external_id) extMap.set(`${p}|${s.external_id}`, s.id);
+      if (s.content_fingerprint) fpMap.set(`${p}|${s.content_fingerprint}`, s.id);
+      const ck = normalizeContactKey(s.contact_channel);
+      if (ck) {
+        if (!contactSignalsMap.has(ck)) contactSignalsMap.set(ck, new Set());
+        contactSignalsMap.get(ck).add(s.id);
+        if (Number(s.opt_out_locked || 0) === 1) optOutContactSet.add(ck);
+      }
+      if (Number(s.opt_out_locked || 0) === 1 && s.company_name) {
+        const nm = normalizeCompanyName(s.company_name);
+        if (nm) optOutNormCompanySet.add(nm);
+      }
+    }
+    for (const c of blockedCompaniesRes.results || []) {
+      if (c.norm_name) optOutNormCompanySet.add(c.norm_name);
+    }
+    for (const cc of blockedContactsRes.results || []) {
+      if (cc.email) optOutContactSet.add(normalizeContactKey(cc.email));
+      if (cc.phone_e164) optOutContactSet.add(normalizeContactKey(cc.phone_e164));
+    }
+
+    const batchId = randomId("imp");
+    const now = nowIso();
+    const results = [];
+    const plannedInserts = []; // { resultIndex, signalId, stmt }
+
+    for (let i = 0; i < rawItems.length; i++) {
+      const raw = rawItems[i] && typeof rawItems[i] === "object" ? rawItems[i] : null;
+      if (!raw) {
+        results.push({ index: i, status: "invalid", reason: "INVALID_ITEM_OBJECT" });
+        continue;
+      }
+      const rawObserved = String(raw.observed_text || "");
+      const rawSummary = String(raw.demand_summary || rawObserved || "");
+      if (rawObserved.length > 2000 || rawSummary.length > 2000) {
+        results.push({ index: i, status: "invalid", reason: "ITEM_TEXT_TOO_LONG", detail: "单条文本上限 2000 字符" });
+        continue;
+      }
+      const plat = String(raw.source_platform || defaultPlatform).trim().toLowerCase();
+      const acqMode = String(raw.acquisition_mode || defaultAcqMode).trim().toLowerCase();
+      if (!VALID_SIGNAL_PLATFORMS.has(plat)) {
+        results.push({ index: i, status: "invalid", reason: "INVALID_PLATFORM" });
+        continue;
+      }
+      if (!VALID_ACQ_MODES.has(acqMode)) {
+        results.push({ index: i, status: "invalid", reason: "INVALID_ACQ_MODE" });
+        continue;
+      }
+      const rawUrl = String(raw.source_url || "").trim();
+      const sourceUrl = sanitizeSafeHttpUrl(rawUrl, 500);
+      if (rawUrl && !sourceUrl) {
+        results.push({ index: i, status: "invalid", reason: "INVALID_SOURCE_URL" });
+        continue;
+      }
+
+      const observedClean = neutralizeFormulaInjection(sanitizePureText(rawObserved || rawSummary, 2000));
+      const summaryClean = neutralizeFormulaInjection(sanitizePureText(rawSummary || rawObserved, 2000));
+      if (summaryClean.length < 5) {
+        results.push({ index: i, status: "invalid", reason: "SUMMARY_TOO_SHORT", detail: "需求摘要至少 5 个有效字符" });
+        continue;
+      }
+
+      const externalId = sanitizePureText(raw.external_id || "", 120);
+      const countryEn = sanitizePureText(raw.country_en || "", 80);
+      const productLine = sanitizePureText(raw.product_line || "", 80);
+      const companyName = neutralizeFormulaInjection(sanitizePureText(raw.company_name || "", 120));
+      const contactName = neutralizeFormulaInjection(sanitizePureText(raw.contact_name || "", 100));
+      const contactChannel = neutralizeFormulaInjection(sanitizePureText(raw.contact_channel || "", 160), { allowPhonePlus: true });
+      const buyerRole = VALID_BUYER_ROLES.has(raw.buyer_role) ? raw.buyer_role : "unknown";
+      const signalTier = VALID_SIGNAL_TIERS.has(raw.signal_tier) ? raw.signal_tier : "potential_demand";
+      const readiness = VALID_READINESS.has(raw.fulfillment_readiness) ? raw.fulfillment_readiness : "needs_confirmation";
+      const publishedAt = raw.published_at ? sanitizePureText(raw.published_at, 64) : null;
+      const lang = sanitizePureText(raw.language || "", 32);
+
+      // S05: Hard opt-out / compliance block check (both contact & company!)
+      const contactKey = normalizeContactKey(contactChannel);
+      const normCompany = companyName ? normalizeCompanyName(companyName) : "";
+      if ((contactKey && optOutContactSet.has(contactKey)) || (normCompany && optOutNormCompanySet.has(normCompany))) {
+        results.push({
+          index: i,
+          status: "blocked_opt_out",
+          reason: "OPT_OUT_OR_COMPLIANCE_BLOCKED",
+          detail: "该联系方式或企业在本组织空间处于退订/合规阻断锁定状态，已拦截导入",
+        });
+        continue;
+      }
+
+      const fingerprint = await computeContentFingerprint(plat, observedClean || summaryClean);
+      const extKey = externalId ? `${plat}|${externalId}` : "";
+      const fpKey = fingerprint ? `${plat}|${fingerprint}` : "";
+
+      if (extKey && extMap.has(extKey)) {
+        results.push({
+          index: i,
+          status: "duplicate",
+          duplicate_reason: "same_external_id",
+          existing_signal_id: extMap.get(extKey),
+        });
+        continue;
+      }
+      if (fpKey && fpMap.has(fpKey)) {
+        results.push({
+          index: i,
+          status: "duplicate",
+          duplicate_reason: "same_content_fingerprint",
+          existing_signal_id: fpMap.get(fpKey),
+        });
+        continue;
+      }
+
+      // Same-contact-different-need collision hint (STILL inserted, NEVER silently discarded!)
+      let collisionHint = null;
+      if (contactKey && contactSignalsMap.has(contactKey)) {
+        collisionHint = {
+          kind: "same_contact_different_need",
+          existing_signal_ids: Array.from(contactSignalsMap.get(contactKey)).slice(0, 5),
+        };
+      }
+
+      const { judgmentTags, missingInfo } = buildExplainableJudgment({
+        demandSummary: summaryClean,
+        countryEn,
+        productLine,
+        buyerRole,
+        publishedAt,
+        contactChannel,
+        sourceUrl,
+      });
+
+      const sigId = randomId("sig");
+      if (extKey) extMap.set(extKey, sigId);
+      if (fpKey) fpMap.set(fpKey, sigId);
+      if (contactKey) {
+        if (!contactSignalsMap.has(contactKey)) contactSignalsMap.set(contactKey, new Set());
+        contactSignalsMap.get(contactKey).add(sigId);
+      }
+
+      const resultIdx = results.length;
+      results.push({
+        index: i,
+        status: "inserted",
+        signal_id: sigId,
+        audit_status: "pending_verify",
+        contact_result: "to_contact",
+        content_fingerprint: fingerprint,
+        ...(collisionHint ? { collision_hint: collisionHint } : {}),
+      });
+
+      const stmt = env.DB
+        .prepare(
+          `INSERT INTO demand_signals (
+             id, org_id, task_id, watchlist_id, source_platform, acquisition_mode, signal_tier,
+             source_url, external_id, content_fingerprint, observed_text, import_batch_id,
+             published_at, discovered_at, language, country_en, product_line, fulfillment_readiness,
+             company_name, buyer_role, contact_name, contact_channel, demand_summary,
+             usage_license_scope, ai_inferred_fields_json, judgment_tags_json, missing_info_json,
+             audit_status, contact_result, opt_out_locked, opt_out_at, idem_key,
+             referrer_employee_id, linked_company_id, created_by, created_at, updated_at
+           )
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_verify', 'to_contact', 0, NULL, '', ?, '', ?, ?, ?
+           WHERE EXISTS (
+             SELECT 1 FROM signal_import_batches WHERE id = ? AND org_id = ?
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM demand_signals
+             WHERE org_id = ? AND source_platform = ?
+               AND ((? != '' AND external_id = ?) OR (? != '' AND content_fingerprint = ?))
+           )`
+        )
+        .bind(
+          sigId,
+          ctx.orgId,
+          taskId,
+          watchlistId,
+          plat,
+          acqMode,
+          signalTier,
+          sourceUrl,
+          externalId,
+          fingerprint,
+          observedClean,
+          batchId,
+          publishedAt,
+          now,
+          lang,
+          countryEn,
+          productLine,
+          readiness,
+          companyName,
+          buyerRole,
+          contactName,
+          contactChannel,
+          summaryClean,
+          "manual_paste_review_only",
+          JSON.stringify(raw.inferred && typeof raw.inferred === "object" ? raw.inferred : {}),
+          JSON.stringify(judgmentTags),
+          JSON.stringify(missingInfo),
+          isPartnerRole(ctx) ? auth.actor.id : "",
+          auth.actor.id,
+          now,
+          now,
+          batchId,
+          ctx.orgId,
+          ctx.orgId,
+          plat,
+          externalId,
+          externalId,
+          fingerprint,
+          fingerprint
+        );
+
+      plannedInserts.push({ resultIndex: resultIdx, signalId: sigId, stmt });
+    }
+
+    const computeSummaryPayload = () => {
+      const counts = {
+        total: rawItems.length,
+        inserted: 0,
+        duplicate: 0,
+        blocked_opt_out: 0,
+        invalid: 0,
+        collision_hints: 0,
+      };
+      for (const r of results) {
+        if (r.status === "inserted") {
+          counts.inserted += 1;
+          if (r.collision_hint) counts.collision_hints += 1;
+        } else if (r.status === "duplicate") counts.duplicate += 1;
+        else if (r.status === "blocked_opt_out") counts.blocked_opt_out += 1;
+        else if (r.status === "invalid") counts.invalid += 1;
+      }
+      return {
+        batch_id: batchId,
+        org_id: ctx.orgId,
+        source_platform: defaultPlatform,
+        watchlist_id: watchlistId || null,
+        task_id: taskId || null,
+        counts,
+        results,
+        sideEffectsGuarantee: {
+          auditStatusAssigned: "pending_verify",
+          autoDispatched: false,
+          effortMutated: false,
+        },
+      };
+    };
+
+    const initialPayload = computeSummaryPayload();
+    const batchInsertStmt = env.DB
+      .prepare(
+        `INSERT INTO signal_import_batches (
+           id, org_id, actor_id, idem_key, request_sha256, source_platform,
+           watchlist_id, task_id, total_count, inserted_count, duplicate_count,
+           blocked_opt_out_count, invalid_count, collision_hint_count, result_json, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        batchId,
+        ctx.orgId,
+        auth.actor.id,
+        idemKey,
+        requestSha256,
+        defaultPlatform,
+        watchlistId,
+        taskId,
+        initialPayload.counts.total,
+        initialPayload.counts.inserted,
+        initialPayload.counts.duplicate,
+        initialPayload.counts.blocked_opt_out,
+        initialPayload.counts.invalid,
+        initialPayload.counts.collision_hints,
+        JSON.stringify(initialPayload),
+        now
+      );
+
+    let batchRes;
+    try {
+      batchRes = await executeAtomicBatch(env.DB, [batchInsertStmt, ...plannedInserts.map((p) => p.stmt)]);
+    } catch (err) {
+      const msg = String((err && err.message) || err || "");
+      if (idemKey && /UNIQUE/i.test(msg)) {
+        const winner = await env.DB
+          .prepare("SELECT * FROM signal_import_batches WHERE org_id = ? AND actor_id = ? AND idem_key = ? LIMIT 1")
+          .bind(ctx.orgId, auth.actor.id, idemKey)
+          .first();
+        if (winner) {
+          if (winner.request_sha256 !== requestSha256) {
+            return json(
+              { ok: false, code: "IDEMPOTENCY_PAYLOAD_MISMATCH", error: "并发幂等键冲突：载荷不一致，已拦截" },
+              409,
+              cors
+            );
+          }
+          const cached = safeJsonParse(winner.result_json, {});
+          return json({ ...cached, ok: true, batch_id: winner.id, replayed: true }, 200, cors);
+        }
+      }
+      throw err;
+    }
+
+    // Reconcile any item that lost a concurrent non-idem content race (changes === 0)
+    let raceAdjusted = false;
+    for (let k = 0; k < plannedInserts.length; k++) {
+      const changes = Number((batchRes[k + 1] && batchRes[k + 1].meta && batchRes[k + 1].meta.changes) || 0);
+      if (changes !== 1) {
+        raceAdjusted = true;
+        const rIdx = plannedInserts[k].resultIndex;
+        results[rIdx] = {
+          index: results[rIdx].index,
+          status: "duplicate",
+          duplicate_reason: "concurrent_duplicate",
+        };
+      }
+    }
+
+    const finalPayload = raceAdjusted ? computeSummaryPayload() : initialPayload;
+    if (raceAdjusted) {
+      await env.DB
+        .prepare(
+          `UPDATE signal_import_batches
+           SET inserted_count = ?, duplicate_count = ?, collision_hint_count = ?, result_json = ?
+           WHERE id = ? AND org_id = ?`
+        )
+        .bind(
+          finalPayload.counts.inserted,
+          finalPayload.counts.duplicate,
+          finalPayload.counts.collision_hints,
+          JSON.stringify(finalPayload),
+          batchId,
+          ctx.orgId
+        )
+        .run();
+    }
+
+    await writeAuditLog(
+      env.DB,
+      auth.actor,
+      "V31_SIGNALS_BATCH_IMPORT",
+      "signal_import_batch",
+      batchId,
+      `org=${ctx.orgId} total=${finalPayload.counts.total} inserted=${finalPayload.counts.inserted} dup=${finalPayload.counts.duplicate} optOut=${finalPayload.counts.blocked_opt_out} invalid=${finalPayload.counts.invalid}`
+    );
+
+    return json({ ...finalPayload, ok: true, replayed: false }, 201, cors);
+  }
+
+  // Homepage Global Radar -> V3 Demand Signal Promotion (org_friesgo_main / independent_user)
+  if (path === "/api/v3/acq/signals/from-radar" && method === "POST") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_RADAR_PROMOTE", error: "仅内部人员或独立空间所有者可将雷达情报转入线索池" }, 403, cors);
+    }
+    const body = await parseJsonBody(request, 16384);
+    const radarId = sanitizePureText(body.radar_id || "", 120);
+    const title = neutralizeFormulaInjection(sanitizePureText(body.title || body.titleCn || "", 500));
+    if (radarId.length < 2 || title.length < 3) {
+      return json({ ok: false, code: "RADAR_ITEM_REQUIRED", error: "缺少雷达情报编号 radar_id 或标题 title" }, 400, cors);
+    }
+
+    const existing = await env.DB
+      .prepare("SELECT * FROM demand_signals WHERE org_id = ? AND external_id = ? LIMIT 1")
+      .bind(ctx.orgId, radarId)
+      .first();
+    if (existing) {
+      return json(
+        {
+          ok: true,
+          alreadyPromoted: true,
+          signal: {
+            id: existing.id,
+            org_id: existing.org_id,
+            external_id: existing.external_id,
+            source_platform: existing.source_platform,
+            audit_status: existing.audit_status,
+            contact_result: existing.contact_result,
+          },
+        },
+        200,
+        cors
+      );
+    }
+
+    const cat = String(body.cat || "").trim().toLowerCase();
+    const sourcePlatform =
+      cat === "award" || cat === "loan" ? "worldbank" : cat === "weather" ? "gdacs" : cat === "news" ? "news" : "other";
+    const signalTier = cat === "award" || cat === "loan" ? "verified_opportunity" : "market_event";
+    const countryEn = sanitizePureText(body.country || body.country_en || "", 80);
+    const products = sanitizePureText(body.products || body.product_line || "", 120);
+    const companyName = neutralizeFormulaInjection(sanitizePureText(body.contractor || body.entity || "", 120));
+    const contactChannel = neutralizeFormulaInjection(sanitizePureText(body.contact_email || "", 160));
+    const sourceUrl = sanitizeSafeHttpUrl(body.source_url || body.url || "", 500);
+    const publishedAt = body.published_at ? sanitizePureText(body.published_at, 64) : null;
+    const summaryParts = [title];
+    if (companyName) summaryParts.push(`主体: ${companyName}`);
+    if (products) summaryParts.push(`建议品类: ${products}`);
+    if (body.contract_price) summaryParts.push(`合同额: ${sanitizePureText(body.contract_price, 60)}`);
+    if (body.deadline) summaryParts.push(`截标日: ${sanitizePureText(body.deadline, 40)}`);
+    const demandSummary = neutralizeFormulaInjection(summaryParts.join(" ｜ ").slice(0, 2000));
+
+    // Map product text to standard product_line key if unmistakable
+    const prodLow = products.toLowerCase();
+    const productLine =
+      /阀|valve/.test(prodLow) ? "valves"
+      : /pe|hdpe|管/.test(prodLow) ? "pe_pipes"
+      : /电缆|cable|xlpe/.test(prodLow) ? "cables"
+      : /钢构|钢结构|steel/.test(prodLow) ? "steel_structure"
+      : products.slice(0, 80);
+
+    const { judgmentTags, missingInfo } = buildExplainableJudgment({
+      demandSummary,
+      countryEn,
+      productLine,
+      buyerRole: cat === "award" ? "epc" : "owner",
+      publishedAt,
+      contactChannel,
+      sourceUrl,
+    });
+
+    const id = randomId("sig");
+    const now = nowIso();
+    const hasV5 = await hasV5SocialSchema(env.DB);
+    const fp = hasV5 ? await computeContentFingerprint(sourcePlatform, demandSummary) : "";
+
+    if (hasV5) {
+      await env.DB
+        .prepare(
+          `INSERT INTO demand_signals (
+             id, org_id, task_id, watchlist_id, source_platform, acquisition_mode, signal_tier,
+             source_url, external_id, content_fingerprint, observed_text, import_batch_id,
+             published_at, discovered_at, language, country_en, product_line, fulfillment_readiness,
+             company_name, buyer_role, contact_name, contact_channel, demand_summary,
+             usage_license_scope, ai_inferred_fields_json, judgment_tags_json, missing_info_json,
+             audit_status, contact_result, opt_out_locked, opt_out_at, idem_key,
+             referrer_employee_id, linked_company_id, created_by, created_at, updated_at
+           ) VALUES (?, ?, '', '', ?, 'radar_signal', ?, ?, ?, ?, ?, '', ?, ?, 'en', ?, ?, 'needs_confirmation', ?, ?, '', ?, ?, 'public_radar_feed', '{}', ?, ?, 'pending_verify', 'to_contact', 0, NULL, '', '', '', ?, ?, ?)`
+        )
+        .bind(
+          id, ctx.orgId, sourcePlatform, signalTier, sourceUrl, radarId, fp, title,
+          publishedAt, now, countryEn, productLine, companyName, cat === "award" ? "epc" : "owner",
+          contactChannel, demandSummary, JSON.stringify(judgmentTags), JSON.stringify(missingInfo),
+          auth.actor.id, now, now
+        )
+        .run();
+    } else {
+      await env.DB
+        .prepare(
+          `INSERT INTO demand_signals (
+             id, org_id, task_id, source_platform, acquisition_mode, signal_tier,
+             source_url, external_id, published_at, discovered_at, language, country_en,
+             product_line, fulfillment_readiness, company_name, buyer_role, contact_name,
+             contact_channel, demand_summary, usage_license_scope, ai_inferred_fields_json,
+             judgment_tags_json, missing_info_json, audit_status, contact_result,
+             opt_out_locked, opt_out_at, idem_key, referrer_employee_id, linked_company_id,
+             created_by, created_at, updated_at
+           ) VALUES (?, ?, '', ?, 'radar_signal', ?, ?, ?, ?, ?, 'en', ?, ?, 'needs_confirmation', ?, ?, '', ?, ?, 'public_radar_feed', '{}', ?, ?, 'pending_verify', 'to_contact', 0, NULL, '', '', '', ?, ?, ?)`
+        )
+        .bind(
+          id, ctx.orgId, sourcePlatform, signalTier, sourceUrl, radarId,
+          publishedAt, now, countryEn, productLine, companyName, cat === "award" ? "epc" : "owner",
+          contactChannel, demandSummary, JSON.stringify(judgmentTags), JSON.stringify(missingInfo),
+          auth.actor.id, now, now
+        )
+        .run();
+    }
+
+    await writeAuditLog(env.DB, auth.actor, "V31_RADAR_PROMOTED", "demand_signal", id, `org=${ctx.orgId} radar_id=${radarId}`);
+    return json(
+      {
+        ok: true,
+        alreadyPromoted: false,
+        signal: {
+          id,
+          org_id: ctx.orgId,
+          external_id: radarId,
+          source_platform: sourcePlatform,
+          acquisition_mode: "radar_signal",
+          signal_tier: signalTier,
+          audit_status: "pending_verify",
+          contact_result: "to_contact",
+          country_en: countryEn,
+          product_line: productLine,
+          demand_summary: demandSummary,
+        },
+      },
+      201,
+      cors
+    );
+  }
+
+  // =========================================================================
   // 7. Social Demand Signals: Intake, Explainable Triage, Audit, Draft vs Manual Send (ACQ04-09)
   // =========================================================================
   if (path === "/api/v3/acq/signals" && method === "GET") {
@@ -2351,7 +3308,7 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
       .bind(ctx.orgId, signalId)
       .first();
 
-    // Fetch ONLY approved, non-expired catalog facts for this product line (NEW01 + ACQ07)
+    // Fetch ONLY approved, non-expired direct_supply catalog facts for this product line (NEW01 + ACQ07 + V31-05)
     const now = nowIso();
     let approvedCat = null;
     if (sig.product_line) {
@@ -2359,25 +3316,26 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
         .prepare(
           `SELECT title_en, title_cn, supply_status, approved_specs_json, verified_certs_json, moq_note
            FROM product_catalog_approvals
-           WHERE org_id = ? AND category_key = ? AND approved_at IS NOT NULL AND (review_due_at IS NULL OR review_due_at > ?)
+           WHERE org_id = ? AND LOWER(category_key) = LOWER(?) AND supply_status = 'direct_supply'
+             AND approved_at IS NOT NULL AND (review_due_at IS NULL OR review_due_at > ?)
            LIMIT 1`
         )
-        .bind(ctx.orgId, sig.product_line.toLowerCase(), now)
+        .bind(ctx.orgId, sig.product_line, now)
         .first();
     }
 
     const body = await parseJsonBody(request, 8192);
-    const lang = String(body.lang || sig.language || "en").toLowerCase();
     const missing = safeJsonParse(sig.missing_info_json, []);
-    const certs = approvedCat ? safeJsonParse(approvedCat.verified_certs_json, []) : [];
-    const certLine = certs.length ? `Verified certifications on file: ${certs.join(", ")}.` : "Detailed specs & certifications can be confirmed by our export engineering desk.";
     const rfqGuideUrl = `rfq.html?src=${encodeURIComponent(sig.source_platform)}&sig=${encodeURIComponent(sig.id)}${ctx.membership && ctx.membership.partner_ref_code ? `&ref=${encodeURIComponent(ctx.membership.partner_ref_code)}` : ""}`;
 
-    const draftText = optOutBlocked
-      ? "[禁止联系 / DO NOT CONTACT] 该客户/信号已标记退订或阻断状态，请立即停止一切主动开发动作。"
-      : lang.startsWith("zh")
-      ? `您好，关注到贵方关于「${approvedCat ? approvedCat.title_cn : sig.product_line || "工业产品"}」的采购讨论。我们是 FriesGo Global 官方出口团队，可协助核对技术规格并提供正式报价。为方便准确报价，如方便可告知预估数量、项目所在国及交付港（部分规格未确定可由工程师协助确认）。您也可以通过此询价页补充信息：${rfqGuideUrl}`
-      : `Hello, we noticed your discussion regarding ${approvedCat ? approvedCat.title_en : sig.product_line || "industrial supply"}. ${certLine} To prepare an accurate official quotation from FriesGo Global, could you share your target specifications, estimated quantity, and destination country/port (if any specs are still open, our engineers can help confirm)? You may also share details directly via our inquiry form: ${rfqGuideUrl}`;
+    const built = buildFactGroundedMultiLangDraft({
+      signal: sig,
+      approvedCat,
+      langRaw: body.lang,
+      channelStyleRaw: body.channel_style,
+      rfqGuideUrl,
+      optOutBlocked,
+    });
 
     // Increment ONLY draft_count — NEVER manual_sent_count or contact_result!
     await env.DB
@@ -2392,9 +3350,13 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
         optOutBlocked,
         companyOptOutStatus,
         alreadyFollowedBy: activeAssign ? activeAssign.primary_assignee_id : null,
-        approvedCatalogUsed: Boolean(approvedCat),
+        lang: built.lang,
+        channel_style: built.channel_style,
+        approvedCatalogUsed: built.approvedCatalogUsed,
+        verifiedFactsIncluded: built.verifiedFactsIncluded,
+        factGroundingNotice: built.factGroundingNotice,
         missingInfoChecklist: missing,
-        draftText,
+        draftText: built.draftText,
         rfqGuideUrl,
         notice: "草稿生成仅记录辅助次数，不计入人工触达；请由人工审核后在原平台或经允许渠道亲自发送，再登记「已人工发送」。",
       },
@@ -3057,6 +4019,75 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
         };
       });
 
+    // V3.1 Part 1A (V31-08): Optional per-watchlist honest lead/inquiry funnel (zero fabricated revenue/ROI!)
+    let watchlistBreakdown = [];
+    if (await hasV5SocialSchema(env.DB)) {
+      const wlRowsRes = await env.DB
+        .prepare("SELECT id, platform, handle_or_name, product_line, status FROM competitor_watchlists WHERE org_id = ? ORDER BY updated_at DESC LIMIT 200")
+        .bind(ctx.orgId)
+        .all();
+      const wlMap = new Map();
+      for (const w of wlRowsRes.results || []) {
+        wlMap.set(w.id, {
+          watchlist_id: w.id,
+          platform: w.platform,
+          handle_or_name: w.handle_or_name,
+          product_line: w.product_line || "",
+          status: w.status,
+          checked_candidates: 0,
+          pending_verify_count: 0,
+          verified_completed: 0,
+          verified_valid: 0,
+          manual_outreach_count: 0,
+          replied_count: 0,
+          inquiry_ids: new Set(),
+          quoted_inquiry_ids: new Set(),
+        });
+      }
+      for (const s of sigRes.results || []) {
+        if (!s.watchlist_id || !wlMap.has(s.watchlist_id)) continue;
+        if (!win.matches(s.discovered_at)) continue;
+        if (countryFilter && String(s.country_en || "").toLowerCase() !== countryFilter) continue;
+        if (productFilter && String(s.product_line || "").toLowerCase() !== productFilter) continue;
+        const wb = wlMap.get(s.watchlist_id);
+        wb.checked_candidates += 1;
+        if (s.audit_status === "pending_verify") {
+          wb.pending_verify_count += 1;
+        } else {
+          wb.verified_completed += 1;
+          if (s.audit_status === "verified_valid" || s.audit_status === "approved") wb.verified_valid += 1;
+        }
+        if (Number(s.manual_sent_count || 0) > 0) {
+          wb.manual_outreach_count += 1;
+          if (s.replied_at) wb.replied_count += 1;
+        }
+        if (s.inq_id) {
+          wb.inquiry_ids.add(s.inq_id);
+          if (s.inq_status === "quoted") wb.quoted_inquiry_ids.add(s.inq_id);
+        }
+      }
+      watchlistBreakdown = Array.from(wlMap.values()).map((wb) => ({
+        watchlist_id: wb.watchlist_id,
+        platform: wb.platform,
+        handle_or_name: wb.handle_or_name,
+        product_line: wb.product_line,
+        status: wb.status,
+        checked_candidates: wb.checked_candidates,
+        pending_verify_count: wb.pending_verify_count,
+        verified_completed: wb.verified_completed,
+        verified_valid: wb.verified_valid,
+        verified_valid_rate_pct:
+          wb.verified_completed > 0 ? Math.round((wb.verified_valid / wb.verified_completed) * 10000) / 100 : null,
+        manual_outreach_count: wb.manual_outreach_count,
+        replied_count: wb.replied_count,
+        reply_rate_pct:
+          wb.manual_outreach_count > 0 ? Math.round((wb.replied_count / wb.manual_outreach_count) * 10000) / 100 : null,
+        inquiries_count: wb.inquiry_ids.size,
+        quoted_count: wb.quoted_inquiry_ids.size,
+        small_sample_warning: wb.checked_candidates < 20,
+      }));
+    }
+
     return json(
       {
         ok: true,
@@ -3076,8 +4107,11 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
           product_line: productFilter || null,
         },
         effortAccountingMode: "period_ledger_occurred_at",
+        revenueMetricsAvailable: false,
+        revenueScopeNote: "当前仅统计线索核实、人工触达与询盘/报价漏斗；真实成交额与分佣 ROI 将于 Slice 2 接入。",
         groups: finalizeBuckets(round1Buckets),
         futureCandidates: finalizeBuckets(futureCandidatesBuckets),
+        watchlistBreakdown,
         sharedUnallocatedTasks,
         unallocatedLegacyCumulativeTasks,
         denominatorDefinitions: {
