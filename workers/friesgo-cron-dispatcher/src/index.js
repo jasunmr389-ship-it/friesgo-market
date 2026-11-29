@@ -27,6 +27,7 @@ import {
   sha256Hex,
   shouldSendDedupedAlert,
   suppressRevokedDelivery,
+  timingSafeEqualStr,
   toBeijingParts,
   verifyPublicDualSource,
   writeOpsAudit,
@@ -686,28 +687,216 @@ export async function runFullChainWatchdog(env, { now = new Date(), slot = "morn
   return report;
 }
 
+function jsonResp(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function authenticateDispatcherOps(request, env) {
+  if (!env || !env.OPS_SERVICE_TOKEN) {
+    return {
+      ok: false,
+      res: jsonResp(
+        {
+          ok: false,
+          code: "OPS_DISPATCHER_UNCONFIGURED",
+          error: "OPS_SERVICE_TOKEN secret is not configured (fail-closed)",
+        },
+        503
+      ),
+    };
+  }
+  const authHeader = String(request.headers.get("Authorization") || "").trim();
+  if (authHeader) {
+    return {
+      ok: false,
+      res: jsonResp(
+        {
+          ok: false,
+          code: "USER_BEARER_FORBIDDEN_ON_INTERNAL_OPS",
+          error: "Internal OPS endpoints do not accept Authorization headers; use X-OPS-Service-Token",
+        },
+        403
+      ),
+    };
+  }
+  const provided = String(request.headers.get("X-OPS-Service-Token") || "").trim();
+  const primaryMatch = timingSafeEqualStr(provided, env.OPS_SERVICE_TOKEN);
+  const prevMatch = env.OPS_SERVICE_TOKEN_PREV ? timingSafeEqualStr(provided, env.OPS_SERVICE_TOKEN_PREV) : false;
+  if (!primaryMatch && !prevMatch) {
+    return {
+      ok: false,
+      res: jsonResp({ ok: false, code: "OPS_SERVICE_AUTH_FAILED", error: "Invalid or missing X-OPS-Service-Token" }, 401),
+    };
+  }
+  const { envName, opsGeneration } = resolveOpsScope(env);
+  const reqEnv = String(request.headers.get("X-OPS-Env") || "").trim();
+  if (!reqEnv || reqEnv !== envName) {
+    return {
+      ok: false,
+      res: jsonResp(
+        {
+          ok: false,
+          code: "OPS_ENV_MISMATCH",
+          error: `X-OPS-Env '${reqEnv || "(empty)"}' does not match Worker ENVIRONMENT '${envName}'`,
+        },
+        403
+      ),
+    };
+  }
+  const requestId = String(request.headers.get("X-Request-Id") || "").trim();
+  if (requestId.length < 6 || requestId.length > 128) {
+    return {
+      ok: false,
+      res: jsonResp(
+        { ok: false, code: "OPS_REQUEST_ID_REQUIRED", error: "X-Request-Id header (6..128 chars) is required" },
+        400
+      ),
+    };
+  }
+  return { ok: true, envName, opsGeneration, requestId };
+}
+
+/**
+ * Zero-message-sent WeChat API egress & IP-whitelist probe (Gate B / Runbook).
+ * Never sends any template message and NEVER returns access_token or secrets.
+ */
+export async function probeWeChatEgress(env, { fetchImpl = fetch } = {}) {
+  const t0 = Date.now();
+  const wxApiBase = String((env && env.WX_API_BASE) || "https://api.weixin.qq.com").replace(/\/+$/, "");
+  const wxAppId = String((env && env.WX_APP_ID) || "").trim();
+  const wxAppSecret = String((env && env.WX_APP_SECRET) || "").trim();
+  const credentialsConfigured = Boolean(wxAppId && wxAppSecret);
+  const probeAppId = credentialsConfigured ? wxAppId : "wx_probe_unconfigured_0000";
+  const probeSecret = credentialsConfigured ? wxAppSecret : "00000000000000000000000000000000";
+  const url = `${wxApiBase}/cgi-bin/token?grant_type=client_credential&appid=${encodeURIComponent(probeAppId)}&secret=${encodeURIComponent(probeSecret)}`;
+
+  try {
+    const res = await fetchImpl(url, {
+      method: "GET",
+      headers: { "User-Agent": "FriesGo-Cron-Dispatcher/3.1" },
+    });
+    const latencyMs = Date.now() - t0;
+    const data = await res.json().catch(() => ({}));
+    const tokenAcquired = Boolean(data && typeof data.access_token === "string" && data.access_token.length > 0);
+    const wxErrcode = tokenAcquired ? 0 : data && data.errcode != null ? Number(data.errcode) : res.status;
+    const wxErrmsg = tokenAcquired ? "ok" : String((data && data.errmsg) || `HTTP ${res.status}`).slice(0, 240);
+    const ipMatch = wxErrmsg.match(/\b(?:invalid ip|ip)\s+([0-9a-fA-F:.]{7,45})/i);
+    return {
+      ok: true,
+      credentialsConfigured,
+      httpStatus: res.status,
+      wxErrcode,
+      wxErrmsg,
+      tokenAcquired,
+      ipWhitelistBlocked40164: wxErrcode === 40164,
+      extractedEgressIp: ipMatch ? ipMatch[1] : null,
+      latencyMs,
+      zeroMessagesSent: true,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      credentialsConfigured,
+      httpStatus: 0,
+      wxErrcode: -1,
+      wxErrmsg: String((err && err.message) || err).slice(0, 240),
+      tokenAcquired: false,
+      ipWhitelistBlocked40164: false,
+      extractedEgressIp: null,
+      latencyMs: Date.now() - t0,
+      zeroMessagesSent: true,
+    };
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/health") {
+    if (url.pathname === "/health" && request.method === "GET") {
       const ks = checkExternalKillSwitch(env);
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          service: "friesgo-cron-dispatcher",
-          version: "v3.1-phase0",
-          environment: ks.envName,
-          opsGeneration: ks.opsGeneration,
-          opsDbBound: Boolean(env && env.OPS_DB),
-          sendKillSwitchActive: !ks.allowed,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
+      return jsonResp({
+        ok: true,
+        service: "friesgo-cron-dispatcher",
+        version: "v3.1-phase0",
+        environment: ks.envName,
+        opsGeneration: ks.opsGeneration,
+        opsDbBound: Boolean(env && env.OPS_DB),
+        opsServiceAuthConfigured: Boolean(env && env.OPS_SERVICE_TOKEN),
+        wxCredentialsConfigured: Boolean(env && env.WX_APP_ID && env.WX_APP_SECRET && env.WX_TEMPLATE_ID),
+        sendKillSwitchActive: !ks.allowed,
+      });
     }
-    return new Response(JSON.stringify({ ok: false, error: "Not Found" }), {
-      status: 404,
-      headers: { "Content-Type": "application/json" },
-    });
+
+    if (url.pathname.startsWith("/internal/ops/")) {
+      const auth = authenticateDispatcherOps(request, env);
+      if (!auth.ok) return auth.res;
+
+      if (url.pathname === "/internal/ops/run-watchdog" && request.method === "POST") {
+        const wd = await runFullChainWatchdog(env);
+        if (env && env.OPS_DB) {
+          await writeOpsAudit(env.OPS_DB, {
+            envName: auth.envName,
+            opsGeneration: auth.opsGeneration,
+            actor: "ops_service",
+            action: "dispatcher.run_watchdog",
+            targetType: "watchdog",
+            targetId: wd.todayBjt,
+            requestId: auth.requestId,
+            detail: { status: wd.status, dualSourceOk: wd.dualSourceOk, editionStatus: wd.editionStatus },
+          });
+        }
+        return jsonResp({ ok: true, requestId: auth.requestId, watchdog: wd }, 200);
+      }
+
+      if (url.pathname === "/internal/ops/run-morning-send" && request.method === "POST") {
+        const res = await runScheduledMorningSend(env);
+        if (env && env.OPS_DB) {
+          await writeOpsAudit(env.OPS_DB, {
+            envName: auth.envName,
+            opsGeneration: auth.opsGeneration,
+            actor: "ops_service",
+            action: "dispatcher.run_morning_send",
+            targetType: "radar_edition",
+            targetId: res.editionId ? `${res.editionId}#r${res.editionRevision}` : res.businessDate,
+            requestId: auth.requestId,
+            detail: { stateCode: res.stateCode, batchAttempted: res.batchAttempted },
+          });
+        }
+        return jsonResp({ ok: true, requestId: auth.requestId, send: res }, 200);
+      }
+
+      if (url.pathname === "/internal/ops/probe-wechat-egress" && request.method === "POST") {
+        const probe = await probeWeChatEgress(env);
+        if (env && env.OPS_DB) {
+          await writeOpsAudit(env.OPS_DB, {
+            envName: auth.envName,
+            opsGeneration: auth.opsGeneration,
+            actor: "ops_service",
+            action: "dispatcher.probe_wechat_egress",
+            targetType: "wechat_egress",
+            targetId: auth.envName,
+            requestId: auth.requestId,
+            detail: {
+              credentialsConfigured: probe.credentialsConfigured,
+              wxErrcode: probe.wxErrcode,
+              ipWhitelistBlocked40164: probe.ipWhitelistBlocked40164,
+              extractedEgressIp: probe.extractedEgressIp,
+            },
+          });
+        }
+        return jsonResp({ ok: true, requestId: auth.requestId, probe }, 200);
+      }
+
+      return jsonResp({ ok: false, error: "Not Found" }, 404);
+    }
+
+    return jsonResp({ ok: false, error: "Not Found" }, 404);
   },
 
   async scheduled(event, env) {

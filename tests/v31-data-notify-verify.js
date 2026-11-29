@@ -808,7 +808,84 @@ async function startMockServer(handler) {
     assert.equal(tokRetry.stateCode, "healthy");
     assert.equal(mockState.tokenCalls, tokBefore40001 + 1, "Next tick after 40001 must refresh token once");
 
-    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback & deduped watchdog verified");
+    // 5i. Dispatcher HTTP /internal/ops/* fail-closed auth & zero-message WeChat egress probe (Gate B operational hardening)
+    const dispFetch = cronMod.default.fetch;
+    const dispEnvNoTok = { ENVIRONMENT: "staging", OPS_DB: opsDb, OPS_SEND_ENABLED: "0" };
+    const r503 = await dispFetch(new Request("https://disp.test/internal/ops/run-morning-send", { method: "POST" }), dispEnvNoTok);
+    assert.equal(r503.status, 503, "Unconfigured OPS_SERVICE_TOKEN must fail closed 503");
+
+    const dispEnv = { ...dispEnvNoTok, OPS_SERVICE_TOKEN: "disp-secret-token-xyz-999" };
+    const r403Bearer = await dispFetch(
+      new Request("https://disp.test/internal/ops/run-morning-send", {
+        method: "POST",
+        headers: { Authorization: "Bearer user_session_tok", "X-OPS-Service-Token": dispEnv.OPS_SERVICE_TOKEN, "X-OPS-Env": "staging", "X-Request-Id": "req-disp-01" },
+      }),
+      dispEnv
+    );
+    assert.equal(r403Bearer.status, 403, "Dispatcher internal ops MUST reject Authorization Bearer with 403");
+
+    const r401BadTok = await dispFetch(
+      new Request("https://disp.test/internal/ops/run-morning-send", {
+        method: "POST",
+        headers: { "X-OPS-Service-Token": "wrong-token", "X-OPS-Env": "staging", "X-Request-Id": "req-disp-02" },
+      }),
+      dispEnv
+    );
+    assert.equal(r401BadTok.status, 401);
+
+    const r403Env = await dispFetch(
+      new Request("https://disp.test/internal/ops/run-morning-send", {
+        method: "POST",
+        headers: { "X-OPS-Service-Token": dispEnv.OPS_SERVICE_TOKEN, "X-OPS-Env": "production", "X-Request-Id": "req-disp-03" },
+      }),
+      dispEnv
+    );
+    assert.equal(r403Env.status, 403, "Cross-env X-OPS-Env must be rejected with 403");
+
+    const r400ReqId = await dispFetch(
+      new Request("https://disp.test/internal/ops/run-morning-send", {
+        method: "POST",
+        headers: { "X-OPS-Service-Token": dispEnv.OPS_SERVICE_TOKEN, "X-OPS-Env": "staging" },
+      }),
+      dispEnv
+    );
+    assert.equal(r400ReqId.status, 400);
+
+    const rSendKs = await dispFetch(
+      new Request("https://disp.test/internal/ops/run-morning-send", {
+        method: "POST",
+        headers: { "X-OPS-Service-Token": dispEnv.OPS_SERVICE_TOKEN, "X-OPS-Env": "staging", "X-Request-Id": "req-disp-04" },
+      }),
+      dispEnv
+    );
+    assert.equal(rSendKs.status, 200);
+    const sendKsJson = await rSendKs.json();
+    assert.equal(sendKsJson.send.stateCode, "kill_switch_active", "On-demand run-morning-send MUST still honor OPS_SEND_ENABLED=0");
+
+    // probeWeChatEgress: verify 40164 IP extraction & strict access_token non-leakage
+    const probe40164 = await cronMod.probeWeChatEgress(
+      { WX_APP_ID: "wx_test_1", WX_APP_SECRET: "wx_sec_1" },
+      {
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ errcode: 40164, errmsg: "invalid ip 104.28.19.42 ipv6 ::ffff:104.28.19.42, not in whitelist" }), { status: 200 }),
+      }
+    );
+    assert.equal(probe40164.ipWhitelistBlocked40164, true);
+    assert.equal(probe40164.extractedEgressIp, "104.28.19.42");
+    assert.equal(probe40164.zeroMessagesSent, true);
+
+    const probeOk = await cronMod.probeWeChatEgress(
+      { WX_APP_ID: "wx_test_1", WX_APP_SECRET: "wx_sec_1" },
+      {
+        fetchImpl: async () =>
+          new Response(JSON.stringify({ access_token: "SUPER_SECRET_ACCESS_TOKEN_MUST_NOT_LEAK", expires_in: 7200 }), { status: 200 }),
+      }
+    );
+    assert.equal(probeOk.tokenAcquired, true);
+    assert.equal(probeOk.wxErrcode, 0);
+    assert.equal(JSON.stringify(probeOk).includes("SUPER_SECRET_ACCESS_TOKEN"), false, "probeWeChatEgress MUST NEVER leak access_token");
+
+    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback, deduped watchdog & dispatcher internal ops verified");
     console.log("\n✅ ALL V3.1 PHASE 0 RELIABILITY, OPS_DB & DIRECT WORKER SEND GATES PASSED!");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
