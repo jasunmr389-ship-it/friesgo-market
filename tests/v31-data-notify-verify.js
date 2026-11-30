@@ -904,7 +904,69 @@ async function startMockServer(handler) {
     const pyCanonSha = (pyCanonProc.stdout || "").trim();
     assert.equal(jsCanonSha, pyCanonSha, "JS computeFeedContentSha256 MUST exactly match Python compute_feed_sha256 when contentSha256 is absent");
 
-    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback, deduped watchdog, dispatcher internal ops & JS/Python canonical SHA parity verified");
+    // 5k. Post-C1 audit regression: primary-lead date-DESC parity (JS == Python), overseas-first domestic China news filter, WB region Chinese mapping, GDACS comma cleanup, and static logo/version/policy badge guards
+    const unsortedFeed = {
+      updatedDate: today,
+      updatedCn: `${today} 07:00 北京时间`,
+      stats: { total: 3, award: 2, loan: 1, news: 0, weather: 0 },
+      sourcesStatus: {},
+      items: [
+        { id: "aw_old", cat: "award", date: "2026-11-23", awardDate: "2026-11-23", country: "Ethiopia", countryCn: "埃塞俄比亚", contractor: "OLD AWARD CO", titleCn: "旧中标" },
+        { id: "aw_new", cat: "award", date: "2026-11-27", awardDate: "2026-11-27", country: "Madagascar", countryCn: "马达加斯加", contractor: "NEWEST AWARD CO", titleCn: "最新中标" },
+        { id: "ln_soon", cat: "loan", date: "2026-11-26", deadline: "2099-12-03", country: "Nigeria", countryCn: "尼日利亚", titleCn: "【尼日利亚】光伏项目" },
+      ],
+    };
+    const jsSortedPayload = ledgerMod.buildFrozenEditionPayload({
+      feed: unsortedFeed,
+      publicUrl: "https://example.test/friesgo",
+      editionId: `${today}:morning_0725`,
+      slot: "morning_0725",
+      editionRevision: 1,
+    });
+    assert.equal(jsSortedPayload.primaryItemId, "aw_new", "JS buildFrozenEditionPayload MUST pick newest award by awardDate/date DESC");
+    assert.ok(jsSortedPayload.templateData.leads.value.includes("NEWEST AWARD CO"), "JS leads summary must cite newest award contractor");
+
+    const pyAuditProc = spawnSync(
+      "python3",
+      [
+        "-c",
+        [
+          "import json, sys",
+          "from scripts.dispatch_radar_notify import build_wechat_template_data",
+          "from scripts.fetch_radar import normalize_country, _is_domestic_china_news, _clean_gdacs_text",
+          "feed = json.loads(sys.stdin.read())",
+          "deep_url, tpl = build_wechat_template_data(feed, 'https://example.test/friesgo')",
+          "assert 'radar=aw_new' in deep_url, f'expected aw_new in {deep_url}'",
+          "assert 'NEWEST AWARD CO' in tpl['leads']['value'], f'bad leads: {tpl}'",
+          "c1 = normalize_country('联合水务携手天津市政总院护航沙特国家水务公司长期运维项目')",
+          "assert c1[0] == 'Saudi Arabia' and c1[1] == '沙特阿拉伯', f'saudi failed: {c1}'",
+          "assert _is_domestic_china_news('联合水务携手天津市政总院护航沙特国家水务公司长期运维项目', '中国水网', c1[0], c1[2]) is False",
+          "c2 = normalize_country('Congo mining forum announces $965 million in sector financing')",
+          "assert c2[0] == 'Democratic Republic of the Congo' and c2[1] == '刚果（金）', f'congo failed: {c2}'",
+          "c3 = normalize_country('Eastern and Southern Africa')",
+          "assert c3[1] == '东非与南部非洲', f'wb region failed: {c3}'",
+          "c4 = normalize_country('Central Asia')",
+          "assert c4[1] == '中亚地区', f'wb central asia failed: {c4}'",
+          "assert _is_domestic_china_news('[中国新闻]总装机210万千瓦 云南泸西抽水蓄能电站洞挖开工', '央视网', 'Global', '全球') is True",
+          "assert _is_domestic_china_news('中广核500MW/2GWh共享储能电站EPC中标结果公示', '上海有色金属网', 'Global', '全球') is True",
+          "assert _is_domestic_china_news('bauma CHINA 2026开幕首日，与 Vale 合作再升级！', '创业邦', 'Global', '全球') is True",
+          "assert _is_domestic_china_news('中企助力非洲首座地热电站焕发新生', '中国一带一路网', 'Global', '全球') is False",
+          "assert _clean_gdacs_text('Drought is on going in Aruba, , Brazil, Colombia, , Guyana') == 'Drought is on going in Aruba, Brazil, Colombia, Guyana'",
+          "print('PY_AUDIT_OK')",
+        ].join("\n"),
+      ],
+      { cwd: ROOT, input: JSON.stringify(unsortedFeed), encoding: "utf8" }
+    );
+    assert.equal(pyAuditProc.status, 0, `Python audit regression failed: ${pyAuditProc.stderr}\n${pyAuditProc.stdout}`);
+    assert.ok((pyAuditProc.stdout || "").includes("PY_AUDIT_OK"));
+
+    const indexHtmlSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    const brokenLogoTags = (indexHtmlSrc.match(/<img[^>]*class="[^"]*js-logo[^"]*"[^>]*>/g) || []).filter((t) => !/\bsrc="[^"]+"/.test(t));
+    assert.equal(brokenLogoTags.length, 0, `Every img.js-logo MUST have an initial src to prevent cold-load broken icon flash: ${brokenLogoTags.join(" | ")}`);
+    assert.ok(indexHtmlSrc.includes('id="policyCheckedBadge"'), "index.html must expose #policyCheckedBadge synced dynamically by markPolicies()");
+    assert.ok(indexHtmlSrc.includes("v3.1 · Cloud Schema v6"), "Footer build badge must reflect V3.1 · Cloud Schema v6");
+
+    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback, deduped watchdog, dispatcher internal ops, JS/Python parity & Post-C1 data/deep-link polish verified");
     console.log("\n✅ ALL V3.1 PHASE 0 RELIABILITY, OPS_DB & DIRECT WORKER SEND GATES PASSED!");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

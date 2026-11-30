@@ -273,11 +273,24 @@ def strip_emoji(s: str) -> str:
 def build_wechat_template_data(feed: dict, public_url: str, edition_id: str = "", slot: str = "morning_0725", edition_revision: int = 1) -> tuple[str, dict]:
     items = feed.get("items") or []
     stats = feed.get("stats") or {"total": len(items), "award": 0, "loan": 0, "news": 0, "weather": 0}
-    awards = [x for x in items if x.get("cat") == "award"]
-    loans = [x for x in items if x.get("cat") == "loan"]
-    news = [x for x in items if x.get("cat") == "news"]
+    today_bjt = str(feed.get("updatedDate") or (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d"))
+    awards = sorted(
+        [x for x in items if x.get("cat") == "award"],
+        key=lambda x: (str(x.get("awardDate") or x.get("date") or ""), str(x.get("id") or "")),
+        reverse=True,
+    )
+    loans = sorted(
+        [x for x in items if x.get("cat") == "loan" and (not x.get("deadline") or str(x.get("deadline"))[:10] >= today_bjt)],
+        key=lambda x: (0 if x.get("deadline") else 1, str(x.get("deadline") or "9999-99-99"), str(x.get("id") or "")),
+    )
+    news = sorted(
+        [x for x in items if x.get("cat") == "news"],
+        key=lambda x: (str(x.get("date") or ""), str(x.get("id") or "")),
+        reverse=True,
+    )
     weathers = [x for x in items if x.get("cat") == "weather"]
-    primary_id = (awards + loans + news + weathers)[0].get("id", "") if items else ""
+    ordered = awards + loans + news + weathers
+    primary_id = ordered[0].get("id", "") if ordered else (items[0].get("id", "") if items else "")
     base = public_url.rstrip("/")
     bdate = str(feed.get("updatedDate") or utc_now_iso()[:10])
     ed_id = edition_id or f"{bdate}:{slot}"

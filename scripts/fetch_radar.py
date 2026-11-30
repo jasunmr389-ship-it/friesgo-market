@@ -299,7 +299,61 @@ COUNTRY_INFO.update({
     "West Bank and Gaza": ("巴勒斯坦地区", "中东", "ar"),
     "Congo Republic": ("刚果（布）", "非洲", "fr"),
     "Democratic Republic of the Congo": ("刚果（金）", "非洲", "fr"),
+    "Congo": ("刚果（金）", "非洲", "fr"),
 })
+CANONICAL_COUNTRY["Congo"] = "Democratic Republic of the Congo"
+
+# World Bank & regional fallback labels -> Chinese names (prevents raw English countryCn)
+WB_REGION_CN = {
+    "eastern and southern africa": ("东非与南部非洲", "非洲", "en"),
+    "western and central africa": ("西非与中非", "非洲", "fr"),
+    "central asia": ("中亚地区", "中亚", "ru"),
+    "south asia": ("南亚地区", "南亚", "en"),
+    "east asia and pacific": ("东亚与太平洋", "亚太", "en"),
+    "latin america and caribbean": ("拉美与加勒比", "拉美", "es"),
+    "middle east and north africa": ("中东与北非", "中东/北非", "ar"),
+    "europe and central asia": ("欧亚地区", "欧亚", "en"),
+    "africa": ("非洲地区", "非洲", "en"),
+    "world": ("全球多国", "全球", "en"),
+}
+
+# Short/common Chinese country aliases (longest-first to avoid partial collisions)
+ZH_COUNTRY_ALIASES = [
+    ("沙特阿拉伯", "Saudi Arabia"),
+    ("印度尼西亚", "Indonesia"),
+    ("刚果（金）", "Democratic Republic of the Congo"),
+    ("刚果(金)", "Democratic Republic of the Congo"),
+    ("刚果（布）", "Congo Republic"),
+    ("刚果(布)", "Congo Republic"),
+    ("埃塞俄比亚", "Ethiopia"),
+    ("哈萨克斯坦", "Kazakhstan"),
+    ("乌兹别克斯坦", "Uzbekistan"),
+    ("吉尔吉斯斯坦", "Kyrgyz Republic"),
+    ("坦桑尼亚", "Tanzania"),
+    ("孟加拉国", "Bangladesh"),
+    ("马来西亚", "Malaysia"),
+    ("阿布扎比", "United Arab Emirates"),
+    ("沙特", "Saudi Arabia"),
+    ("印尼", "Indonesia"),
+    ("阿联酋", "United Arab Emirates"),
+    ("迪拜", "United Arab Emirates"),
+    ("卡塔尔", "Qatar"),
+    ("阿曼", "Oman"),
+    ("科威特", "Kuwait"),
+    ("伊拉克", "Iraq"),
+    ("刚果金", "Democratic Republic of the Congo"),
+    ("刚果布", "Congo Republic"),
+    ("刚果", "Democratic Republic of the Congo"),
+    ("孟加拉", "Bangladesh"),
+    ("大马", "Malaysia"),
+    ("埃塞", "Ethiopia"),
+    ("坦桑", "Tanzania"),
+    ("哈萨克", "Kazakhstan"),
+    ("乌兹别克", "Uzbekistan"),
+    ("吉尔吉斯", "Kyrgyz Republic"),
+    ("波黑", "Bosnia and Herzegovina"),
+]
+
 for _alias, _canon in list(CANONICAL_COUNTRY.items()):
     if _canon in COUNTRY_INFO and _alias not in COUNTRY_INFO:
         COUNTRY_INFO[_alias] = COUNTRY_INFO[_canon]
@@ -395,6 +449,16 @@ def clean_text(s):
     return s
 
 
+def _clean_gdacs_text(s):
+    s = clean_text(s)
+    if not s:
+        return ""
+    s = re.sub(r"\s*,\s*(?:,\s*)+", ", ", s)
+    s = re.sub(r"\s+,", ",", s)
+    s = re.sub(r"\s{2,}", " ", s).strip(" ,")
+    return s
+
+
 def normalize_country(raw):
     if not raw:
         return "", "", "全球", "en"
@@ -431,11 +495,20 @@ def normalize_country(raw):
         if pat.search(raw_clean):
             canon = CANONICAL_COUNTRY.get(key, key)
             return canon, cn, reg, lang
-    # Check Chinese country mentions
+    # Check short/common Chinese country aliases first (e.g. 沙特, 印尼, 刚果, 迪拜)
+    for zh_kw, canon in ZH_COUNTRY_ALIASES:
+        if zh_kw in raw_clean and canon in COUNTRY_INFO:
+            cn, reg, lang = COUNTRY_INFO[canon]
+            return canon, cn, reg, lang
+    # Check full Chinese country mentions
     for key, (cn, reg, lang) in COUNTRY_INFO.items():
         if cn and cn in raw_clean:
             canon = CANONICAL_COUNTRY.get(key, key)
             return canon, cn, reg, lang
+    # Check World Bank regional labels -> proper Chinese region label
+    if raw_clean.lower() in WB_REGION_CN:
+        cn, reg, lang = WB_REGION_CN[raw_clean.lower()]
+        return raw_clean, cn, reg, lang
     return raw_clean, raw_clean, "其他", "en"
 
 
@@ -475,13 +548,13 @@ def fetch_gdacs():
         skip_green_micro = {"Cook Islands", "Kiribati", "Tonga", "Niue", "Tuvalu", "Nauru"}
 
         for it in root.findall("./channel/item"):
-            title = clean_text(it.findtext("title"))
+            title = _clean_gdacs_text(it.findtext("title"))
             link = clean_text(it.findtext("link"))
-            desc = clean_text(it.findtext("description"))
+            desc = _clean_gdacs_text(it.findtext("description"))
             pub = clean_text(it.findtext("pubDate"))
             ev_type = clean_text(it.findtext("gdacs:eventtype", "", ns)) or "TC"
             alert = clean_text(it.findtext("gdacs:alertlevel", "", ns)) or "Green"
-            country_raw = clean_text(it.findtext("gdacs:country", "", ns))
+            country_raw = _clean_gdacs_text(it.findtext("gdacs:country", "", ns))
             pop_raw = clean_text(it.findtext("gdacs:population", "", ns))
 
             # Parse earthquake magnitude if EQ
@@ -863,9 +936,16 @@ def fetch_worldbank():
 
             c_raw = clean_text(n.get("project_ctry_name") or aw_info.get("contractorCountry") or "")
             c_en, c_cn, reg, lang = normalize_country(c_raw or pname)
-            if not c_en or c_en.lower() in ("world", "africa", "western and central africa", "eastern and southern africa"):
-                c_en = c_raw or "Global"
-                c_cn = c_cn or c_en
+            if not c_en or c_en.lower() in WB_REGION_CN:
+                c_spec_en, c_spec_cn, c_spec_reg, c_spec_lang = normalize_country(combined)
+                if c_spec_en and c_spec_reg != "其他" and c_spec_en.lower() not in WB_REGION_CN:
+                    c_en, c_cn, reg, lang = c_spec_en, c_spec_cn, c_spec_reg, c_spec_lang
+                elif c_raw.lower() in WB_REGION_CN:
+                    c_en = c_raw
+                    c_cn, reg, lang = WB_REGION_CN[c_raw.lower()]
+                else:
+                    c_en = c_raw or "Global"
+                    c_cn = c_cn or ("全球多国" if c_en == "Global" else c_en)
 
             seen.add(nid)
             prod_cn, prod_en = match_products(combined)
@@ -928,11 +1008,13 @@ def fetch_worldbank():
                 "source": "世界银行授标公告 API",
                 "url": notice_url,
             })
-            if len(award_items) >= 10:
+            if len(award_items) >= 24:
                 break
     except Exception as e_aw:
         print(f"[WARN] World Bank Contract Award fetch failed: {e_aw}")
         last_err = str(e_aw)[:180]
+    award_items.sort(key=lambda x: (str(x.get("awardDate") or x.get("date") or ""), str(x.get("id") or "")), reverse=True)
+    award_items = award_items[:10]
 
     # 2. ACTIVE TENDERS: Invitation for Bids & Prequalification (strictly CW/GO, non-expired, IT/consulting excluded)
     notice_badges = {
@@ -974,9 +1056,16 @@ def fetch_worldbank():
 
                 c_raw = clean_text(n.get("project_ctry_name") or n.get("contact_ctry_name") or "")
                 c_en, c_cn, reg, lang = normalize_country(c_raw or pname)
-                if not c_en or c_en.lower() in ("world", "africa", "western and central africa", "eastern and southern africa"):
-                    c_en = c_raw or "Global"
-                    c_cn = c_cn or c_en
+                if not c_en or c_en.lower() in WB_REGION_CN:
+                    c_spec_en, c_spec_cn, c_spec_reg, c_spec_lang = normalize_country(combined)
+                    if c_spec_en and c_spec_reg != "其他" and c_spec_en.lower() not in WB_REGION_CN:
+                        c_en, c_cn, reg, lang = c_spec_en, c_spec_cn, c_spec_reg, c_spec_lang
+                    elif c_raw.lower() in WB_REGION_CN:
+                        c_en = c_raw
+                        c_cn, reg, lang = WB_REGION_CN[c_raw.lower()]
+                    else:
+                        c_en = c_raw or "Global"
+                        c_cn = c_cn or ("全球多国" if c_en == "Global" else c_en)
 
                 org = clean_text(n.get("contact_organization") or "")
                 ag_key = (c_en.lower(), (org or pname[:30]).lower())
@@ -1083,6 +1172,7 @@ def fetch_worldbank():
         if len(tender_items) >= 14:
             break
 
+    tender_items.sort(key=lambda x: (0 if x.get("deadline") else 1, str(x.get("deadline") or "9999-99-99"), str(x.get("id") or "")))
     combined_wb = award_items + tender_items
     return combined_wb, (len(combined_wb) > 0 or not last_err), last_err
 
@@ -1095,7 +1185,20 @@ NEWS_SPAM_PAT = re.compile(
     r"technavio|coherentmarketinsights|transparencymarketresearch|globenewswire.*market\s+size|"
     r"volza|importgenius|panjiva|52wmb|tendata|exportgenius|seair|trademo|"
     r"\bmarket\s+size\b|\bcagr\b|\bforecast\s+20[23]\d\b|\bindustry\s+report\b|"
-    r"carbon\s+credit|carbon\s+offset|碳交易|碳汇|广东|江苏|浙江|山东|河南|四川|湖北|湖南)",
+    r"carbon\s+credit|carbon\s+offset|碳交易|碳汇)",
+    re.I,
+)
+
+OVERSEAS_CUE_PAT = re.compile(
+    r"(海外|出海|一带一路|境外|跨国|中企助力|中资海外|非洲|中东|东南亚|东盟|拉美|南美|中亚|欧洲|北美|大洋洲|西亚|北非|南亚|西非|东非|"
+    r"\boverseas\b|\babroad\b|\bexport\b|\bafrica\b|\basean\b|\bmiddle\s+east\b|\blatin\s+america\b|\beurope\b)",
+    re.I,
+)
+
+DOMESTIC_CHINA_NEWS_PAT = re.compile(
+    r"(\[中国新闻\]|bauma\s*china|国内|境内|抽水蓄能|共享储能|中广核|国家电网|南方电网|华能|华电|大唐|国能|"
+    r"广东|江苏|浙江|山东|河南|四川|湖北|湖南|云南|贵州|陕西|山西|河北|安徽|江西|福建|广西|"
+    r"新疆|内蒙古|青海|甘肃|宁夏|辽宁|吉林|黑龙江|西藏|重庆|北京|上海|天津|海南)",
     re.I,
 )
 
@@ -1103,6 +1206,21 @@ NEWS_SPAM_PAT = re.compile(
 def _is_spam_news(title, src, link):
     blob = f"{title} {src} {link}"
     return bool(NEWS_SPAM_PAT.search(blob))
+
+
+def _is_domestic_china_news(title, src, c_en, reg):
+    """Filter out China-domestic projects/expos that leak into Chinese RSS queries while preserving overseas EPC wins."""
+    if c_en and c_en != "Global" and reg != "其他":
+        return False
+    if OVERSEAS_CUE_PAT.search(title or ""):
+        return False
+    blob = f"{title or ''} {src or ''}"
+    if DOMESTIC_CHINA_NEWS_PAT.search(blob):
+        return True
+    # Also drop untagged Chinese-only press releases from Chinese domestic TV/expo media when no overseas cue exists
+    if re.search(r"(央视网|新华社|人民网|中国政府网)", src or "") and re.search(r"[\u4e00-\u9fff]", title or ""):
+        return True
+    return False
 
 
 def _news_dedup_key(title):
@@ -1200,11 +1318,14 @@ def fetch_news_rss():
                 if age_days > NEWS_MAX_AGE_DAYS:
                     continue
 
-                seen.add(title.lower())
-                seen.add(dedup_k)
                 c_en, c_cn, reg, lang = normalize_country(title)
                 if reg == "其他":
                     c_en, c_cn, reg, lang = "Global", "全球新兴市场", "全球", "en"
+                if _is_domestic_china_news(title, src, c_en, reg):
+                    continue
+
+                seen.add(title.lower())
+                seen.add(dedup_k)
 
                 prod_cn, prod_en = match_products(title)
                 m_amt = re.search(r"(\$\s?\d+(?:\.\d+)?\s?(?:billion|million|bn|m|B|M)|\d+(?:\.\d+)?\s?(?:亿美元|亿元))", title, re.I)
@@ -1252,6 +1373,9 @@ def fetch_news_rss():
         except Exception as e:
             print(f"[WARN] News RSS ({label}) failed: {e}")
             last_err = str(e)[:180]
+    items.sort(key=lambda x: (str(x.get("date") or ""), 1 if x.get("amount") else 0), reverse=True)
+    for idx_n, it_n in enumerate(items):
+        it_n["id"] = f"news_{idx_n}"
     return items, (ok_queries > 0), last_err
 
 
