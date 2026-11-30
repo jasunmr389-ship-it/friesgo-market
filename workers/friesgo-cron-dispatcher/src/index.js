@@ -76,7 +76,8 @@ function resolveSiteFetchImpl(env, siteBase, fallbackFetch = fetch) {
 
 async function sendOpsAlert(env, { alertKey, stateCode, text, dedupeMinutes = 30, fetchImpl = fetch, nowMs = Date.now() }) {
   const alertUrl = String((env && (env.FEISHU_WEBHOOK || env.DINGTALK_WEBHOOK || env.WECOM_WEBHOOK)) || "").trim();
-  if (!alertUrl) return { sent: false, reason: "no_alert_webhook_configured" };
+  const pushplusToken = String((env && env.PUSHPLUS_TOKEN) || "").trim();
+  if (!alertUrl && !pushplusToken) return { sent: false, reason: "no_alert_webhook_configured" };
 
   const { envName } = resolveOpsScope(env);
   if (env && env.OPS_DB) {
@@ -93,19 +94,59 @@ async function sendOpsAlert(env, { alertKey, stateCode, text, dedupeMinutes = 30
     }
   }
 
-  try {
-    const body = env.FEISHU_WEBHOOK
-      ? { msg_type: "text", content: { text } }
-      : { msgtype: "text", text: { content: text } };
-    const res = await fetchImpl(alertUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return { sent: Boolean(res && res.ok), status: res ? res.status : 0 };
-  } catch (err) {
-    return { sent: false, error: String((err && err.message) || err).slice(0, 200) };
+  let anySent = false;
+  let lastStatus = 0;
+  const errors = [];
+
+  if (alertUrl) {
+    try {
+      const body = env.FEISHU_WEBHOOK
+        ? { msg_type: "text", content: { text } }
+        : { msgtype: "text", text: { content: text } };
+      const res = await fetchImpl(alertUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      lastStatus = res ? res.status : 0;
+      if (res && res.ok) anySent = true;
+    } catch (err) {
+      errors.push(String((err && err.message) || err).slice(0, 120));
+    }
   }
+
+  if (pushplusToken) {
+    try {
+      const ppUrl = String((env && env.PUSHPLUS_API_URL) || "https://www.pushplus.plus/send").trim();
+      const ppTopic = String((env && env.PUSHPLUS_TOPIC) || "").trim();
+      const firstLine = String(text || "FriesGo 运维告警").split("\n")[0].slice(0, 80);
+      const ppBody = {
+        token: pushplusToken,
+        title: firstLine,
+        content: String(text || "").replace(/\n/g, "<br>"),
+        template: "html",
+      };
+      if (ppTopic) ppBody.topic = ppTopic;
+      const res = await fetchImpl(ppUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify(ppBody),
+      });
+      lastStatus = res ? res.status : 0;
+      const data = res ? await res.json().catch(() => null) : null;
+      if (res && res.ok && (!data || data.code == null || Number(data.code) === 200)) {
+        anySent = true;
+      } else if (data && data.msg) {
+        errors.push(`pushplus:${String(data.msg).slice(0, 120)}`);
+      }
+    } catch (err) {
+      errors.push(String((err && err.message) || err).slice(0, 120));
+    }
+  }
+
+  return errors.length && !anySent
+    ? { sent: false, status: lastStatus, error: errors.join("; ").slice(0, 200) }
+    : { sent: anySent, status: lastStatus };
 }
 
 export async function dispatchDailyRadarWorkflow(env, { reason = "cron_0600_bjt_prepare", fetchImpl = fetch } = {}) {
@@ -861,6 +902,7 @@ export default {
         opsDbBound: Boolean(env && env.OPS_DB),
         opsServiceAuthConfigured: Boolean(env && env.OPS_SERVICE_TOKEN),
         wxCredentialsConfigured: Boolean(env && env.WX_APP_ID && env.WX_APP_SECRET && env.WX_TEMPLATE_ID),
+        opsAlertChannelConfigured: Boolean(env && (env.PUSHPLUS_TOKEN || env.FEISHU_WEBHOOK || env.DINGTALK_WEBHOOK || env.WECOM_WEBHOOK)),
         sendKillSwitchActive: !ks.allowed,
       });
     }

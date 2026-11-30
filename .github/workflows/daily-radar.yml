@@ -89,6 +89,7 @@ jobs:
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: python3 scripts/notify_alert.py "⚠️ FriesGo 每日商机采集失败（已保留旧快照）" "Stage 1 采集或数据校验未通过，线上旧快照未受影响，请检查 Daily Global Industrial Radar 日志。"
 
   # Stage 2: Reuse SINGLE trusted full quality gate & deploy exact verified SHA artifact to GitHub Pages (V21-P01 / V22-Q01)
@@ -130,6 +131,7 @@ jobs:
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: |
           ARGS=(
             --mode prepare-ops-edition
@@ -179,6 +181,7 @@ jobs:
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: |
           python3 scripts/dispatch_radar_notify.py \
             --mode legacy-send \

@@ -966,7 +966,38 @@ async function startMockServer(handler) {
     assert.ok(indexHtmlSrc.includes('id="policyCheckedBadge"'), "index.html must expose #policyCheckedBadge synced dynamically by markPolicies()");
     assert.ok(indexHtmlSrc.includes("v3.1 · Cloud Schema v6"), "Footer build badge must reflect V3.1 · Cloud Schema v6");
 
-    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback, deduped watchdog, dispatcher internal ops, JS/Python parity & Post-C1 data/deep-link polish verified");
+    // 5l. Independent PushPlus personal WeChat alert support + 30m dedupe + /health boolean status (zero secret leak)
+    const ppCalls = [];
+    const ppEnv = {
+      ...liveWorkerEnv,
+      FEISHU_WEBHOOK: "",
+      DINGTALK_WEBHOOK: "",
+      WECOM_WEBHOOK: "",
+      PUSHPLUS_TOKEN: "pp_test_token_dummy_only",
+      PUSHPLUS_API_URL: "https://pushplus.mock.local/send",
+    };
+    const ppFetch = async (url, init) => {
+      const u = String(url);
+      if (u === "https://pushplus.mock.local/send") {
+        const body = JSON.parse(String((init && init.body) || "{}"));
+        ppCalls.push(body);
+        return new Response(JSON.stringify({ code: 200, msg: "ok", data: "mock_id" }), { status: 200 });
+      }
+      return makePagesAndWxFetch(wdSpoofState)(url, init);
+    };
+    const ppWd1 = await cronMod.runFullChainWatchdog(ppEnv, { now: new Date(bjt0800.getTime() + 2 * 3600 * 1000), fetchImpl: ppFetch });
+    assert.equal(ppWd1.alertSent, true, "PushPlus-only worker env must send independent ops alert");
+    assert.equal(ppCalls.length, 1);
+    assert.equal(ppCalls[0].token, "pp_test_token_dummy_only");
+    const ppWd2 = await cronMod.runFullChainWatchdog(ppEnv, { now: new Date(bjt0800.getTime() + 2 * 3600 * 1000 + 60 * 1000), fetchImpl: ppFetch });
+    assert.equal(ppWd2.alertDeduped, true, "PushPlus alert within 30m window must be deduped via ops_alert_dedupe");
+    assert.equal(ppCalls.length, 1);
+    const ppHealthRes = await dispFetch(new Request("https://disp.test/health", { method: "GET" }), ppEnv);
+    const ppHealthJson = await ppHealthRes.json();
+    assert.equal(ppHealthJson.opsAlertChannelConfigured, true);
+    assert.equal(JSON.stringify(ppHealthJson).includes("pp_test_token_dummy_only"), false, "/health must never leak PUSHPLUS_TOKEN");
+
+    console.log("PASS Architecture A1+A2 (V22-Q02..Q06 & R36): Worker direct send, kill-switch, batch cap, frozen set + live revocation, strict CAS, unknown_hold, cutoff, 40164 halt, 40001 token refresh, no-yesterday-fallback, deduped watchdog, PushPlus independent alert, dispatcher internal ops, JS/Python parity & Post-C1 data/deep-link polish verified");
     console.log("\n✅ ALL V3.1 PHASE 0 RELIABILITY, OPS_DB & DIRECT WORKER SEND GATES PASSED!");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

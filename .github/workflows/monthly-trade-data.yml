@@ -65,6 +65,7 @@ jobs:
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
         run: python3 scripts/notify_alert.py "⚠️ FriesGo 月度贸易数据更新被熔断拦截或失败" "UN Comtrade 拉取校验未通过或接口限流，已保留上一版线上数据不变，请人工核查运行日志。"
 
   # V31-02: Publish updated trade_data strictly through single trusted full quality gate

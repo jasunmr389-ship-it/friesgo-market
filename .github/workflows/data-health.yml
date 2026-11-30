@@ -13,13 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check radar feed freshness (<= 36h)
         run: python3 scripts/check_radar_fresh.py data/radar_feed.json 36
-      - name: Notify group if radar is stale
+      - name: Notify admin via independent alert channel if radar is stale
         if: failure()
         env:
-          WX_APP_ID: ${{ secrets.WX_APP_ID }}
-          WX_APP_SECRET: ${{ secrets.WX_APP_SECRET }}
-          WX_TEMPLATE_ID: ${{ secrets.WX_TEMPLATE_ID }}
-          WX_OPENIDS: ${{ secrets.WX_OPENIDS }}
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
@@ -40,13 +36,9 @@ jobs:
           else
             python3 scripts/check_policy_review.py data/policy_sources.json --warn-only
           fi
-      - name: Notify group if policy review is overdue
+      - name: Notify admin via independent alert channel if policy review is overdue
         if: failure()
         env:
-          WX_APP_ID: ${{ secrets.WX_APP_ID }}
-          WX_APP_SECRET: ${{ secrets.WX_APP_SECRET }}
-          WX_TEMPLATE_ID: ${{ secrets.WX_TEMPLATE_ID }}
-          WX_OPENIDS: ${{ secrets.WX_OPENIDS }}
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
