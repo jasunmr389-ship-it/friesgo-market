@@ -335,10 +335,12 @@ def build_wechat_template_data(feed: dict, public_url: str, edition_id: str = ""
 
 
 def send_independent_alert(title: str, detail: str):
-    """Send failure alert strictly through non-WeChat channels so a broken WeChat channel never hides its own failure."""
+    """Send failure alert strictly through independent non-test-account channels so a broken WeChat test account never hides its own failure."""
     feishu = os.environ.get("FEISHU_WEBHOOK", "").strip()
     ding = os.environ.get("DINGTALK_WEBHOOK", "").strip()
     wecom = os.environ.get("WECOM_WEBHOOK", "").strip()
+    pushplus = os.environ.get("PUSHPLUS_TOKEN", "").strip()
+    pushplus_topic = os.environ.get("PUSHPLUS_TOPIC", "").strip()
     sent = []
     if feishu:
         try:
@@ -356,6 +358,21 @@ def send_independent_alert(title: str, detail: str):
         try:
             http_post_json(wecom, {"msgtype": "text", "text": {"content": f"{title}\n{detail}"}}, timeout=8.0)
             sent.append("wecom")
+        except Exception:
+            pass
+    if pushplus:
+        try:
+            pp_body = {
+                "token": pushplus,
+                "title": str(title)[:80],
+                "content": f"{title}<br>{detail}".replace("\n", "<br>"),
+                "template": "html",
+            }
+            if pushplus_topic:
+                pp_body["topic"] = pushplus_topic
+            pp_resp = http_post_json(os.environ.get("PUSHPLUS_API_URL", "https://www.pushplus.plus/send"), pp_body, timeout=10.0)
+            if isinstance(pp_resp, dict) and pp_resp.get("code") in (None, 200):
+                sent.append("pushplus")
         except Exception:
             pass
     return sent
