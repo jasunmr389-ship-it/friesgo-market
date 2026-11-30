@@ -148,6 +148,21 @@ async function computeStableUid(item) {
   return `${srcKey}_${hex}`;
 }
 
+async function runStatementsInBatches(db, statements, chunkSize = 40) {
+  if (!statements.length) return;
+  const canBatch = typeof db.batch === "function";
+  for (let i = 0; i < statements.length; i += chunkSize) {
+    const chunk = statements.slice(i, i + chunkSize);
+    if (canBatch) {
+      await db.batch(chunk);
+    } else {
+      for (const stmt of chunk) {
+        await stmt.run();
+      }
+    }
+  }
+}
+
 export async function ingestRadarFeedToWarehouse(db, feed) {
   const items = Array.isArray(feed && feed.items) ? feed.items : [];
   const now = nowIso();
@@ -155,6 +170,8 @@ export async function ingestRadarFeedToWarehouse(db, feed) {
   let updatedExisting = 0;
   const touchedBuyers = new Set();
 
+  // 1. Normalize all incoming items in memory
+  const normalized = [];
   for (const raw of items) {
     if (!raw || typeof raw !== "object") continue;
     const itemUid = await computeStableUid(raw);
@@ -181,197 +198,279 @@ export async function ingestRadarFeedToWarehouse(db, feed) {
     const productsCn = safeStr(raw.productsCn, 240);
     const angleCn = safeStr(raw.angleCn, 400);
     const rawJson = JSON.stringify(raw).slice(0, 4000);
+    normalized.push({
+      itemUid,
+      sourceKey,
+      cat,
+      catLabel,
+      countryEn,
+      countryCn,
+      region,
+      productTags,
+      title,
+      titleCn,
+      summary,
+      buyerName,
+      buyerRole,
+      buyerKey,
+      contactEmail,
+      contactPhone,
+      hasContact,
+      amount,
+      itemDate,
+      deadline,
+      procGroup,
+      sourceName,
+      sourceUrl,
+      productsCn,
+      angleCn,
+      rawJson,
+    });
+  }
 
-    const existing = await db
-      .prepare("SELECT item_uid, seen_count, claimed_company_id FROM intel_archive_items WHERE item_uid = ?")
-      .bind(itemUid)
-      .first();
-
-    const isNewItem = !existing;
-    if (isNewItem) {
-      await db
-        .prepare(
-          `INSERT INTO intel_archive_items (
-            item_uid, source_key, cat, cat_label, country_en, country_cn, region, product_tags,
-            title, title_cn, summary, buyer_name, buyer_key, buyer_role,
-            contact_email, contact_phone, has_contact, amount, item_date, deadline, proc_group,
-            source_name, source_url, products_cn, angle_cn, raw_json,
-            first_seen_at, last_seen_at, seen_count
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
-        )
-        .bind(
-          itemUid,
-          sourceKey,
-          cat,
-          catLabel,
-          countryEn,
-          countryCn,
-          region,
-          productTags,
-          title,
-          titleCn,
-          summary,
-          buyerName,
-          buyerKey,
-          buyerRole,
-          contactEmail,
-          contactPhone,
-          hasContact,
-          amount,
-          itemDate,
-          deadline,
-          procGroup,
-          sourceName,
-          sourceUrl,
-          productsCn,
-          angleCn,
-          rawJson,
-          now,
-          now
-        )
-        .run();
-      insertedNew += 1;
-    } else {
-      await db
-        .prepare(
-          `UPDATE intel_archive_items
-           SET cat_label = CASE WHEN ? != '' THEN ? ELSE cat_label END,
-               country_en = ?, country_cn = ?, region = ?, product_tags = ?,
-               title_cn = CASE WHEN ? != '' THEN ? ELSE title_cn END,
-               summary = CASE WHEN ? != '' THEN ? ELSE summary END,
-               contact_email = CASE WHEN ? != '' THEN ? ELSE contact_email END,
-               contact_phone = CASE WHEN ? != '' THEN ? ELSE contact_phone END,
-               has_contact = CASE WHEN ? = 1 OR has_contact = 1 THEN 1 ELSE 0 END,
-               deadline = CASE WHEN ? != '' THEN ? ELSE deadline END,
-               last_seen_at = ?,
-               seen_count = seen_count + 1
-           WHERE item_uid = ?`
-        )
-        .bind(
-          catLabel,
-          catLabel,
-          countryEn,
-          countryCn,
-          region,
-          productTags,
-          titleCn,
-          titleCn,
-          summary,
-          summary,
-          contactEmail,
-          contactEmail,
-          contactPhone,
-          contactPhone,
-          hasContact,
-          deadline,
-          deadline,
-          now,
-          itemUid
-        )
-        .run();
-      updatedExisting += 1;
+  // 2. Bulk pre-fetch existing item_uids (chunks of 50)
+  const existingItemUids = new Set();
+  const uniqueItemUids = Array.from(new Set(normalized.map((x) => x.itemUid)));
+  for (let i = 0; i < uniqueItemUids.length; i += 50) {
+    const chunk = uniqueItemUids.slice(i, i + 50);
+    const placeholders = chunk.map(() => "?").join(",");
+    const res = await db
+      .prepare(`SELECT item_uid FROM intel_archive_items WHERE item_uid IN (${placeholders})`)
+      .bind(...chunk)
+      .all();
+    for (const r of (res && res.results) || []) {
+      if (r && r.item_uid) existingItemUids.add(r.item_uid);
     }
+  }
 
-    // Aggregate into `intel_buyers` (only increment project/award/design counts when item_uid is brand new!)
-    if (buyerKey && buyerName) {
-      touchedBuyers.add(buyerKey);
-      const existingBuyer = await db
-        .prepare("SELECT * FROM intel_buyers WHERE buyer_key = ?")
-        .bind(buyerKey)
-        .first();
-      const addAward = cat === "award" ? 1 : 0;
-      const addDesign = cat === "design" ? 1 : 0;
-      if (!existingBuyer) {
-        await db
-          .prepare(
-            `INSERT INTO intel_buyers (
-              buyer_key, buyer_name, buyer_role, country_en, country_cn, region,
-              contact_email, contact_phone, has_contact, product_tags,
-              project_count, award_count, design_count,
-              latest_project_uid, latest_project_date, latest_project_title, latest_amount,
-              first_seen_at, last_seen_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          .bind(
-            buyerKey,
-            buyerName,
-            buyerRole,
-            countryEn,
-            countryCn,
-            region,
-            contactEmail,
-            contactPhone,
-            hasContact,
-            productTags,
-            addAward,
-            addDesign,
-            itemUid,
-            itemDate,
-            titleCn || title,
-            amount,
-            now,
-            now
-          )
-          .run();
-      } else {
-        const mergedTags = mergeTagCsv(existingBuyer.product_tags, productTags);
-        const isNewer = itemDate && (!existingBuyer.latest_project_date || itemDate >= existingBuyer.latest_project_date);
-        const nextRole =
-          buyerRole === "awarded_contractor" || existingBuyer.buyer_role === "awarded_contractor"
-            ? "awarded_contractor"
-            : buyerRole === "design_institute" || existingBuyer.buyer_role === "design_institute"
-              ? "design_institute"
-              : existingBuyer.buyer_role || buyerRole;
-        await db
-          .prepare(
-            `UPDATE intel_buyers
-             SET buyer_role = ?,
-                 contact_email = CASE WHEN ? != '' THEN ? ELSE contact_email END,
-                 contact_phone = CASE WHEN ? != '' THEN ? ELSE contact_phone END,
-                 has_contact = CASE WHEN ? = 1 OR has_contact = 1 THEN 1 ELSE 0 END,
-                 product_tags = ?,
-                 project_count = project_count + ?,
-                 award_count = award_count + ?,
-                 design_count = design_count + ?,
-                 latest_project_uid = CASE WHEN ? = 1 THEN ? ELSE latest_project_uid END,
-                 latest_project_date = CASE WHEN ? = 1 THEN ? ELSE latest_project_date END,
-                 latest_project_title = CASE WHEN ? = 1 THEN ? ELSE latest_project_title END,
-                 latest_amount = CASE WHEN ? = 1 AND ? != '' THEN ? ELSE latest_amount END,
-                 last_seen_at = ?
-             WHERE buyer_key = ?`
-          )
-          .bind(
-            nextRole,
-            contactEmail,
-            contactEmail,
-            contactPhone,
-            contactPhone,
-            hasContact,
-            mergedTags,
-            isNewItem ? 1 : 0,
-            isNewItem ? addAward : 0,
-            isNewItem ? addDesign : 0,
-            isNewer ? 1 : 0,
-            itemUid,
-            isNewer ? 1 : 0,
-            itemDate,
-            isNewer ? 1 : 0,
-            titleCn || title,
-            isNewer ? 1 : 0,
-            amount,
-            amount,
-            now,
-            buyerKey
-          )
-          .run();
+  // 3. Bulk pre-fetch existing buyers (chunks of 50)
+  const buyerState = new Map();
+  const uniqueBuyerKeys = Array.from(new Set(normalized.map((x) => x.buyerKey).filter(Boolean)));
+  for (let i = 0; i < uniqueBuyerKeys.length; i += 50) {
+    const chunk = uniqueBuyerKeys.slice(i, i + 50);
+    const placeholders = chunk.map(() => "?").join(",");
+    const res = await db
+      .prepare(
+        `SELECT buyer_key, buyer_role, product_tags, latest_project_date FROM intel_buyers WHERE buyer_key IN (${placeholders})`
+      )
+      .bind(...chunk)
+      .all();
+    for (const r of (res && res.results) || []) {
+      if (r && r.buyer_key) {
+        buyerState.set(r.buyer_key, {
+          buyer_role: r.buyer_role || "",
+          product_tags: r.product_tags || "",
+          latest_project_date: r.latest_project_date || "",
+        });
       }
     }
   }
 
+  // 4. Prepare batched item + buyer statements
+  const itemStmts = [];
+  const buyerStmts = [];
+
+  for (const x of normalized) {
+    const isNewItem = !existingItemUids.has(x.itemUid);
+    if (isNewItem) {
+      existingItemUids.add(x.itemUid);
+      itemStmts.push(
+        db
+          .prepare(
+            `INSERT INTO intel_archive_items (
+              item_uid, source_key, cat, cat_label, country_en, country_cn, region, product_tags,
+              title, title_cn, summary, buyer_name, buyer_key, buyer_role,
+              contact_email, contact_phone, has_contact, amount, item_date, deadline, proc_group,
+              source_name, source_url, products_cn, angle_cn, raw_json,
+              first_seen_at, last_seen_at, seen_count
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+          )
+          .bind(
+            x.itemUid,
+            x.sourceKey,
+            x.cat,
+            x.catLabel,
+            x.countryEn,
+            x.countryCn,
+            x.region,
+            x.productTags,
+            x.title,
+            x.titleCn,
+            x.summary,
+            x.buyerName,
+            x.buyerKey,
+            x.buyerRole,
+            x.contactEmail,
+            x.contactPhone,
+            x.hasContact,
+            x.amount,
+            x.itemDate,
+            x.deadline,
+            x.procGroup,
+            x.sourceName,
+            x.sourceUrl,
+            x.productsCn,
+            x.angleCn,
+            x.rawJson,
+            now,
+            now
+          )
+      );
+      insertedNew += 1;
+    } else {
+      itemStmts.push(
+        db
+          .prepare(
+            `UPDATE intel_archive_items
+             SET cat_label = CASE WHEN ? != '' THEN ? ELSE cat_label END,
+                 country_en = ?, country_cn = ?, region = ?, product_tags = ?,
+                 title_cn = CASE WHEN ? != '' THEN ? ELSE title_cn END,
+                 summary = CASE WHEN ? != '' THEN ? ELSE summary END,
+                 contact_email = CASE WHEN ? != '' THEN ? ELSE contact_email END,
+                 contact_phone = CASE WHEN ? != '' THEN ? ELSE contact_phone END,
+                 has_contact = CASE WHEN ? = 1 OR has_contact = 1 THEN 1 ELSE 0 END,
+                 deadline = CASE WHEN ? != '' THEN ? ELSE deadline END,
+                 last_seen_at = ?,
+                 seen_count = seen_count + 1
+             WHERE item_uid = ?`
+          )
+          .bind(
+            x.catLabel,
+            x.catLabel,
+            x.countryEn,
+            x.countryCn,
+            x.region,
+            x.productTags,
+            x.titleCn,
+            x.titleCn,
+            x.summary,
+            x.summary,
+            x.contactEmail,
+            x.contactEmail,
+            x.contactPhone,
+            x.contactPhone,
+            x.hasContact,
+            x.deadline,
+            x.deadline,
+            now,
+            x.itemUid
+          )
+      );
+      updatedExisting += 1;
+    }
+
+    // Aggregate into `intel_buyers` (only increment project/award/design counts when item_uid is brand new!)
+    if (x.buyerKey && x.buyerName) {
+      touchedBuyers.add(x.buyerKey);
+      const existingBuyer = buyerState.get(x.buyerKey);
+      const addAward = x.cat === "award" ? 1 : 0;
+      const addDesign = x.cat === "design" ? 1 : 0;
+      if (!existingBuyer) {
+        buyerState.set(x.buyerKey, {
+          buyer_role: x.buyerRole,
+          product_tags: x.productTags,
+          latest_project_date: x.itemDate,
+        });
+        buyerStmts.push(
+          db
+            .prepare(
+              `INSERT INTO intel_buyers (
+                buyer_key, buyer_name, buyer_role, country_en, country_cn, region,
+                contact_email, contact_phone, has_contact, product_tags,
+                project_count, award_count, design_count,
+                latest_project_uid, latest_project_date, latest_project_title, latest_amount,
+                first_seen_at, last_seen_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .bind(
+              x.buyerKey,
+              x.buyerName,
+              x.buyerRole,
+              x.countryEn,
+              x.countryCn,
+              x.region,
+              x.contactEmail,
+              x.contactPhone,
+              x.hasContact,
+              x.productTags,
+              addAward,
+              addDesign,
+              x.itemUid,
+              x.itemDate,
+              x.titleCn || x.title,
+              x.amount,
+              now,
+              now
+            )
+        );
+      } else {
+        const mergedTags = mergeTagCsv(existingBuyer.product_tags, x.productTags);
+        const isNewer = x.itemDate && (!existingBuyer.latest_project_date || x.itemDate >= existingBuyer.latest_project_date);
+        const nextRole =
+          x.buyerRole === "awarded_contractor" || existingBuyer.buyer_role === "awarded_contractor"
+            ? "awarded_contractor"
+            : x.buyerRole === "design_institute" || existingBuyer.buyer_role === "design_institute"
+              ? "design_institute"
+              : existingBuyer.buyer_role || x.buyerRole;
+        buyerState.set(x.buyerKey, {
+          buyer_role: nextRole,
+          product_tags: mergedTags,
+          latest_project_date: isNewer ? x.itemDate : existingBuyer.latest_project_date,
+        });
+        buyerStmts.push(
+          db
+            .prepare(
+              `UPDATE intel_buyers
+               SET buyer_role = ?,
+                   contact_email = CASE WHEN ? != '' THEN ? ELSE contact_email END,
+                   contact_phone = CASE WHEN ? != '' THEN ? ELSE contact_phone END,
+                   has_contact = CASE WHEN ? = 1 OR has_contact = 1 THEN 1 ELSE 0 END,
+                   product_tags = ?,
+                   project_count = project_count + ?,
+                   award_count = award_count + ?,
+                   design_count = design_count + ?,
+                   latest_project_uid = CASE WHEN ? = 1 THEN ? ELSE latest_project_uid END,
+                   latest_project_date = CASE WHEN ? = 1 THEN ? ELSE latest_project_date END,
+                   latest_project_title = CASE WHEN ? = 1 THEN ? ELSE latest_project_title END,
+                   latest_amount = CASE WHEN ? = 1 AND ? != '' THEN ? ELSE latest_amount END,
+                   last_seen_at = ?
+               WHERE buyer_key = ?`
+            )
+            .bind(
+              nextRole,
+              x.contactEmail,
+              x.contactEmail,
+              x.contactPhone,
+              x.contactPhone,
+              x.hasContact,
+              mergedTags,
+              isNewItem ? 1 : 0,
+              isNewItem ? addAward : 0,
+              isNewItem ? addDesign : 0,
+              isNewer ? 1 : 0,
+              x.itemUid,
+              isNewer ? 1 : 0,
+              x.itemDate,
+              isNewer ? 1 : 0,
+              x.titleCn || x.title,
+              isNewer ? 1 : 0,
+              x.amount,
+              x.amount,
+              now,
+              x.buyerKey
+            )
+        );
+      }
+    }
+  }
+
+  await runStatementsInBatches(db, itemStmts, 40);
+  await runStatementsInBatches(db, buyerStmts, 40);
+
   const totItemsRow = await db.prepare("SELECT COUNT(*) AS cnt FROM intel_archive_items").first();
   const totBuyersRow = await db.prepare("SELECT COUNT(*) AS cnt FROM intel_buyers").first();
   return {
-    ingested: items.length,
+    ingested: normalized.length,
     insertedNew,
     updatedExisting,
     buyersTouched: touchedBuyers.size,
