@@ -442,7 +442,7 @@ PRODUCT_RULES = [
         "mining slurry pumps, high-pressure valves, wear-resistant pipes & mining cables",
     ),
     (
-        r"power|energy|solar|photovoltaic|wind|grid|substation|electric|transmission|battery|generator|electricity|transformer|switchgear|electrification|solaire|电力|电站|光伏|电网|储能",
+        r"power|energy|solar|photovoltaic|wind|grid|substation|electric|transmission|battery|generator|electricity|transformer|switchgear|electrification|solaire|电力|电站|电厂|光伏|电网|储能",
         "电力电缆、配电变压器、开关柜 & 柴油发电机组",
         "power cables, distribution transformers, switchgear & backup diesel generators",
     ),
@@ -457,7 +457,7 @@ PRODUCT_RULES = [
         "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
     ),
     (
-        r"steel|warehouse|factory|industrial park|manufacturing|roof|structural|cyclone|typhoon|hurricane|earthquake|reconstruction|shelter|acero|钢结构|厂房|工业园|建材",
+        r"steel|warehouse|factory|industrial park|manufacturing|roof|structural|cyclone|typhoon|hurricane|earthquake|reconstruction|shelter|acero|钢结构|厂房|工厂|工业园|建材",
         "钢结构厂房、彩钢瓦、高强紧固件 & 厂房机电",
         "prefabricated steel structures, structural fasteners & factory MEP equipment",
     ),
@@ -772,7 +772,8 @@ def fetch_gdacs():
             pw_neg_re = re.compile(
                 r"\b(no\s+load\s*shedding|load\s*shedding[\s-]*free|without\s+load\s*shedding|"
                 r"celebrat\w+|anniversary|ends?\s+blackout|no\s+blackout|zero\s+load\s*shedding|"
-                r"movie|film|album|concert|game|sports|soccer|football|cricket)\b",
+                r"expert\s+explains|summer\s+202[789]|could\s+face|"
+                r"movie|film|album|concert|game|sports|soccer|football|cricket)\b|^will\s+",
                 re.I,
             )
             pw_cnt = 0
@@ -955,6 +956,7 @@ WB_EXCLUDE_KW = re.compile(
     r"telecom|broadband|fiber\s+optic|furniture|mobilier|stationery|office\s+suppl|office\s+equipment|fournitures?\s+de\s+bureau|bureautique|photocopier|toner|"
     r"sedan|suv|pick[\s-]*up\s+vehicle|passenger\s+vehicle|ambulance|motorcycle|"
     r"medical|hospital|pharmaceut|vaccine|clinical|laboratory|laboratoire|microscope|reagent|diagnostic|"
+    r"minist[èe]re\s+de\s+la\s+sant[ée]|sant[ée]\s+publique|reproduction\s+des\s+supports|\bsnis\b|imprimerie|"
     r"household\s+appliance|air\s+conditioner|climatiseur|refrigerator|television|audio[\s-]*visual|"
     r"school\s+book|textbook|literacy|higher\s+education|curriculum|scholarship|nutrition|"
     r"film|animation|public\s+relations|communication|supports?\s+de\s+communication|recruitment|study\s+tour|"
@@ -1623,11 +1625,15 @@ def fetch_news_rss():
         c_amt = re.sub(r"[^0-9.]", "", str(cand.get("amount") or ""))
         is_dup = False
         for kept in deduped:
-            # Only compare stories within 4 days of each other
-            if abs(int(cand.get("ageDays") or 0) - int(kept.get("ageDays") or 0)) > 4:
+            same_named_country = (
+                cand.get("country") == kept.get("country")
+                and cand.get("country") not in ("", "Global")
+            )
+            max_day_gap = 7 if same_named_country else 4
+            if abs(int(cand.get("ageDays") or 0) - int(kept.get("ageDays") or 0)) > max_day_gap:
                 continue
             same_or_global = (
-                cand.get("country") == kept.get("country")
+                same_named_country
                 or cand.get("country") == "Global"
                 or kept.get("country") == "Global"
             )
@@ -1636,7 +1642,12 @@ def fetch_news_rss():
             k_toks = _sig_tokens(kept)
             overlap = len(c_toks & k_toks)
             k_amt = re.sub(r"[^0-9.]", "", str(kept.get("amount") or ""))
-            if (c_amt and c_amt == k_amt and overlap >= 2) or (overlap >= 4 and overlap / max(1, min(len(c_toks), len(k_toks))) >= 0.55):
+            min_len = max(1, min(len(c_toks), len(k_toks)))
+            if (
+                (c_amt and c_amt == k_amt and overlap >= 2)
+                or (overlap >= 4 and overlap / min_len >= 0.55)
+                or (same_named_country and overlap >= 3 and overlap / min_len >= 0.5)
+            ):
                 is_dup = True
                 break
         if not is_dup:
@@ -1670,9 +1681,15 @@ def enrich_with_gemini(items, prev_items=None):
             if not matched and it.get("url") and it.get("title"):
                 matched = prev_by_key.get(("ut", it["url"], it["title"]))
             if matched:
+                # Invalidate stale cached titleCn if country was corrected (e.g., Global -> India/Azerbaijan)
+                cached_title_cn = clean_text(matched.get("titleCn") or "").replace("！", "")
+                country_changed = bool(it.get("country") and matched.get("country") and it.get("country") != matched.get("country"))
+                stale_global_cn = bool(it.get("country") and it.get("country") != "Global" and "全球新兴市场" in cached_title_cn)
+                if country_changed or stale_global_cn:
+                    continue
                 copied_fields = []
-                if "titleCn" in (matched.get("aiFields") or []) and matched.get("titleCn"):
-                    it["titleCn"] = clean_text(matched["titleCn"]).replace("！", "")
+                if "titleCn" in (matched.get("aiFields") or []) and cached_title_cn:
+                    it["titleCn"] = cached_title_cn
                     copied_fields.append("titleCn")
                 if it.get("cat") not in ("loan", "award") and "angleCn" in (matched.get("aiFields") or []) and matched.get("angleCn"):
                     it["angleCn"] = clean_text(matched["angleCn"]).replace("！", "，").replace("实盘", "").strip("， ")
@@ -1699,7 +1716,7 @@ def enrich_with_gemini(items, prev_items=None):
             if cat_prio == "weather" and it.get("hazardType") != "PW":
                 continue
             zh_chars = len(re.findall(r"[\u4e00-\u9fff]", it["title"]))
-            if zh_chars < 6 and len(targets) < 48:
+            if zh_chars < 6 and len(targets) < 64:
                 targets.append({
                     "i": idx,
                     "cat": it["cat"],
