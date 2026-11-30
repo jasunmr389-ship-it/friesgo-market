@@ -501,12 +501,31 @@ function stripEmoji(s) {
 export function buildFrozenEditionPayload({ feed, publicUrl, editionId, slot = "morning_0725", editionRevision = 1 }) {
   const items = Array.isArray(feed && feed.items) ? feed.items : [];
   const stats = (feed && feed.stats) || { total: items.length, award: 0, loan: 0, news: 0, weather: 0 };
-  const awards = items.filter((x) => x && x.cat === "award");
-  const loans = items.filter((x) => x && x.cat === "loan");
-  const news = items.filter((x) => x && x.cat === "news");
+  const todayBjt = String((feed && feed.updatedDate) || toBeijingParts(new Date()).dateStr);
+  const awards = items
+    .filter((x) => x && x.cat === "award")
+    .sort((a, b) =>
+      String(b.awardDate || b.date || "").localeCompare(String(a.awardDate || a.date || "")) ||
+      String(b.id || "").localeCompare(String(a.id || ""))
+    );
+  const loans = items
+    .filter((x) => x && x.cat === "loan" && (!x.deadline || String(x.deadline).slice(0, 10) >= todayBjt))
+    .sort((a, b) => {
+      const ha = a.deadline ? 0 : 1;
+      const hb = b.deadline ? 0 : 1;
+      if (ha !== hb) return ha - hb;
+      return String(a.deadline || "9999-99-99").localeCompare(String(b.deadline || "9999-99-99")) ||
+        String(a.id || "").localeCompare(String(b.id || ""));
+    });
+  const news = items
+    .filter((x) => x && x.cat === "news")
+    .sort((a, b) =>
+      String(b.date || "").localeCompare(String(a.date || "")) ||
+      String(b.id || "").localeCompare(String(a.id || ""))
+    );
   const weathers = items.filter((x) => x && x.cat === "weather");
   const ordered = [...awards, ...loans, ...news, ...weathers];
-  const primaryId = ordered[0] && ordered[0].id ? String(ordered[0].id) : "";
+  const primaryId = ordered[0] && ordered[0].id ? String(ordered[0].id) : (items[0] && items[0].id ? String(items[0].id) : "");
   const base = String(publicUrl || "https://jasunmr389-ship-it.github.io/friesgo-market").replace(/\/+$/, "");
 
   const params = new URLSearchParams();

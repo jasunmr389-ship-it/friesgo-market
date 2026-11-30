@@ -542,7 +542,7 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
   <aside class="sidebar" aria-label="主导航">
     <div class="sb-head">
       <div class="brand-box" id="brandHome" title="回到今日工作台">
-        <img class="logo js-logo" alt="FriesGo Global logo">
+        <img class="logo js-logo" src="favicon.png?v=3" alt="FriesGo Global logo">
         <div style="min-width:0">
           <div class="brand-name">FriesGo Global</div>
           <div class="brand-sub">工业品外贸工作台</div>
@@ -710,7 +710,7 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
     <div class="meta-strip">
       <span class="meta-pill">宏观大盘：UN Comtrade 2025（117 国）+ 76 国 2026 月度 YTD</span>
       <span class="meta-pill">中国海关总署：2026.01–10 机电出口</span>
-      <span class="meta-pill">合规核查：2026-11-24</span>
+      <span class="meta-pill" id="policyCheckedBadge">合规核查：2026-11-25</span>
       <button class="pill" id="btnJumpCompare" type="button" style="min-height:28px;padding:2px 10px;font-size:12px">⚖️ 查看国家并排对比 (<span id="cmpCountInline">0</span>)</button>
     </div>
     <div class="stats">
@@ -2666,8 +2666,8 @@ Best regards,
 </div>
 
 <footer>
-  <img class="js-logo" alt="FriesGo Global">
-  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" style="padding:1px 6px;font-size:10.5px;margin-left:4px">v2.1-m2a · Schema v2</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
+  <img class="js-logo" src="favicon.png?v=3" alt="FriesGo Global">
+  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">v3.1 · Cloud Schema v6</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
 </footer>
   </main>
 </div>
@@ -3168,6 +3168,13 @@ var STEEL = {"United States":{"y":2025,"t":63446.7,"full":71327.9,"raw":7881.3,"
 
   function markPolicies(root){
     var mp = getPolicyMap(), cnt = 0;
+    var latestChecked = "";
+    Object.keys(mp).forEach(function(k){
+      var c = mp[k] && mp[k].checked ? String(mp[k].checked).slice(0, 10) : "";
+      if(c && c > latestChecked) latestChecked = c;
+    });
+    var chkBadge = document.getElementById("policyCheckedBadge");
+    if(chkBadge && latestChecked) chkBadge.textContent = "合规核查：" + latestChecked;
     (root || document).querySelectorAll("[data-policy]").forEach(function(el){
       if(el.querySelector(".fg-policy-tag")) return;
       var id = el.getAttribute("data-policy");
@@ -11533,13 +11540,24 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       if(typeof window.renderWeatherBoard === "function") window.renderWeatherBoard();
       return;
     }
+    if(activeHighlightId){
+      var pinIdx = -1;
+      for(var pi = 0; pi < list.length; pi++){
+        if(list[pi] && String(list[pi].id || "") === activeHighlightId){ pinIdx = pi; break; }
+      }
+      if(pinIdx > 0){
+        list = [list[pinIdx]].concat(list.slice(0, pinIdx), list.slice(pinIdx + 1));
+      }
+    }
     var visible = rfShowAll ? list : list.slice(0, 10);
     grid.innerHTML = visible.map(function(x, idx){
       var cls = "radar-card";
       if(x.cat === "weather" && (x.severity === "Red" || x.severity === "Orange")) cls += " rc-red";
       else if(x.cat === "loan" || x.cat === "award") cls += " rc-loan";
-      if(activeHighlightId && x.id === activeHighlightId) cls += " rc-highlight";
-      var sevBadge = '<span class="'+(x.severity==="Red"?"comp-tag comp-red":((x.cat==="loan"||x.cat==="award")?"fta-tag":"action-tag"))+'" style="margin-left:0">'+esc(radarKindLabel(x))+'</span>';
+      var isDeepTarget = Boolean(activeHighlightId && x.id === activeHighlightId);
+      if(isDeepTarget) cls += " rc-highlight";
+      var deepBadge = isDeepTarget ? '<span class="action-tag" style="margin-left:0;background:var(--orange);color:#fff">🎯 早报直达</span>' : '';
+      var sevBadge = deepBadge + '<span class="'+(x.severity==="Red"?"comp-tag comp-red":((x.cat==="loan"||x.cat==="award")?"fta-tag":"action-tag"))+'" style="margin-left:0">'+esc(radarKindLabel(x))+'</span>';
       var cwBadge = ((x.cat === "loan" || x.cat === "award") && x.procGroup === "CW") ? '<span class="meta-pill" style="padding:1px 7px">土建总包</span>' : '';
       var repBadge = radarRepostedTag(x);
       var dlBadge = window.FG_FRESH ? window.FG_FRESH.deadlineTag(x) : "";
@@ -11692,20 +11710,36 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     }
     if(foundIdx >= 10) rfShowAll = true;
     activeHighlightId = rid;
+    window._fgDeepLinkOpenedAt = Date.now();
     renderFeed();
-    setTimeout(function(){
+    function scrollDeepCardIntoView(targetId, forceNow){
       var grid = document.getElementById("radarFeedGrid");
       var card = null;
       if(grid){
         var cards = grid.querySelectorAll(".radar-card[data-radar-id]");
         for(var k = 0; k < cards.length; k++){
-          if(cards[k].getAttribute("data-radar-id") === rid){ card = cards[k]; break; }
+          if(cards[k].getAttribute("data-radar-id") === targetId){ card = cards[k]; break; }
         }
       }
-      if(card && typeof card.scrollIntoView === "function"){
-        card.scrollIntoView({ behavior: "smooth", block: "center" });
+      if(!card) return;
+      var rect = card.getBoundingClientRect();
+      var topPad = window.innerWidth <= 900 ? 116 : 92;
+      if(!forceNow && rect.top >= topPad - 12 && rect.top <= Math.max(topPad + 80, window.innerHeight * 0.45)){
+        return;
       }
-    }, 80);
+      var targetY = Math.max(0, Math.round(rect.top + window.scrollY - topPad));
+      if(typeof window.scrollTo === "function"){
+        window.scrollTo({ top: targetY, behavior: "auto" });
+      } else if(typeof card.scrollIntoView === "function"){
+        card.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+    }
+    window._scrollRadarDeepCard = scrollDeepCardIntoView;
+    if(typeof requestAnimationFrame === "function"){
+      requestAnimationFrame(function(){ scrollDeepCardIntoView(rid, true); });
+    }
+    setTimeout(function(){ scrollDeepCardIntoView(rid, false); }, 180);
+    setTimeout(function(){ scrollDeepCardIntoView(rid, false); }, 520);
     showToast("已直达早报推荐商机卡片");
     return true;
   };
@@ -11731,6 +11765,8 @@ window.FG_CORE.safeInit("RadarFeed", function(){
             var retryId = pendingDeepLinkId;
             pendingDeepLinkId = "";
             window.openRadarDeepLink(retryId);
+          } else if(activeHighlightId && window._fgDeepLinkOpenedAt && (Date.now() - window._fgDeepLinkOpenedAt) < 8000 && typeof window._scrollRadarDeepCard === "function"){
+            window._scrollRadarDeepCard(activeHighlightId, false);
           }
           if(notify) showToast("已刷新最新商机情报（共 " + feedData.items.length + " 条有效商机）");
         } else {
@@ -11749,6 +11785,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     var dlBanner = document.getElementById("rfDeepLinkBanner");
     if(dlBanner && !dlBanner.hidden){ dlBanner.hidden = true; dlBanner.innerHTML = ""; }
     pendingDeepLinkId = "";
+    activeHighlightId = "";
   }
   document.getElementById("rfCatPills").addEventListener("click", function(e){
     var b = e.target.closest("button[data-rfcat]"); if(!b) return;
