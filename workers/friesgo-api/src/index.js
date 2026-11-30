@@ -8,6 +8,7 @@ import { handleCompanyRoutes } from "./routes/companies.js";
 import { handleEventRoutes } from "./routes/events.js";
 import { handleFeedbackRoutes } from "./routes/feedback.js";
 import { handleGmapsRoutes } from "./routes/gmaps.js";
+import { handleIntelWarehouseRoutes } from "./routes/intel_warehouse.js";
 import { handleLockRoutes } from "./routes/locks.js";
 import { handleMigrateRoutes } from "./routes/migrate.js";
 import { handleOpsInternalRoutes } from "./routes/ops_internal.js";
@@ -43,6 +44,11 @@ export default {
     // Isolated Internal OPS routes (V21-P02 / V21-P05): backed strictly by OPS_DB, independent of business DB restores
     if (url.pathname.startsWith("/api/internal/ops/")) {
       return handleOpsInternalRoutes(request, env, cors, url);
+    }
+
+    // Internal Intel Warehouse daily auto-ingest route (protected by X-OPS-Service-Token)
+    if (url.pathname === "/api/internal/intel/ingest") {
+      return handleIntelWarehouseRoutes(request, env, cors, url);
     }
 
     // Public health endpoint (exposes zero secrets/private data; actively verifies DB schema & maintenance gate)
@@ -87,11 +93,13 @@ export default {
           ok: ready,
           service: "friesgo-api",
           version:
-            schemaProbe.schemaVersion >= 6 && v3Enabled
-              ? "v3.1"
-              : schemaProbe.schemaVersion >= 4 && v3Enabled
-                ? "v3.0-slice1"
-                : "v2.1-m2a",
+            schemaProbe.schemaVersion >= 7 && v3Enabled
+              ? "v3.2"
+              : schemaProbe.schemaVersion >= 6 && v3Enabled
+                ? "v3.1"
+                : schemaProbe.schemaVersion >= 4 && v3Enabled
+                  ? "v3.0-slice1"
+                  : "v2.1-m2a",
           v3Slice1Enabled: v3Enabled,
           v31AiAssistEnabled,
           opsDbBound: Boolean(env && env.OPS_DB),
@@ -154,6 +162,7 @@ export default {
       const handlers = [
         ...(v3Enabled ? [handlePublicIntakeRoutes] : []),
         handleAuthRoutes,
+        handleIntelWarehouseRoutes,
         ...(v3Enabled ? [handleV3WorkspaceRoutes] : []),
         handleAdminRoutes,
         handleCompanyRoutes,

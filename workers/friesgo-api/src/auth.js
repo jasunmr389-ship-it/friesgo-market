@@ -306,7 +306,17 @@ export async function probeSchemaHealth(db, env = null) {
       }
     }
 
-    const expectedVersion = v6Detected ? 6 : v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
+    const v7Detected =
+      tableSet.has("intel_archive_items") ||
+      tableSet.has("intel_buyers");
+    const missingV7 = [];
+    if (v7Detected && v6Detected && v5Detected && v4Present) {
+      for (const t of ["intel_archive_items", "intel_buyers"]) {
+        if (!tableSet.has(t)) missingV7.push(t);
+      }
+    }
+
+    const expectedVersion = v7Detected ? 7 : v6Detected ? 6 : v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
     let detectedVersion = 1;
     if (!missingV2.length) {
       detectedVersion = 2;
@@ -316,7 +326,10 @@ export async function probeSchemaHealth(db, env = null) {
           detectedVersion = 4;
           if (v5Detected && !missingV5.length) {
             detectedVersion = 5;
-            if (v6Detected && !missingV6.length) detectedVersion = 6;
+            if (v6Detected && !missingV6.length) {
+              detectedVersion = 6;
+              if (v7Detected && !missingV7.length) detectedVersion = 7;
+            }
           }
         }
       }
@@ -328,6 +341,7 @@ export async function probeSchemaHealth(db, env = null) {
       ...(v4Present ? missingV4 : []),
       ...(v5Detected ? missingV5 : []),
       ...(v6Detected ? missingV6 : []),
+      ...(v7Detected ? missingV7 : []),
     ];
     return {
       schemaVersion: detectedVersion,
