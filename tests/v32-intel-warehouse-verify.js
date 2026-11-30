@@ -275,11 +275,54 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
 
   const compRow = sqlite.prepare("SELECT * FROM companies WHERE id = ?").get(claim1.data.companyId);
   assert.equal(compRow.canonical_name, "TASHKENT ENGINEERING DESIGN INSTITUTE");
+  assert.equal(compRow.website_domain, "tedi.uz");
   const ctRow = sqlite.prepare("SELECT * FROM company_contacts WHERE company_id = ?").get(claim1.data.companyId);
   assert.equal(ctRow.email, "chief.design@tedi.uz");
-  console.log("PASS V3.2-4: 1-click CRM claim into companies + company_contacts & duplicate guard verified");
 
-  // 6. Verify js/fg-channels.js global country IM/social & local portal router
+  // 5b. Hygiene guard: garbage buyer names ("西非首单", "挪威") must NOT enter intel_buyers; public email domain (gmail.com) must NOT become website_domain on claim; malformed UID -> 400
+  const ingHygiene = await callApi(worker, env, "POST", "/api/internal/intel/ingest", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN, "X-OPS-Env": "staging" },
+    body: {
+      feed: {
+        updatedDate: "2026-12-01",
+        items: [
+          {
+            id: "news_noise_1",
+            cat: "news",
+            country: "Nigeria",
+            countryCn: "尼日利亚",
+            region: "非洲",
+            title: "西非首单落地",
+            entity: "西非首单",
+            url: "https://example.com/noise1",
+          },
+          {
+            id: "wb_OP9999",
+            cat: "loan",
+            country: "Cote d'Ivoire",
+            countryCn: "科特迪瓦",
+            region: "非洲",
+            title: "Urban Drainage Works",
+            entity: "ABIDJAN DRAINAGE UNIT",
+            contactEmail: "procurement.unit@gmail.com",
+            url: "https://projects.worldbank.org/en/projects-operations/procurement-detail/OP9999",
+          },
+        ],
+      },
+    },
+  });
+  assert.equal(ingHygiene.status, 200);
+  const badBuyerRow = sqlite.prepare("SELECT * FROM intel_buyers WHERE buyer_name IN ('西非首单', '挪威')").get();
+  assert.equal(badBuyerRow, undefined, "Garbage headline slogans/countries must never pollute intel_buyers");
+  const claimGmail = await callApi(worker, env, "POST", "/api/intel/items/wb_OP9999/claim", { token: adminToken });
+  assert.equal(claimGmail.status, 201);
+  const gmailComp = sqlite.prepare("SELECT website_domain FROM companies WHERE id = ?").get(claimGmail.data.companyId);
+  assert.equal(gmailComp.website_domain, "", "Public email domains like gmail.com must NEVER be saved as companies.website_domain");
+  const badUidRes = await callApi(worker, env, "POST", "/api/intel/items/%E0%A4%A/claim", { token: adminToken });
+  assert.equal(badUidRes.status, 400, "Malformed percent-encoding in item UID must return 400 instead of 500");
+  console.log("PASS V3.2-4: 1-click CRM claim, duplicate guard, public email domain isolation, garbage buyer filter & malformed UID 400 verified");
+
+  // 6. Verify js/fg-channels.js global country IM/social & local portal router (EN + CN lookup)
   const sandbox = { window: {} };
   sandbox.window = sandbox;
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js/fg-channels.js"), "utf8"), sandbox);
@@ -287,12 +330,35 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
   assert.ok(ch && typeof ch.getCountryChannel === "function");
   assert.equal(ch.getCountryChannel("Kazakhstan", "中亚").primaryIm, "Telegram");
   assert.equal(ch.getCountryChannel("Vietnam", "东南亚").primaryIm, "Zalo");
+  assert.equal(ch.getCountryChannel("越南", "东南亚").primaryIm, "Zalo", "Chinese country lookup must resolve Vietnam -> Zalo");
+  assert.equal(ch.getCountryChannel("乌克兰", "欧洲").primaryIm, "Telegram / Viber");
   assert.equal(ch.getCountryChannel("Thailand", "东南亚").primaryIm, "LINE");
   assert.equal(ch.getCountryChannel("Saudi Arabia", "中东").primaryIm, "WhatsApp");
   assert.ok(ch.getCountryChannel("Germany", "欧洲").primaryIm.includes("LinkedIn"));
   assert.equal(ch.getCountryChannel("Tajikistan", "中亚").primaryIm, "Telegram", "Central Asia regional fallback must return Telegram");
   assert.ok(ch.listAllPortals().length >= 18);
-  console.log("PASS V3.2-5: Global country social/IM & local portal router (Telegram/Zalo/LINE/WhatsApp/LinkedIn + 22 portals) verified");
+
+  // 7. Verify morning brief stats math parity includes 设计院 when design > 0
+  const { buildFrozenEditionPayload } = await import(pathToFileURL(path.join(ROOT, "workers/shared/ops_ledger.js")).href);
+  const frozen = buildFrozenEditionPayload({
+    editionId: "2026-12-01:morning_0725",
+    slot: "morning_0725",
+    editionRevision: 1,
+    siteBase: "https://jasunmr389-ship-it.github.io/friesgo-market",
+    feed: {
+      updatedDate: "2026-12-01",
+      updatedCn: "2026-12-01 07:00 北京时间",
+      stats: { total: 15, award: 4, design: 2, loan: 3, news: 5, weather: 1 },
+      sourcesStatus: {},
+      items: [],
+    },
+  });
+  assert.equal(
+    frozen.templateData.stats.value,
+    "共15条（中标4｜设计院2｜招标3｜扩产5｜灾害1）",
+    "Morning brief stats line must include 设计院 count so parts sum to total"
+  );
+  console.log("PASS V3.2-5: Global country social/IM router (EN+CN + 33 countries + 22 portals) & brief stats parity verified");
 
   console.log("\n✅ ALL V3.2 INTEL WAREHOUSE, BUYER AGGREGATION & COUNTRY CHANNEL GATES PASSED!");
 })().catch((err) => {

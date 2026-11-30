@@ -1944,22 +1944,48 @@ async function main() {
     {
       let barrierExpected = 0;
       let barrierWaiters = [];
+      let barrierStaggerMs = 0;
+      let barrierCountListeners = [];
       let failNextBatchLastStmt = false;
       let txChain = Promise.resolve();
 
-      const setReadBarrier = (n) => {
+      const setReadBarrier = (n, opts = {}) => {
         barrierExpected = n;
         barrierWaiters = [];
+        barrierStaggerMs = Number(opts.staggerMs || 0);
+        barrierCountListeners = [];
       };
+      const waitBarrierArrived = (count) =>
+        new Promise((resolve) => {
+          if (barrierWaiters.length >= count) return resolve();
+          barrierCountListeners.push({ count, resolve });
+        });
       const maybeHitBarrier = async (sql) => {
         if (barrierExpected > 0 && /FROM\s+discovery_task_efforts\s+WHERE/i.test(sql)) {
           await new Promise((resolve) => {
             barrierWaiters.push(resolve);
-            if (barrierWaiters.length >= barrierExpected) {
+            const curLen = barrierWaiters.length;
+            barrierCountListeners = barrierCountListeners.filter((l) => {
+              if (curLen >= l.count) {
+                l.resolve();
+                return false;
+              }
+              return true;
+            });
+            if (curLen >= barrierExpected) {
               barrierExpected = 0;
               const ws = barrierWaiters;
+              const stagger = barrierStaggerMs;
               barrierWaiters = [];
-              setImmediate(() => ws.forEach((fn) => fn()));
+              barrierStaggerMs = 0;
+              if (stagger > 0 && ws.length >= 2) {
+                setImmediate(() => {
+                  ws[0]();
+                  setTimeout(() => ws.slice(1).forEach((fn) => fn()), stagger);
+                });
+              } else {
+                setImmediate(() => ws.forEach((fn) => fn()));
+              }
             }
           });
         }
@@ -2076,11 +2102,11 @@ async function main() {
         token: adminToken, orgId: "org_friesgo_main",
         body: { platform: "facebook", acquisition_mode: "manual_discovery", title: "TEST I01 Effort vs Absolute PATCH", country_scope: "Indonesia", hours_logged_tenths: 100, actual_spend_minor: 100, spend_currency: "USD", occurred_at: "2026-08-01" },
       })).data.task.id;
-      setReadBarrier(2);
-      const [pEff, pAbs] = await Promise.all([
-        callApi(worker, i01Env, "POST", `/api/v3/acq/tasks/${tPatchRace}/efforts`, { token: adminToken, orgId: "org_friesgo_main", body: { occurred_at: "2026-08-02", hours_delta_tenths: 10, entry_type: "log" } }),
-        callApi(worker, i01Env, "PATCH", `/api/v3/acq/tasks/${tPatchRace}`, { token: adminToken, orgId: "org_friesgo_main", body: { hours_logged_tenths: 150, occurred_at: "2026-08-03" } }),
-      ]);
+      setReadBarrier(2, { staggerMs: 10 });
+      const pEffPromise = callApi(worker, i01Env, "POST", `/api/v3/acq/tasks/${tPatchRace}/efforts`, { token: adminToken, orgId: "org_friesgo_main", body: { occurred_at: "2026-08-02", hours_delta_tenths: 10, entry_type: "log" } });
+      await waitBarrierArrived(1);
+      const pAbsPromise = callApi(worker, i01Env, "PATCH", `/api/v3/acq/tasks/${tPatchRace}`, { token: adminToken, orgId: "org_friesgo_main", body: { hours_logged_tenths: 150, occurred_at: "2026-08-03" } });
+      const [pEff, pAbs] = await Promise.all([pEffPromise, pAbsPromise]);
       assert.equal(pEff.status, 201);
       assert.equal(pAbs.status, 409, "I01-4: Stale absolute PATCH must return 409 TASK_EFFORT_CONFLICT instead of clobbering concurrent effort");
       assert.equal(pAbs.data.code, "TASK_EFFORT_CONFLICT");

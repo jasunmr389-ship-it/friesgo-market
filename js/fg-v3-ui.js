@@ -146,7 +146,7 @@
       '<div class="fg-modal-dialog v3-dialog">' +
       '  <div class="v3-head">' +
       '    <div style="min-width:0;flex:1 1 240px">' +
-      '      <h3>🤝 社媒需求发现 · 来源比较与伙伴协作中心 (V3.1)</h3>' +
+      '      <h3>🤝 社媒需求发现 · 来源比较与伙伴协作中心 (V3.2)</h3>' +
       '      <div style="font-size:12px;color:var(--muted)">首轮平台：Facebook · Instagram · LinkedIn（人工工作流·官方API未接入）｜YouTube 列为后续候选</div>' +
       '    </div>' +
       '    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +

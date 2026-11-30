@@ -32,6 +32,7 @@
 
   var COUNTRY_PROFILES = {
     "Kazakhstan": {
+      countryCn: "哈萨克斯坦",
       primaryIm: "Telegram",
       secondaryIm: "WhatsApp",
       social: ["Telegram 工程/采购群", "Instagram", "LinkedIn"],
@@ -41,6 +42,7 @@
       pitchTip: "中亚热力管网、泵阀、电缆与钢构极活跃；用俄语短句+参数表直发 Telegram，回复率远高于英文邮件。",
     },
     "Uzbekistan": {
+      countryCn: "乌兹别克斯坦",
       primaryIm: "Telegram",
       secondaryIm: "WhatsApp",
       social: ["Telegram 行业频道/群", "Instagram", "Facebook"],
@@ -50,6 +52,7 @@
       pitchTip: "乌兹别克几乎全民办公用 Telegram；优先围绕电力光伏、市政供热与工业园新建厂切入。",
     },
     "Kyrgyz Republic": {
+      countryCn: "吉尔吉斯斯坦",
       primaryIm: "Telegram",
       secondaryIm: "WhatsApp",
       social: ["Telegram", "Instagram"],
@@ -58,7 +61,38 @@
       outreachLang: "俄语 / 英文",
       pitchTip: "重点跟踪 EBRD/ADB/世行水利防洪与冬季热力改造项目，直接用俄语联系承包商 Telegram/WhatsApp。",
     },
+    "Russia": {
+      countryCn: "俄罗斯",
+      primaryIm: "Telegram",
+      secondaryIm: "WhatsApp / Yandex 邮件",
+      social: ["Telegram 工业/采购频道", "VK", "Yandex"],
+      portals: [PORTALS.yandex, PORTALS.gis2],
+      workWeek: "周一–周五",
+      outreachLang: "俄语",
+      pitchTip: "用 2GIS/Yandex 查本地工厂与热力/泵阀代理商，俄语短句发 Telegram 破冰，出运前务必核查收汇与制裁清单合规。",
+    },
+    "Azerbaijan": {
+      countryCn: "阿塞拜疆",
+      primaryIm: "WhatsApp / Telegram",
+      secondaryIm: "LinkedIn",
+      social: ["WhatsApp", "Telegram", "Instagram", "LinkedIn"],
+      portals: [PORTALS.ebrd, PORTALS.adb, PORTALS.wb],
+      workWeek: "周一–周五",
+      outreachLang: "俄语 / 英文 / 土耳其语",
+      pitchTip: "里海油气、海水淡化与电力基建密集（ADB/EBRD 活跃），俄语或英文直发 WhatsApp/Telegram 响应快。",
+    },
+    "Ukraine": {
+      countryCn: "乌克兰",
+      primaryIm: "Telegram / Viber",
+      secondaryIm: "WhatsApp / 邮件",
+      social: ["Telegram", "Viber", "LinkedIn"],
+      portals: [PORTALS.ebrd, PORTALS.wb, PORTALS.europages],
+      workWeek: "周一–周五",
+      outreachLang: "英文 / 乌克兰语 / 俄语",
+      pitchTip: "EBRD 区域供热（District Heating）、电网抢修与水务重建资金密集；注意物流与收款风控。",
+    },
     "Vietnam": {
+      countryCn: "越南",
       primaryIm: "Zalo",
       secondaryIm: "WhatsApp",
       social: ["Facebook 工业/工程群", "Zalo", "LinkedIn"],
@@ -68,6 +102,7 @@
       pitchTip: "拿到越南手机号先搜 Zalo；结合 Form E / RCEP 零关税优势，发越英双语简短报价与交期。",
     },
     "Thailand": {
+      countryCn: "泰国",
       primaryIm: "LINE",
       secondaryIm: "WhatsApp / 邮件",
       social: ["LINE", "Facebook", "LinkedIn"],
@@ -77,6 +112,7 @@
       pitchTip: "追踪泰国 BOI 批复新建厂名单，加 LINE 发礼貌开场+产品目录 PDF，重视 TIS 标准与售后响应。",
     },
     "Indonesia": {
+      countryCn: "印度尼西亚",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件",
       social: ["WhatsApp", "LinkedIn", "Instagram", "Facebook"],
@@ -86,6 +122,7 @@
       pitchTip: "印尼工厂/总包极高频用 WhatsApp；首条消息简短说明工厂现货/SNI认证配合能力+附实拍短图。",
     },
     "Malaysia": {
+      countryCn: "马来西亚",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件",
       social: ["WhatsApp", "LinkedIn", "Facebook"],
@@ -95,6 +132,7 @@
       pitchTip: "马来大量工程总包与五金批发商为华人背景，CIDB 注册承包商名录精准度极高，可直接 WA 沟通。",
     },
     "Philippines": {
+      countryCn: "菲律宾",
       primaryIm: "WhatsApp / Viber",
       secondaryIm: "Facebook Messenger",
       social: ["Facebook", "LinkedIn", "Viber"],
@@ -104,6 +142,7 @@
       pitchTip: "菲律宾商业英语普及度高，Facebook 专页与 Viber/WhatsApp 均活跃，台风灾后建材与电力抢修需求频繁。",
     },
     "Saudi Arabia": {
+      countryCn: "沙特阿拉伯",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["WhatsApp", "LinkedIn", "Instagram"],
@@ -113,6 +152,7 @@
       pitchTip: "沙特采购节奏重信任与资质（SABER/SASO/Aramco 规范），周日上午发 WhatsApp 问候+工厂视频最易破冰。",
     },
     "United Arab Emirates": {
+      countryCn: "阿联酋",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["LinkedIn", "WhatsApp", "Instagram"],
@@ -121,7 +161,18 @@
       outreachLang: "英文",
       pitchTip: "迪拜/阿布扎比聚集大量中东+非洲转口总包商与贸易大户，LinkedIn 找采购经理 + WhatsApp 快速跟单。",
     },
+    "Jordan": {
+      countryCn: "约旦",
+      primaryIm: "WhatsApp",
+      secondaryIm: "LinkedIn / 邮件",
+      social: ["WhatsApp", "LinkedIn", "Facebook"],
+      portals: [PORTALS.ebrd, PORTALS.wb, PORTALS.fidic],
+      workWeek: "周日–周四",
+      outreachLang: "英文 / 阿拉伯语",
+      pitchTip: "约旦海水淡化、输水管网与能源项目密集（IFC/EBRD 重点资助），周日–周四英文直发 WhatsApp 效率高。",
+    },
     "Turkey (Türkiye)": {
+      countryCn: "土耳其",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件 / LinkedIn",
       social: ["LinkedIn", "WhatsApp", "Instagram"],
@@ -131,6 +182,7 @@
       pitchTip: "土耳其 EPC 总包商承接大量中东/非洲/中亚工程，重点盯世行/EBRD 土耳其中标承包商做二级配套。",
     },
     "Egypt": {
+      countryCn: "埃及",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["WhatsApp", "Facebook", "LinkedIn"],
@@ -139,7 +191,18 @@
       outreachLang: "英文 / 阿拉伯语",
       pitchTip: "埃及电力限电与水务基建刚需强，WA 沟通直接；注意外汇管制，坚持高比例前 T/T 或保兑信用证。",
     },
+    "Morocco": {
+      countryCn: "摩洛哥",
+      primaryIm: "WhatsApp",
+      secondaryIm: "LinkedIn / 邮件",
+      social: ["WhatsApp", "LinkedIn", "Facebook"],
+      portals: [PORTALS.ebrd, PORTALS.afdb, PORTALS.wb],
+      workWeek: "周一–周五",
+      outreachLang: "法语 / 英文 / 阿拉伯语",
+      pitchTip: "摩洛哥风电光伏、港口基建与海水淡化增速快，法语+英文双语发 WhatsApp/LinkedIn 最易获回复。",
+    },
     "India": {
+      countryCn: "印度",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件 / 电话",
       social: ["WhatsApp", "LinkedIn", "IndiaMART"],
@@ -148,7 +211,18 @@
       outreachLang: "英文",
       pitchTip: "印度采购极重价格与技术规格对比，WhatsApp 回复快；建议提供清晰参数表与 BIS 合规说明。",
     },
+    "Bangladesh": {
+      countryCn: "孟加拉国",
+      primaryIm: "WhatsApp",
+      secondaryIm: "邮件 / Facebook",
+      social: ["WhatsApp", "Facebook", "LinkedIn"],
+      portals: [PORTALS.adb, PORTALS.wb, PORTALS.fidic],
+      workWeek: "周日–周四",
+      outreachLang: "英文",
+      pitchTip: "孟加拉 ADB/世行市政供水、电力与工业园项目集中；注意孟加拉 LC 审单合规与银行资信核查。",
+    },
     "Mexico": {
+      countryCn: "墨西哥",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件 / LinkedIn",
       social: ["WhatsApp", "LinkedIn", "Facebook"],
@@ -158,6 +232,7 @@
       pitchTip: "墨西哥近岸建厂热潮（蒙特雷/蒂华纳工业园）需求旺；西语短句发 WhatsApp，提醒核对最新税号关税。",
     },
     "Brazil": {
+      countryCn: "巴西",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["WhatsApp", "Instagram", "LinkedIn"],
@@ -166,7 +241,38 @@
       outreachLang: "葡萄牙语 / 英文",
       pitchTip: "巴西商业几乎全靠 WhatsApp，葡语开场回复率翻倍；注意清关与 NCM 税则提前核算。",
     },
+    "Peru": {
+      countryCn: "秘鲁",
+      primaryIm: "WhatsApp",
+      secondaryIm: "LinkedIn / 邮件",
+      social: ["WhatsApp", "LinkedIn", "Facebook"],
+      portals: [PORTALS.idb, PORTALS.mercadolibre, PORTALS.wb],
+      workWeek: "周一–周五",
+      outreachLang: "西班牙语 / 英文",
+      pitchTip: "秘鲁铜矿/冶炼与 IDB 水务基建资金大，西语简短发 WhatsApp 切入矿用泵阀、管件与耐磨件需求。",
+    },
+    "Chile": {
+      countryCn: "智利",
+      primaryIm: "WhatsApp",
+      secondaryIm: "LinkedIn / 邮件",
+      social: ["LinkedIn", "WhatsApp"],
+      portals: [PORTALS.idb, PORTALS.mercadolibre, PORTALS.fidic],
+      workWeek: "周一–周五",
+      outreachLang: "西班牙语 / 英文",
+      pitchTip: "智利矿业与光伏储能标杆市场，采购专业度高，西语/英语结合 LinkedIn + WhatsApp 推进技术认证。",
+    },
+    "Colombia": {
+      countryCn: "哥伦比亚",
+      primaryIm: "WhatsApp",
+      secondaryIm: "邮件 / LinkedIn",
+      social: ["WhatsApp", "LinkedIn", "Instagram"],
+      portals: [PORTALS.idb, PORTALS.mercadolibre, PORTALS.wb],
+      workWeek: "周一–周五",
+      outreachLang: "西班牙语 / 英文",
+      pitchTip: "哥伦比亚油气、水务与电力基建活跃，西语直发 WhatsApp 并附清晰 CIF 港口报价梯度。",
+    },
     "Nigeria": {
+      countryCn: "尼日利亚",
       primaryIm: "WhatsApp",
       secondaryIm: "电话 / 邮件",
       social: ["WhatsApp", "Facebook", "LinkedIn"],
@@ -175,7 +281,28 @@
       outreachLang: "英文",
       pitchTip: "尼日利亚发电/光伏/水务与建材需求旺盛，优先对接世行中标总包商，注意 SONCAP 认证与收汇安全。",
     },
+    "Kenya": {
+      countryCn: "肯尼亚",
+      primaryIm: "WhatsApp",
+      secondaryIm: "电话 / 邮件",
+      social: ["WhatsApp", "LinkedIn", "Facebook"],
+      portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
+      workWeek: "周一–周五",
+      outreachLang: "英文",
+      pitchTip: "肯尼亚为东非基建与工业品集散枢纽，地热/光伏/水务项目密集，WhatsApp 英文沟通极其高效。",
+    },
+    "Ethiopia": {
+      countryCn: "埃塞俄比亚",
+      primaryIm: "WhatsApp / Telegram",
+      secondaryIm: "邮件 / 电话",
+      social: ["Telegram", "WhatsApp", "Facebook"],
+      portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
+      workWeek: "周一–周五",
+      outreachLang: "英文",
+      pitchTip: "埃塞俄比亚世行光伏/水泵招标中标高频，当地办公同时重度使用 Telegram 与 WhatsApp，优先对接中标工程商。",
+    },
     "South Africa": {
+      countryCn: "南非",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件 / LinkedIn",
       social: ["LinkedIn", "WhatsApp", "Facebook"],
@@ -184,7 +311,18 @@
       outreachLang: "英文",
       pitchTip: "南非限电与矿业机电备件需求持续，LinkedIn 找矿业/EPC 采购 + WhatsApp 跟进，避开 12 月中–1 月中夏休。",
     },
+    "Poland": {
+      countryCn: "波兰",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "WhatsApp",
+      social: ["LinkedIn", "Europages"],
+      portals: [PORTALS.tedEu, PORTALS.europages, PORTALS.ebrd],
+      workWeek: "周一–周五",
+      outreachLang: "英文 / 波兰语",
+      pitchTip: "波兰为中东欧制造与乌克兰重建物流跳板，工业泵阀、供热管网与电网改造需求大，重 CE/EN 合规。",
+    },
     "Germany": {
+      countryCn: "德国",
       primaryIm: "官网邮件 + LinkedIn",
       secondaryIm: "电话",
       social: ["LinkedIn", "XING"],
@@ -194,6 +332,7 @@
       pitchTip: "德语区买家偏好专业官网邮件+DIN/CE 标准与图纸能力展示，不建议贸然发个人聊天软件。",
     },
     "United States": {
+      countryCn: "美国",
       primaryIm: "官网邮件 + LinkedIn",
       secondaryIm: "电话",
       social: ["LinkedIn", "Thomasnet"],
@@ -203,6 +342,7 @@
       pitchTip: "北美买家重视 UL/ASME/ANSI 标准与稳定交期，LinkedIn+精准冷邮件最有效；出运前务必核对 232/301 关税。",
     },
     "Japan": {
+      countryCn: "日本",
       primaryIm: "官网邮件",
       secondaryIm: "LINE（熟客）",
       social: ["LinkedIn", "LINE"],
@@ -212,6 +352,7 @@
       pitchTip: "日本客户重品质一致性与 JIS 标准，首轮以正式邮件+详细质检/工厂介绍切入。",
     },
     "South Korea": {
+      countryCn: "韩国",
       primaryIm: "KakaoTalk / 邮件",
       secondaryIm: "LinkedIn",
       social: ["KakaoTalk", "LinkedIn"],
@@ -328,11 +469,20 @@
   function getCountryChannel(countryEn, regionCn) {
     var key = String(countryEn || "").trim();
     if (key && COUNTRY_PROFILES[key]) return COUNTRY_PROFILES[key];
-    // Fuzzy alias match
+    // Fuzzy alias match (English name or Chinese countryCn)
     var low = key.toLowerCase();
     for (var k in COUNTRY_PROFILES) {
       if (Object.prototype.hasOwnProperty.call(COUNTRY_PROFILES, k)) {
-        if (k.toLowerCase() === low || low.indexOf(k.toLowerCase()) >= 0) return COUNTRY_PROFILES[k];
+        var prof = COUNTRY_PROFILES[k];
+        var cn = String((prof && prof.countryCn) || "");
+        if (
+          k.toLowerCase() === low ||
+          (low && low.indexOf(k.toLowerCase()) >= 0) ||
+          (low && k.toLowerCase().indexOf(low) >= 0) ||
+          (cn && key && (key === cn || key.indexOf(cn) >= 0))
+        ) {
+          return prof;
+        }
       }
     }
     var reg = String(regionCn || "").trim();

@@ -120,7 +120,19 @@
     return el;
   }
 
-  var state = { tab: "items", summary: null, country: "", cat: "", product: "", role: "", hasContact: false, minProjects: 1, q: "" };
+  var state = {
+    tab: "items",
+    summary: null,
+    country: "",
+    cat: "",
+    product: "",
+    role: "",
+    hasContact: false,
+    minProjects: 1,
+    itemQ: "",
+    buyerQ: "",
+    channelQ: "",
+  };
 
   function renderSummaryBar() {
     var bar = d.getElementById("fgIntelSummaryBar");
@@ -139,6 +151,21 @@
       (s.latestIngestedAt ? '<span class="meta-pill">最新入库：' + esc(String(s.latestIngestedAt).slice(0, 16).replace("T", " ")) + ' UTC</span>' : "");
   }
 
+  function populateCountrySelect(selectId) {
+    var sel = d.getElementById(selectId);
+    if (!sel || !state.summary || !Array.isArray(state.summary.topCountries)) return;
+    var cur = state.country || "";
+    sel.innerHTML =
+      '<option value="">全部国家</option>' +
+      state.summary.topCountries
+        .map(function (c) {
+          var val = c.country_en || "";
+          var lbl = (c.country_cn || val) + " (" + c.cnt + ")";
+          return '<option value="' + esc(val) + '"' + (cur === val ? " selected" : "") + ">" + esc(lbl) + "</option>";
+        })
+        .join("");
+  }
+
   async function loadSummary() {
     if (!getAuthToken()) {
       var bar = d.getElementById("fgIntelSummaryBar");
@@ -149,20 +176,62 @@
     if (r.ok && r.data && r.data.summary) {
       state.summary = r.data.summary;
       renderSummaryBar();
+      populateCountrySelect("fgIntelCountry");
+      populateCountrySelect("fgBuyerCountry");
     }
   }
 
-  function channelBadgeHtml(countryEn, regionCn) {
+  function channelBadgeHtml(countryEn, regionCn, countryCn) {
     if (!w.FG_CHANNELS) return "";
     var ch = w.FG_CHANNELS.getCountryChannel(countryEn, regionCn);
     if (!ch) return "";
+    var jumpQ = countryCn || ch.countryCn || countryEn || regionCn || "";
     return (
-      '<span class="meta-pill" style="padding:1px 7px;background:var(--surface2)" title="' +
-      esc("触达语种：" + ch.outreachLang + "｜工作周：" + ch.workWeek + "｜" + ch.pitchTip) +
+      '<button type="button" class="meta-pill" data-open-ch-q="' +
+      esc(jumpQ) +
+      '" style="padding:1px 7px;background:var(--surface2);cursor:pointer;border:1px solid var(--line)" title="' +
+      esc("点击查全套社媒与官方找客入口｜触达语种：" + ch.outreachLang + "｜工作周：" + ch.workWeek + "｜" + ch.pitchTip) +
       '">💬 首选：' +
       esc(ch.primaryIm) +
-      "</span>"
+      "</button>"
     );
+  }
+
+  function bindChannelJumpButtons(scopeEl) {
+    if (!scopeEl) return;
+    scopeEl.querySelectorAll("button[data-open-ch-q]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var q = btn.getAttribute("data-open-ch-q") || "";
+        openIntelWarehouse("channels", q);
+      });
+    });
+  }
+
+  function renderAuthGateCard(container, descText) {
+    container.innerHTML =
+      '<div class="card" style="text-align:center;padding:24px">' +
+      '  <h4 style="margin:0 0 8px">🔒 请先登录成员账号查看云端永久商机沉淀库</h4>' +
+      '  <p style="color:var(--muted);font-size:13px;margin:0 0 14px">' + esc(descText) + "</p>" +
+      '  <div class="pills" style="justify-content:center;gap:8px">' +
+      '    <button type="button" class="pill primary" id="btnIntelLoginNow">🔑 立即登录成员账号</button>' +
+      '    <button type="button" class="pill" id="btnIntelGoChannels">🌍 免登录查「国别社媒与本地找客库」→</button>' +
+      "  </div>" +
+      "</div>";
+    var loginBtn = d.getElementById("btnIntelLoginNow");
+    if (loginBtn) {
+      loginBtn.addEventListener("click", function () {
+        var m = d.getElementById("fgIntelWarehouseModal");
+        if (m) m.hidden = true;
+        var authTrigger = d.getElementById("btnCloudAuth") || d.getElementById("btnFooterCloudAuth");
+        if (authTrigger) authTrigger.click();
+      });
+    }
+    var chBtn = d.getElementById("btnIntelGoChannels");
+    if (chBtn) {
+      chBtn.addEventListener("click", function () {
+        openIntelWarehouse("channels", state.channelQ);
+      });
+    }
   }
 
   function renderChannelsTab(container) {
@@ -172,78 +241,112 @@
     }
     var profiles = w.FG_CHANNELS.COUNTRY_PROFILES || {};
     var regions = w.FG_CHANNELS.REGION_DEFAULTS || {};
-    var qVal = state.q || "";
     var entries = Object.keys(profiles).map(function (k) {
-      return { name: k, kind: "country", data: profiles[k] };
+      var p = profiles[k];
+      var disp = p.countryCn ? (p.countryCn + " · " + k) : k;
+      return { key: k, name: disp, countryCn: p.countryCn || "", kind: "country", data: p };
     });
     Object.keys(regions).forEach(function (rk) {
-      entries.push({ name: rk + "（区域通用）", kind: "region", data: regions[rk] });
+      entries.push({ key: rk, name: rk + "（区域通用）", countryCn: rk, kind: "region", data: regions[rk] });
     });
-    var ql = qVal.trim().toLowerCase();
-    var filtered = entries.filter(function (e) {
-      if (!ql) return true;
-      var hay = (e.name + " " + e.data.primaryIm + " " + e.data.secondaryIm + " " + (e.data.social || []).join(" ") + " " + e.data.pitchTip + " " + (e.data.portals || []).map(function (p) { return p.name; }).join(" ")).toLowerCase();
-      return hay.indexOf(ql) >= 0;
-    });
-
-    var cardsHtml = filtered
-      .map(function (e) {
-        var x = e.data;
-        var portalsHtml = (x.portals || [])
-          .map(function (p) {
-            return '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(p.url) + '" style="min-height:24px;padding:1px 8px;font-size:11.5px">🔗 ' + esc(p.name) + "</a>";
-          })
-          .join(" ");
-        return (
-          '<div class="radar-card" style="padding:12px">' +
-          '  <div class="radar-card-head" style="margin-bottom:6px">' +
-          '    <span class="fta-tag" style="margin-left:0">' + esc(e.name) + '</span>' +
-          '    <span class="action-tag" style="margin-left:0">💬 首选：' + esc(x.primaryIm) + '</span>' +
-          '    <span class="meta-pill" style="padding:1px 7px">次选：' + esc(x.secondaryIm) + '</span>' +
-          '    <span class="meta-pill" style="padding:1px 7px">语种：' + esc(x.outreachLang) + '</span>' +
-          '    <span class="meta-pill" style="padding:1px 7px">' + esc(x.workWeek) + '</span>' +
-          '  </div>' +
-          '  <div style="font-size:12.5px;margin-bottom:6px"><b>常用社媒/找客：</b>' + esc((x.social || []).join(" · ")) + '</div>' +
-          '  <div style="font-size:12.5px;color:var(--brown);background:var(--surface2);padding:7px 10px;border-radius:8px;margin-bottom:8px">💡 ' + esc(x.pitchTip) + '</div>' +
-          '  <div class="pills" style="gap:6px">' + portalsHtml + '</div>' +
-          '</div>'
-        );
-      })
-      .join("");
 
     container.innerHTML =
-      '<div class="pills" style="margin-bottom:10px">' +
-      '  <input id="fgIntelChSearch" type="text" value="' + esc(qVal) + '" placeholder="搜国家、软件或平台（如 Telegram / Zalo / LINE / 沙特 / 2GIS / EBRD / BOI）…" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13px">' +
-      '  <span class="meta-pill">共 ' + filtered.length + ' 条国别/区域路由</span>' +
-      '</div>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px">' +
-      (cardsHtml || '<div style="color:var(--muted);padding:16px">未匹配到对应国家或平台。</div>') +
-      "</div>";
+      '<div class="pills" style="margin-bottom:10px;gap:6px">' +
+      '  <input id="fgIntelChSearch" type="text" value="' + esc(state.channelQ || "") + '" placeholder="搜国家、软件或平台（如 越南 / 沙特 / Telegram / Zalo / LINE / 2GIS / EBRD / BOI）…" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13px">' +
+      '  <button type="button" class="pill" id="btnIntelChClear" style="min-height:32px;padding:4px 10px;font-size:12px">清空</button>' +
+      '  <span class="meta-pill" id="fgIntelChCount"></span>' +
+      "</div>" +
+      '<div id="fgIntelChGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px"></div>';
+
+    function updateGrid() {
+      var ql = String(state.channelQ || "").trim().toLowerCase();
+      var filtered = entries.filter(function (e) {
+        if (!ql) return true;
+        var hay = (
+          e.key + " " + e.name + " " + e.countryCn + " " +
+          e.data.primaryIm + " " + e.data.secondaryIm + " " +
+          (e.data.social || []).join(" ") + " " +
+          e.data.pitchTip + " " +
+          (e.data.portals || []).map(function (p) { return p.name; }).join(" ")
+        ).toLowerCase();
+        return hay.indexOf(ql) >= 0;
+      });
+      var cntEl = d.getElementById("fgIntelChCount");
+      if (cntEl) cntEl.textContent = "共 " + filtered.length + " 条国别/区域路由";
+      var gridEl = d.getElementById("fgIntelChGrid");
+      if (!gridEl) return;
+      gridEl.innerHTML =
+        filtered
+          .map(function (e) {
+            var x = e.data;
+            var portalsHtml = (x.portals || [])
+              .map(function (p) {
+                return '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(p.url) + '" style="min-height:24px;padding:1px 8px;font-size:11.5px">🔗 ' + esc(p.name) + "</a>";
+              })
+              .join(" ");
+            return (
+              '<div class="radar-card" style="padding:12px">' +
+              '  <div class="radar-card-head" style="margin-bottom:6px">' +
+              '    <span class="fta-tag" style="margin-left:0">' + esc(e.name) + "</span>" +
+              '    <span class="action-tag" style="margin-left:0">💬 首选：' + esc(x.primaryIm) + "</span>" +
+              '    <span class="meta-pill" style="padding:1px 7px">次选：' + esc(x.secondaryIm) + "</span>" +
+              '    <span class="meta-pill" style="padding:1px 7px">语种：' + esc(x.outreachLang) + "</span>" +
+              '    <span class="meta-pill" style="padding:1px 7px">' + esc(x.workWeek) + "</span>" +
+              "  </div>" +
+              '  <div style="font-size:12.5px;margin-bottom:6px"><b>常用社媒/找客：</b>' + esc((x.social || []).join(" · ")) + "</div>" +
+              '  <div style="font-size:12.5px;color:var(--brown);background:var(--surface2);padding:7px 10px;border-radius:8px;margin-bottom:8px">💡 ' + esc(x.pitchTip) + "</div>" +
+              '  <div class="pills" style="gap:6px">' + portalsHtml + "</div>" +
+              "</div>"
+            );
+          })
+          .join("") || '<div style="color:var(--muted);padding:16px">未匹配到对应国家或平台，可点「清空」查看全部 33 个国家与 10 大区域路由。</div>';
+    }
 
     var inp = d.getElementById("fgIntelChSearch");
     if (inp) {
       inp.addEventListener("input", function () {
-        state.q = inp.value;
-        renderChannelsTab(container);
+        state.channelQ = inp.value;
+        updateGrid();
       });
     }
+    var clr = d.getElementById("btnIntelChClear");
+    if (clr) {
+      clr.addEventListener("click", function () {
+        state.channelQ = "";
+        if (inp) {
+          inp.value = "";
+          inp.focus();
+        }
+        updateGrid();
+      });
+    }
+    updateGrid();
+  }
+
+  function bindClaimButtons(scopeEl) {
+    if (!scopeEl) return;
+    scopeEl.querySelectorAll("button[data-claim-uid]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var uid = btn.getAttribute("data-claim-uid");
+        if (!uid) return;
+        btn.disabled = true;
+        btn.textContent = "认领中…";
+        var cr = await apiCall("POST", "/api/intel/items/" + encodeURIComponent(uid) + "/claim");
+        if (cr.ok) {
+          btn.outerHTML = '<span class="fta-tag" style="margin-left:0">✅ ' + esc((cr.data && cr.data.message) || "已认领进公海") + "</span>";
+          loadSummary();
+        } else {
+          btn.disabled = false;
+          btn.textContent = "🚀 一键认领进团队公海";
+          if (w.showToast) w.showToast("认领失败：" + ((cr.data && cr.data.error) || cr.status));
+        }
+      });
+    });
   }
 
   async function renderItemsTab(container) {
     if (!getAuthToken()) {
-      container.innerHTML =
-        '<div class="card" style="text-align:center;padding:24px">' +
-        '  <h4 style="margin:0 0 8px">🔒 请先登录成员账号查看云端永久商机沉淀库</h4>' +
-        '  <p style="color:var(--muted);font-size:13px;margin:0 0 12px">登录后可按国家、工业品大类、项目阶段、有无邮箱秒级检索全部历史抓取商机，并一键认领进团队公海。</p>' +
-        '  <button type="button" class="pill primary" id="btnIntelGoChannels">先查看免登录「国别社媒与本地找客库」→</button>' +
-        '</div>';
-      var b = d.getElementById("btnIntelGoChannels");
-      if (b) {
-        b.addEventListener("click", function () {
-          var tBtn = d.querySelector('#fgIntelTabs button[data-intel-tab="channels"]');
-          if (tBtn) tBtn.click();
-        });
-      }
+      renderAuthGateCard(container, "登录后可按国家、工业品大类、项目阶段、有无邮箱秒级检索全部历史抓取商机，并一键认领进团队公海。");
       return;
     }
 
@@ -260,32 +363,41 @@
 
     container.innerHTML =
       '<div class="pills" style="margin-bottom:10px;gap:6px;flex-wrap:wrap">' +
+      '  <select id="fgIntelCountry" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px"><option value="">全部国家</option></select>' +
       '  <select id="fgIntelProd" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' + prodOpts + "</select>" +
       '  <select id="fgIntelCat" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' + catOpts + "</select>" +
-      '  <input id="fgIntelQ" type="text" value="' + esc(state.q) + '" placeholder="搜国家、总包商、设计院、邮箱或项目名…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
+      '  <input id="fgIntelQ" type="text" value="' + esc(state.itemQ) + '" placeholder="搜国家、总包商、设计院、邮箱或项目名…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="fgIntelHasContact"' + (state.hasContact ? " checked" : "") + "> 仅看有邮箱/电话</label>" +
       '  <button type="button" class="pill primary" id="btnIntelSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">筛选</button>' +
       "</div>" +
       '<div id="fgIntelItemsList" style="display:grid;gap:8px"><div style="padding:14px;color:var(--muted)">正在加载云端归档商机…</div></div>';
 
+    populateCountrySelect("fgIntelCountry");
+
     function runQuery() {
+      state.country = d.getElementById("fgIntelCountry").value;
       state.product = d.getElementById("fgIntelProd").value;
       state.cat = d.getElementById("fgIntelCat").value;
-      state.q = d.getElementById("fgIntelQ").value.trim();
+      state.itemQ = d.getElementById("fgIntelQ").value.trim();
       state.hasContact = d.getElementById("fgIntelHasContact").checked;
       fetchItems();
     }
     d.getElementById("btnIntelSearch").addEventListener("click", runQuery);
+    d.getElementById("fgIntelCountry").addEventListener("change", runQuery);
     d.getElementById("fgIntelProd").addEventListener("change", runQuery);
     d.getElementById("fgIntelCat").addEventListener("change", runQuery);
     d.getElementById("fgIntelHasContact").addEventListener("change", runQuery);
+    d.getElementById("fgIntelQ").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") runQuery();
+    });
 
     async function fetchItems() {
       var listEl = d.getElementById("fgIntelItemsList");
       var qs = new URLSearchParams({ limit: "40" });
+      if (state.country) qs.set("country", state.country);
       if (state.product) qs.set("product", state.product);
       if (state.cat) qs.set("cat", state.cat);
-      if (state.q) qs.set("q", state.q);
+      if (state.itemQ) qs.set("q", state.itemQ);
       if (state.hasContact) qs.set("has_contact", "1");
       var res = await apiCall("GET", "/api/intel/items?" + qs.toString());
       if (!res.ok) {
@@ -317,7 +429,7 @@
               '  <div class="radar-card-head" style="margin-bottom:4px">' +
               '    <span class="fta-tag" style="margin-left:0">' + esc(CAT_LABELS[it.cat] || it.cat_label || it.cat) + "</span>" +
               '    <span class="meta-pill" style="padding:1px 7px">' + esc(it.country_cn || it.country_en) + "</span>" +
-              channelBadgeHtml(it.country_en, it.region) +
+              channelBadgeHtml(it.country_en, it.region, it.country_cn) +
               tagsHtml +
               '    <span class="src-ok">' + esc(it.item_date) + " · 抓取 " + esc(it.seen_count) + " 次</span>" +
               "  </div>" +
@@ -338,22 +450,8 @@
           })
           .join("");
 
-      listEl.querySelectorAll("button[data-claim-uid]").forEach(function (btn) {
-        btn.addEventListener("click", async function () {
-          var uid = btn.getAttribute("data-claim-uid");
-          btn.disabled = true;
-          btn.textContent = "认领中…";
-          var cr = await apiCall("POST", "/api/intel/items/" + encodeURIComponent(uid) + "/claim");
-          if (cr.ok) {
-            btn.outerHTML = '<span class="fta-tag" style="margin-left:0">✅ ' + esc((cr.data && cr.data.message) || "已认领进公海") + "</span>";
-            loadSummary();
-          } else {
-            btn.disabled = false;
-            btn.textContent = "🚀 一键认领进团队公海";
-            if (w.showToast) w.showToast("认领失败：" + ((cr.data && cr.data.error) || cr.status));
-          }
-        });
-      });
+      bindClaimButtons(listEl);
+      bindChannelJumpButtons(listEl);
     }
 
     fetchItems();
@@ -361,7 +459,7 @@
 
   async function renderBuyersTab(container) {
     if (!getAuthToken()) {
-      container.innerHTML = '<div class="card" style="text-align:center;padding:24px">🔒 请先登录成员账号查看自动聚合的全球买家与设计院名录。</div>';
+      renderAuthGateCard(container, "登录后可按重复中标次数、国家、工业品大类和角色检索自动聚合的全球买家、中标总包商与工程设计院名录。");
       return;
     }
     var prodOpts = PRODUCT_OPTIONS.map(function (p) {
@@ -369,38 +467,47 @@
     }).join("");
     container.innerHTML =
       '<div class="pills" style="margin-bottom:10px;gap:6px;flex-wrap:wrap">' +
+      '  <select id="fgBuyerCountry" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px"><option value="">全部国家</option></select>' +
       '  <select id="fgBuyerProd" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' + prodOpts + "</select>" +
       '  <select id="fgBuyerRole" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '    <option value="">全部角色</option>' +
-      '    <option value="awarded_contractor">🏆 中标总包商</option>' +
-      '    <option value="design_institute">📐 设计院/咨询</option>' +
-      '    <option value="project_owner">🏛️ 招标业主</option>' +
-      '    <option value="epc_news">🏭 EPC/扩产企业</option>' +
+      '    <option value="awarded_contractor"' + (state.role === "awarded_contractor" ? " selected" : "") + ">🏆 中标总包商</option>" +
+      '    <option value="design_institute"' + (state.role === "design_institute" ? " selected" : "") + ">📐 设计院/咨询</option>" +
+      '    <option value="project_owner"' + (state.role === "project_owner" ? " selected" : "") + ">🏛️ 招标业主</option>" +
+      '    <option value="epc_news"' + (state.role === "epc_news" ? " selected" : "") + ">🏭 EPC/扩产企业</option>" +
       "  </select>" +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="fgBuyerRepeat"' + (state.minProjects >= 2 ? " checked" : "") + "> 🔥 仅看多次出现实力买家 (≥2)</label>" +
-      '  <input id="fgBuyerQ" type="text" value="' + esc(state.q) + '" placeholder="搜买家公司名、设计院、国家或邮箱…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
+      '  <input id="fgBuyerQ" type="text" value="' + esc(state.buyerQ) + '" placeholder="搜买家公司名、设计院、国家或邮箱…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '  <button type="button" class="pill primary" id="btnBuyerSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">筛选</button>' +
       "</div>" +
       '<div id="fgIntelBuyersList" style="display:grid;gap:8px"><div style="padding:14px;color:var(--muted)">正在加载全球买家与设计院名录…</div></div>';
 
+    populateCountrySelect("fgBuyerCountry");
+
     function runBuyerQuery() {
+      state.country = d.getElementById("fgBuyerCountry").value;
       state.product = d.getElementById("fgBuyerProd").value;
       state.role = d.getElementById("fgBuyerRole").value;
       state.minProjects = d.getElementById("fgBuyerRepeat").checked ? 2 : 1;
-      state.q = d.getElementById("fgBuyerQ").value.trim();
+      state.buyerQ = d.getElementById("fgBuyerQ").value.trim();
       fetchBuyers();
     }
     d.getElementById("btnBuyerSearch").addEventListener("click", runBuyerQuery);
+    d.getElementById("fgBuyerCountry").addEventListener("change", runBuyerQuery);
     d.getElementById("fgBuyerProd").addEventListener("change", runBuyerQuery);
     d.getElementById("fgBuyerRole").addEventListener("change", runBuyerQuery);
     d.getElementById("fgBuyerRepeat").addEventListener("change", runBuyerQuery);
+    d.getElementById("fgBuyerQ").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") runBuyerQuery();
+    });
 
     async function fetchBuyers() {
       var listEl = d.getElementById("fgIntelBuyersList");
       var qs = new URLSearchParams({ limit: "40", min_projects: String(state.minProjects) });
+      if (state.country) qs.set("country", state.country);
       if (state.product) qs.set("product", state.product);
       if (state.role) qs.set("role", state.role);
-      if (state.q) qs.set("q", state.q);
+      if (state.buyerQ) qs.set("q", state.buyerQ);
       var res = await apiCall("GET", "/api/intel/buyers?" + qs.toString());
       if (!res.ok) {
         listEl.innerHTML = '<div style="padding:14px;color:var(--danger)">加载失败：' + esc((res.data && res.data.error) || ("HTTP " + res.status)) + "</div>";
@@ -420,14 +527,18 @@
                 ? '<span class="action-tag" style="margin-left:0;background:var(--orange);color:#fff">🔥 累计 ' + esc(b.project_count) + " 个项目</span>"
                 : '<span class="meta-pill" style="padding:1px 7px">项目 ' + esc(b.project_count) + "</span>";
             var liQ = encodeURIComponent('site:linkedin.com/in/ "' + b.buyer_name + '" ("Procurement" OR "Purchasing" OR "Project Manager" OR "Engineer")');
+            var claimBtn = b.claimed_company_id
+              ? '<span class="fta-tag" style="margin-left:0">✅ 已入团队公海</span>'
+              : (b.latest_project_uid
+                  ? '<button type="button" class="pill primary" data-claim-uid="' + esc(b.latest_project_uid) + '" style="min-height:26px;padding:2px 10px;font-size:12px">🚀 一键认领进团队公海</button>'
+                  : "");
             return (
               '<div class="radar-card" style="padding:11px">' +
               '  <div class="radar-card-head" style="margin-bottom:4px">' +
               '    <span class="fta-tag" style="margin-left:0">' + esc(ROLE_LABELS[b.buyer_role] || b.buyer_role) + "</span>" +
               repeatBadge +
               '    <span class="meta-pill" style="padding:1px 7px">' + esc(b.country_cn || b.country_en) + "</span>" +
-              channelBadgeHtml(b.country_en, b.region) +
-              (b.claimed_company_id ? '<span class="fta-tag" style="margin-left:0">✅ 已入公海</span>' : "") +
+              channelBadgeHtml(b.country_en, b.region, b.country_cn) +
               "  </div>" +
               '  <div style="font-weight:800;font-size:14px;margin-bottom:4px">' + esc(b.buyer_name) + "</div>" +
               '  <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">' +
@@ -437,12 +548,16 @@
               (b.contact_phone ? " ｜ <b>电话：</b>" + esc(b.contact_phone) : "") +
               "  </div>" +
               '  <div class="pills" style="gap:6px">' +
+              claimBtn +
               '    <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + liQ + '" style="min-height:26px;padding:2px 10px;font-size:12px">👔 挖采购/总工 LinkedIn</a>' +
               "  </div>" +
               "</div>"
             );
           })
           .join("");
+
+      bindClaimButtons(listEl);
+      bindChannelJumpButtons(listEl);
     }
 
     fetchBuyers();
@@ -457,10 +572,15 @@
     else renderItemsTab(body);
   }
 
-  function openIntelWarehouse(defaultTab) {
+  function openIntelWarehouse(defaultTab, prefillQuery) {
     var modal = ensureModal();
     modal.hidden = false;
     var t = defaultTab || "items";
+    if (typeof prefillQuery === "string") {
+      if (t === "channels") state.channelQ = prefillQuery;
+      else if (t === "buyers") state.buyerQ = prefillQuery;
+      else state.itemQ = prefillQuery;
+    }
     d.querySelectorAll("#fgIntelTabs button[data-intel-tab]").forEach(function (b) {
       b.classList.toggle("primary", b.getAttribute("data-intel-tab") === t);
     });
@@ -492,7 +612,7 @@
       cBtn.style.cssText = "min-height:28px;padding:2px 10px;font-size:12px";
       cBtn.textContent = "🌍 国别社媒与官方找客库";
       cBtn.addEventListener("click", function () {
-        openIntelWarehouse("channels");
+        openIntelWarehouse("channels", "");
       });
       cmpBtn.insertAdjacentElement("afterend", cBtn);
     }

@@ -563,6 +563,8 @@ export function buildFrozenEditionPayload({ feed, publicUrl, editionId, slot = "
   }
   const lTxt = leadItems.length ? leadItems.join("；") : "点下方详情查看今日全部商机";
 
+  const designCnt = Number(stats.design || 0);
+  const designSeg = designCnt > 0 ? `｜设计院${designCnt}` : "";
   return {
     editionId,
     slot,
@@ -573,7 +575,7 @@ export function buildFrozenEditionPayload({ feed, publicUrl, editionId, slot = "
     templateData: {
       date: { value: `${(feed && (feed.updatedCn || feed.updatedDate)) || ""}${degradedNote}` },
       stats: {
-        value: `共${stats.total || 0}条（中标${stats.award || 0}｜招标${stats.loan || 0}｜扩产${stats.news || 0}｜灾害${stats.weather || 0}）`,
+        value: `共${stats.total || 0}条（中标${stats.award || 0}${designSeg}｜招标${stats.loan || 0}｜扩产${stats.news || 0}｜灾害${stats.weather || 0}）`,
       },
       weather: { value: wTxt },
       leads: { value: lTxt },
