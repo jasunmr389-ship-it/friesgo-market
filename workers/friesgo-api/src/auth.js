@@ -203,13 +203,25 @@ export const REQUIRED_V4_SLICE1_TABLES = [
   "attachments_meta",
 ];
 
+export const REQUIRED_V5_SOCIAL_TABLES = [
+  "competitor_watchlists",
+  "signal_import_batches",
+];
+
+export const REQUIRED_V6_COLLAB_TABLES = [
+  "support_requests",
+  "support_request_events",
+];
+
 /**
- * Dynamically probes live SQLite/D1 schema by deployed stage (R05 / REV12).
- * Never hardcodes schemaVersion; never falsely breaks V2.1 tests when optional V3 Slice-1 tables are not yet enabled.
+ * Dynamically probes live SQLite/D1 schema by deployed stage (R05 / REV12 / V3.1 Phase 0+1).
+ * Never hardcodes schemaVersion; never falsely breaks V2.1/V4/V5 tests when optional V6 tables are not yet applied.
  */
 export async function probeSchemaHealth(db, env = null) {
-  const v4Required = Boolean(env && String(env.V3_SLICE1_ENABLED || "") === "1");
-  const baseExpected = v4Required ? 4 : EXPECTED_SCHEMA_VERSION;
+  const v6Required = Boolean(env && String(env.V3_1_COLLAB_ENABLED || "") === "1");
+  const v5Required = v6Required || Boolean(env && String(env.V3_1_SOCIAL_ENABLED || "") === "1");
+  const v4Required = v5Required || Boolean(env && String(env.V3_SLICE1_ENABLED || "") === "1");
+  const baseExpected = v6Required ? 6 : v5Required ? 5 : v4Required ? 4 : EXPECTED_SCHEMA_VERSION;
   if (!db) {
     return {
       schemaVersion: 0,
@@ -241,7 +253,6 @@ export async function probeSchemaHealth(db, env = null) {
     if (!tableSet.has("restore_jobs")) missingV3.push("restore_jobs");
 
     const v4Present = v4Required || tableSet.has("orgs");
-    const expectedVersion = v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
     const missingV4 = [];
     if (v4Present) {
       for (const t of REQUIRED_V4_SLICE1_TABLES) {
@@ -252,16 +263,72 @@ export async function probeSchemaHealth(db, env = null) {
       if (!compCols.has("org_id")) missingV4.push("companies.org_id");
     }
 
+    const v5Detected =
+      v5Required ||
+      tableSet.has("competitor_watchlists") ||
+      tableSet.has("signal_import_batches");
+    const missingV5 = [];
+    if (v5Detected && v4Present) {
+      for (const t of REQUIRED_V5_SOCIAL_TABLES) {
+        if (!tableSet.has(t)) missingV5.push(t);
+      }
+      if (tableSet.has("demand_signals")) {
+        const sigColsRes = await db.prepare("PRAGMA table_info(demand_signals)").all();
+        const sigCols = new Set((sigColsRes.results || []).map((r) => String((r && r.name) || "")));
+        for (const col of ["watchlist_id", "content_fingerprint", "observed_text", "import_batch_id"]) {
+          if (!sigCols.has(col)) missingV5.push(`demand_signals.${col}`);
+        }
+      }
+    }
+
+    const v6Detected =
+      v6Required ||
+      tableSet.has("support_requests") ||
+      tableSet.has("support_request_events");
+    const missingV6 = [];
+    if (v6Detected && v5Detected && v4Present) {
+      for (const t of REQUIRED_V6_COLLAB_TABLES) {
+        if (!tableSet.has(t)) missingV6.push(t);
+      }
+      if (tableSet.has("competitor_watchlists")) {
+        const wlColsRes = await db.prepare("PRAGMA table_info(competitor_watchlists)").all();
+        const wlCols = new Set((wlColsRes.results || []).map((r) => String((r && r.name) || "")));
+        for (const col of ["target_type", "priority_reason", "owner_employee_id"]) {
+          if (!wlCols.has(col)) missingV6.push(`competitor_watchlists.${col}`);
+        }
+      }
+      if (tableSet.has("product_catalog_approvals")) {
+        const catColsRes = await db.prepare("PRAGMA table_info(product_catalog_approvals)").all();
+        const catCols = new Set((catColsRes.results || []).map((r) => String((r && r.name) || "")));
+        for (const col of ["cert_details_json", "fact_freshness_json", "version"]) {
+          if (!catCols.has(col)) missingV6.push(`product_catalog_approvals.${col}`);
+        }
+      }
+    }
+
+    const expectedVersion = v6Detected ? 6 : v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
     let detectedVersion = 1;
     if (!missingV2.length) {
       detectedVersion = 2;
       if (!missingV3.length) {
         detectedVersion = 3;
-        if (v4Present && !missingV4.length) detectedVersion = 4;
+        if (v4Present && !missingV4.length) {
+          detectedVersion = 4;
+          if (v5Detected && !missingV5.length) {
+            detectedVersion = 5;
+            if (v6Detected && !missingV6.length) detectedVersion = 6;
+          }
+        }
       }
     }
 
-    const missingSchema = [...missingV2, ...missingV3, ...(v4Present ? missingV4 : [])];
+    const missingSchema = [
+      ...missingV2,
+      ...missingV3,
+      ...(v4Present ? missingV4 : []),
+      ...(v5Detected ? missingV5 : []),
+      ...(v6Detected ? missingV6 : []),
+    ];
     return {
       schemaVersion: detectedVersion,
       expectedSchemaVersion: expectedVersion,
@@ -940,13 +1007,18 @@ export async function requireAuth(request, env, cors, opts = {}) {
     };
   }
 
-  // Throttle last_seen_at write to reduce D1 write rows (update once per >=5 min)
+  // Throttle last_seen_at write to reduce D1 write rows (update once per >=5 min).
+  // Best-effort telemetry: never fail an authenticated read request if D1 write quota is temporarily hit.
   const lastMs = Date.parse(row.last_seen_at || "") || 0;
   if (Date.now() - lastMs > 300000) {
-    await env.DB
-      .prepare("UPDATE sessions SET last_seen_at = ? WHERE session_id = ?")
-      .bind(now, row.session_id)
-      .run();
+    try {
+      await env.DB
+        .prepare("UPDATE sessions SET last_seen_at = ? WHERE session_id = ?")
+        .bind(now, row.session_id)
+        .run();
+    } catch {
+      // Non-critical session heartbeat failure must not break authenticated reads
+    }
   }
 
   return {

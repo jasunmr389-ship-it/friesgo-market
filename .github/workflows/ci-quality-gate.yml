@@ -6,25 +6,56 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        description: "Exact commit SHA to verify and (optionally) publish"
+        required: false
+        type: string
+        default: ""
+      deploy_pages:
+        description: "Deploy verified Pages artifact after full quality gate passes (main ref only)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: "pages-main"
-  cancel-in-progress: false
-
 jobs:
   quality-gate:
     name: Unit, API Security, R01-R07, E2E Chrome & Policy Freshness Gate
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      verified_sha: ${{ steps.pin-sha.outputs.verified_sha }}
+      radar_file_sha256: ${{ steps.build-pages.outputs.radar_file_sha256 }}
+      radar_content_sha256: ${{ steps.build-pages.outputs.radar_content_sha256 }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout exact repository revision
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.checkout_ref || github.sha }}
+          fetch-depth: 0
+
+      - name: Pin & verify exact commit SHA (V31-02 / V22-Q01 traceability)
+        id: pin-sha
+        run: |
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          EXPECTED_REF="${{ inputs.checkout_ref }}"
+          if [ -n "$EXPECTED_REF" ] && [ "$ACTUAL_SHA" != "$EXPECTED_REF" ]; then
+            echo "ERROR: Checked out SHA ($ACTUAL_SHA) does not match requested checkout_ref ($EXPECTED_REF)" >&2
+            exit 1
+          fi
+          TARGET_RANK="$(git rev-list --count HEAD)"
+          COMMITTED_AT="$(git show -s --format=%cI HEAD)"
+          echo "verified_sha=$ACTUAL_SHA" >> "$GITHUB_OUTPUT"
+          echo "target_rank=$TARGET_RANK" >> "$GITHUB_OUTPUT"
+          echo "source_committed_at=$COMMITTED_AT" >> "$GITHUB_OUTPUT"
+          echo "Verified exact commit SHA: $ACTUAL_SHA (rank=$TARGET_RANK, committedAt=$COMMITTED_AT)"
 
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
@@ -42,7 +73,7 @@ jobs:
           echo "CHROME_PATH=$CHROME_BIN" >> "$GITHUB_ENV"
           "$CHROME_BIN" --version
 
-      - name: Syntax check core, V3 frontend, and Worker JS bundles
+      - name: Syntax check core, V3 frontend, shared OPS, and Worker JS bundles
         run: |
           node -c js/fg-core.js
           node -c js/fg-store.js
@@ -50,8 +81,8 @@ jobs:
           node -c js/fg-cloud-ui.js
           node -c js/fg-v3-client.js
           node -c js/fg-v3-ui.js
-          for f in workers/friesgo-api/src/*.js workers/friesgo-api/src/routes/*.js; do
-            node -c "$f"
+          for f in workers/shared/*.js workers/friesgo-api/src/*.js workers/friesgo-api/src/routes/*.js workers/friesgo-cron-dispatcher/src/*.js; do
+            if [ -f "$f" ]; then node -c "$f"; fi
           done
 
       - name: Run Node Unit Tests (fg-core)
@@ -62,6 +93,15 @@ jobs:
 
       - name: Run V3.0 Slice-1 Security, Isolation, Monetary, Public Intake & Browser Gate
         run: node tests/v3-slice1-verify.js
+
+      - name: Run V3.1 0B Data Publish, OPS_DB Ledger, Dual-Source Verify & Worker Direct Send Gate
+        run: node tests/v31-data-notify-verify.js
+
+      - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
+        run: node tests/v31-social-1a-verify.js
+
+      - name: Run V3.1 Gate A Extended (0006 Collab/Targets, Q07 Compat, N02 Pagination, N03 Holdout Eval & T24 1k/10k Perf) Gate
+        run: node tests/v31-gate-a-extended-verify.js
 
       - name: Run V2.1 R01-R07 & CSV 10k Directed Reliability/Security Gate
         run: node tests/v21-r01-r07-verify.js
@@ -92,19 +132,31 @@ jobs:
       - name: Run Full E2E & 10k Stress Suite
         run: node tests/e2e-and-stress.js
 
-      - name: Run Policy Shelf-Life Check
-        run: python3 scripts/check_policy_review.py
+      - name: Run Radar/Trade Pair Integrity & Policy Shelf-Life Check (V31-07)
+        run: |
+          python3 scripts/check_radar_fresh.py data/radar_feed.json 720 --check-trade data/trade_data.json
+          python3 scripts/check_policy_review.py
 
-      - name: Assemble & verify static site artifact for GitHub Pages (R06 / N01)
+      - name: Assemble & verify static site artifact with dual-source SHA-256 build manifest (V21-P01 / V22-Q01)
+        id: build-pages
+        env:
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TARGET_RANK: ${{ steps.pin-sha.outputs.target_rank }}
+          SOURCE_COMMITTED_AT: ${{ steps.pin-sha.outputs.source_committed_at }}
         run: |
           rm -rf _pages_dist
           mkdir -p _pages_dist
           cp index.html join.html rfq.html privacy.html terms.html favicon.png apple-touch-icon.png _pages_dist/
           cp -R js data _pages_dist/
           touch _pages_dist/.nojekyll
+          COMMIT_SHA="$(git rev-parse HEAD)"
           node -e '
             const fs = require("fs");
             const path = require("path");
+            const crypto = require("crypto");
+            const shaFile = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
             const requiredHtml = ["index.html", "join.html", "rfq.html", "privacy.html", "terms.html"];
             for (const f of requiredHtml) {
               const p = path.join("_pages_dist", f);
@@ -117,24 +169,150 @@ jobs:
                 if (!fs.existsSync(jsPath)) throw new Error("Missing script referenced by " + f + ": " + jsPath);
               }
             }
-            console.log("PASS _pages_dist asset completeness verified:", requiredHtml.join(", "));
-          '
+            const canonicalJson = (v) => {
+              if (Array.isArray(v)) return "[" + v.map(canonicalJson).join(",") + "]";
+              if (v && typeof v === "object") {
+                return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonicalJson(v[k])).join(",") + "}";
+              }
+              return JSON.stringify(v);
+            };
+            const radar = JSON.parse(fs.readFileSync("_pages_dist/data/radar_feed.json", "utf8"));
+            const radarFileSha = shaFile("_pages_dist/data/radar_feed.json");
+            const radarJsSha = shaFile("_pages_dist/data/radar_feed.js");
+            const indexHtmlSha = shaFile("_pages_dist/index.html");
+            const radarContentSha =
+              (typeof radar.contentSha256 === "string" && /^[0-9a-f]{64}$/i.test(radar.contentSha256))
+                ? radar.contentSha256.toLowerCase()
+                : crypto.createHash("sha256").update(canonicalJson({
+                    updatedDate: radar.updatedDate || "",
+                    sourcesStatus: radar.sourcesStatus || {},
+                    stats: radar.stats || {},
+                    items: radar.items || [],
+                  })).digest("hex");
+            const manifest = {
+              schemaVersion: 2,
+              commitSha: process.argv[1],
+              targetRank: Number(process.env.TARGET_RANK || 0),
+              sourceCommittedAt: process.env.SOURCE_COMMITTED_AT || null,
+              workflowName: process.env.WORKFLOW_NAME || "",
+              runId: String(process.env.RUN_ID || ""),
+              runAttempt: Number(process.env.RUN_ATTEMPT || 1),
+              builtAtUtc: new Date().toISOString(),
+              radarUpdatedDate: radar.updatedDate || null,
+              radarUpdatedIso: radar.updatedIso || null,
+              radarFeedSha256: radarFileSha,
+              radarFeedJsSha256: radarJsSha,
+              indexHtmlSha256: indexHtmlSha,
+              radarContentSha256: radarContentSha,
+              tradeDataSha256: shaFile("_pages_dist/data/trade_data.json"),
+              policySourcesSha256: shaFile("_pages_dist/data/policy_sources.json"),
+            };
+            fs.writeFileSync("_pages_dist/.build-manifest.json", JSON.stringify(manifest, null, 2));
+            if (process.env.GITHUB_OUTPUT) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "radar_file_sha256=" + radarFileSha + "\n");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "radar_feed_js_sha256=" + radarJsSha + "\n");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "index_html_sha256=" + indexHtmlSha + "\n");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "radar_content_sha256=" + radarContentSha + "\n");
+            }
+            console.log("PASS _pages_dist asset completeness & dual-source build manifest verified:", JSON.stringify(manifest));
+          ' "$COMMIT_SHA"
 
+      # V21-P01 FIX: Called workflows inherit the caller's event_name (schedule / workflow_dispatch), so gate strictly on inputs.deploy_pages == true!
       - name: Upload verified GitHub Pages artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (inputs.deploy_pages == true && github.ref == 'refs/heads/main')
         uses: actions/upload-pages-artifact@v3
         with:
           path: _pages_dist
 
   deploy-pages:
-    name: Deploy Verified SHA to GitHub Pages (R06 Gated)
+    name: Deploy Verified SHA to GitHub Pages (V21-P01 / V22-Q01 Monotonic Gate)
     needs: quality-gate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (inputs.deploy_pages == true && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    concurrency:
+      group: "pages-main"
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Checkout repository history for monotonic ancestry guard
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.quality-gate.outputs.verified_sha }}
+          fetch-depth: 0
+
+      - name: Enforce monotonic release guard before Pages deploy (V21-P01 / V22-Q01)
+        id: mono-guard
+        env:
+          VERIFIED_SHA: ${{ needs.quality-gate.outputs.verified_sha }}
+          RADAR_CONTENT_SHA: ${{ needs.quality-gate.outputs.radar_content_sha256 }}
+          RADAR_FILE_SHA: ${{ needs.quality-gate.outputs.radar_file_sha256 }}
+          PUBLIC_SITE_URL: "https://jasunmr389-ship-it.github.io/friesgo-market"
+          OPS_API_URL: ${{ secrets.OPS_API_URL }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          OPS_ENV: ${{ vars.OPS_ENV || 'production' }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          TARGET_RANK="$(git rev-list --count "$VERIFIED_SHA")"
+          COMMITTED_AT="$(git show -s --format=%cI "$VERIFIED_SHA")"
+          # Local git ancestry fallback: block if live deployed Pages SHA is a strict descendant of VERIFIED_SHA
+          LIVE_COMMIT="$(curl -fsSL --max-time 8 "${PUBLIC_SITE_URL}/.build-manifest.json?t=$(date +%s)" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commitSha",""))' 2>/dev/null || true)"
+          if [ -n "$LIVE_COMMIT" ] && [ "$LIVE_COMMIT" != "$VERIFIED_SHA" ] && git cat-file -e "${LIVE_COMMIT}^{commit}" 2>/dev/null; then
+            if git merge-base --is-ancestor "$VERIFIED_SHA" "$LIVE_COMMIT"; then
+              echo "BLOCKED: Verified commit $VERIFIED_SHA is older than already-deployed $LIVE_COMMIT; refusing Pages downgrade."
+              echo "deploy_allowed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          # Authoritative OPS_DB release target guard when configured
+          if [ -n "$OPS_API_URL" ] && [ -n "$OPS_SERVICE_TOKEN" ]; then
+            REQ_ID="rel_${RUN_ID}_${RUN_ATTEMPT}"
+            curl -fsSL -X POST "${OPS_API_URL%/}/api/internal/ops/releases/register" \
+              -H "Content-Type: application/json" \
+              -H "X-OPS-Service-Token: ${OPS_SERVICE_TOKEN}" \
+              -H "X-OPS-Env: ${OPS_ENV}" \
+              -H "X-Request-Id: ${REQ_ID}_reg" \
+              -d "{\"commit_sha\":\"${VERIFIED_SHA}\",\"source_committed_at\":\"${COMMITTED_AT}\",\"target_rank\":${TARGET_RANK},\"radar_content_sha256\":\"${RADAR_CONTENT_SHA}\",\"radar_feed_sha256\":\"${RADAR_FILE_SHA}\",\"workflow_name\":\"${WORKFLOW_NAME}\",\"run_id\":\"${RUN_ID}\",\"run_attempt\":${RUN_ATTEMPT}}" >/dev/null
+            GUARD_STATUS="$(curl -sS -o /tmp/guard.json -w "%{http_code}" -X POST "${OPS_API_URL%/}/api/internal/ops/releases/deploy-guard" \
+              -H "Content-Type: application/json" \
+              -H "X-OPS-Service-Token: ${OPS_SERVICE_TOKEN}" \
+              -H "X-OPS-Env: ${OPS_ENV}" \
+              -H "X-Request-Id: ${REQ_ID}_grd" \
+              -d "{\"commit_sha\":\"${VERIFIED_SHA}\",\"is_ancestor_of_head\":true}")"
+            cat /tmp/guard.json
+            if [ "$GUARD_STATUS" != "200" ]; then
+              echo "BLOCKED by OPS_DB monotonic release guard (HTTP $GUARD_STATUS)."
+              echo "deploy_allowed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "deploy_allowed=true" >> "$GITHUB_OUTPUT"
+
       - name: Deploy verified Pages artifact
         id: deployment
+        if: steps.mono-guard.outputs.deploy_allowed == 'true'
         uses: actions/deploy-pages@v4
+
+      - name: Mark deployed_verified in OPS_DB
+        if: steps.mono-guard.outputs.deploy_allowed == 'true'
+        env:
+          VERIFIED_SHA: ${{ needs.quality-gate.outputs.verified_sha }}
+          OPS_API_URL: ${{ secrets.OPS_API_URL }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          OPS_ENV: ${{ vars.OPS_ENV || 'production' }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [ -n "$OPS_API_URL" ] && [ -n "$OPS_SERVICE_TOKEN" ]; then
+            curl -fsSL -X POST "${OPS_API_URL%/}/api/internal/ops/releases/mark" \
+              -H "Content-Type: application/json" \
+              -H "X-OPS-Service-Token: ${OPS_SERVICE_TOKEN}" \
+              -H "X-OPS-Env: ${OPS_ENV}" \
+              -H "X-Request-Id: rel_${RUN_ID}_${RUN_ATTEMPT}_mrk" \
+              -d "{\"commit_sha\":\"${VERIFIED_SHA}\",\"outcome\":\"deployed_verified\"}" >/dev/null
+          else
+            echo "OPS_API_URL / OPS_SERVICE_TOKEN not configured; skipped OPS_DB mark."
+          fi

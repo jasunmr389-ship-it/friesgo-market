@@ -163,6 +163,53 @@ const V4_SLICE1_TABLE_RULES = {
   attachments_meta: { pk: "id", required: ["id", "org_id", "entity_type", "entity_id", "filename", "sha256", "uploaded_by", "created_at"] },
 };
 
+const V5_SOCIAL_1A_BACKUP_TABLES = [
+  "competitor_watchlists",
+  "signal_import_batches",
+];
+
+const V5_SOCIAL_1A_TABLE_COLUMNS = {
+  competitor_watchlists: new Set([
+    "id", "org_id", "platform", "handle_or_name", "profile_url", "product_line",
+    "target_regions_json", "check_cadence_days", "last_checked_at", "status",
+    "notes", "created_by", "created_at", "updated_at",
+  ]),
+  signal_import_batches: new Set([
+    "id", "org_id", "actor_id", "idem_key", "request_sha256", "source_platform",
+    "watchlist_id", "task_id", "total_count", "inserted_count", "duplicate_count",
+    "blocked_opt_out_count", "invalid_count", "collision_hint_count", "result_json", "created_at",
+  ]),
+};
+
+const V5_SOCIAL_1A_TABLE_RULES = {
+  competitor_watchlists: { pk: "id", required: ["id", "org_id", "platform", "handle_or_name", "created_at", "updated_at"] },
+  signal_import_batches: { pk: "id", required: ["id", "org_id", "actor_id", "request_sha256", "created_at"] },
+};
+
+const V6_COLLAB_BACKUP_TABLES = [
+  "support_requests",
+  "support_request_events",
+];
+
+const V6_COLLAB_TABLE_COLUMNS = {
+  support_requests: new Set([
+    "id", "org_id", "signal_id", "inquiry_id", "company_id", "project_id",
+    "request_type", "title", "question", "status", "priority", "requester_id",
+    "assignee_id", "external_answer", "internal_note", "version",
+    "created_at", "updated_at", "answered_at", "closed_at",
+  ]),
+  support_request_events: new Set([
+    "id", "org_id", "request_id", "event_type", "actor_id", "from_status", "to_status",
+    "from_assignee_id", "to_assignee_id", "public_comment", "internal_comment",
+    "version_after", "created_at",
+  ]),
+};
+
+const V6_COLLAB_TABLE_RULES = {
+  support_requests: { pk: "id", required: ["id", "org_id", "request_type", "title", "requester_id", "created_at", "updated_at"] },
+  support_request_events: { pk: "id", required: ["id", "org_id", "request_id", "event_type", "actor_id", "created_at"] },
+};
+
 async function resolveBackupSpec(db, env) {
   const probe = await probeSchemaHealth(db, env);
   if (probe.schemaVersion < 4) {
@@ -185,6 +232,37 @@ async function resolveBackupSpec(db, env) {
   colMap.compliance_order_logs.add("org_id");
   colMap.raw_osm_pool.add("org_id");
   for (const [k, s] of Object.entries(V4_SLICE1_TABLE_COLUMNS)) colMap[k] = new Set(s);
+
+  if (probe.schemaVersion >= 5) {
+    colMap.demand_signals.add("watchlist_id");
+    colMap.demand_signals.add("content_fingerprint");
+    colMap.demand_signals.add("observed_text");
+    colMap.demand_signals.add("import_batch_id");
+    for (const [k, s] of Object.entries(V5_SOCIAL_1A_TABLE_COLUMNS)) colMap[k] = new Set(s);
+    if (probe.schemaVersion >= 6) {
+      colMap.competitor_watchlists.add("target_type");
+      colMap.competitor_watchlists.add("priority_reason");
+      colMap.competitor_watchlists.add("owner_employee_id");
+      colMap.product_catalog_approvals.add("cert_details_json");
+      colMap.product_catalog_approvals.add("fact_freshness_json");
+      colMap.product_catalog_approvals.add("version");
+      for (const [k, s] of Object.entries(V6_COLLAB_TABLE_COLUMNS)) colMap[k] = new Set(s);
+      return {
+        schemaVersion: 6,
+        backupVersion: "v3.1-collab-backup-6",
+        tableList: [...BACKUP_TABLES, ...V4_SLICE1_BACKUP_TABLES, ...V5_SOCIAL_1A_BACKUP_TABLES, ...V6_COLLAB_BACKUP_TABLES],
+        columnMap: colMap,
+        ruleMap: { ...TABLE_RULES, ...V4_SLICE1_TABLE_RULES, ...V5_SOCIAL_1A_TABLE_RULES, ...V6_COLLAB_TABLE_RULES },
+      };
+    }
+    return {
+      schemaVersion: 5,
+      backupVersion: "v3.1-social-1a-backup-5",
+      tableList: [...BACKUP_TABLES, ...V4_SLICE1_BACKUP_TABLES, ...V5_SOCIAL_1A_BACKUP_TABLES],
+      columnMap: colMap,
+      ruleMap: { ...TABLE_RULES, ...V4_SLICE1_TABLE_RULES, ...V5_SOCIAL_1A_TABLE_RULES },
+    };
+  }
 
   return {
     schemaVersion: 4,

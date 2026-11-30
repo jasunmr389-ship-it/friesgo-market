@@ -2372,6 +2372,13 @@ Best regards,
         </div>
         <input id="rfSearch" type="search" placeholder="搜国家、品类或项目（如 越南 / 钢结构 / water / solar）…" style="flex:1;min-width:190px;min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px">
       </div>
+      <div class="pills" id="rfProdPills" style="margin:8px 0 0;gap:6px;flex-wrap:wrap">
+        <button class="pill" type="button" data-rfprod="all" aria-pressed="true" style="min-height:30px;padding:3px 10px;font-size:12px">全部品类</button>
+        <button class="pill" type="button" data-rfprod="valves" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🔧 工业阀门</button>
+        <button class="pill" type="button" data-rfprod="pe_pipes" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">💧 PE/HDPE管道</button>
+        <button class="pill" type="button" data-rfprod="cables" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">⚡ 电力电缆</button>
+        <button class="pill" type="button" data-rfprod="steel_structure" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🏗️ 工业钢构</button>
+      </div>
 
       <div class="radar-feed-grid" id="radarFeedGrid"></div>
       <div style="text-align:center;margin-top:12px">
@@ -3094,6 +3101,18 @@ var STEEL = {"United States":{"y":2025,"t":63446.7,"full":71327.9,"raw":7881.3,"
     if(!wrapEl) return;
     var s = staleInfo(feed);
     var msgs = [];
+    var degradedKeys = [];
+    if(feed && feed.sourcesStatus && typeof feed.sourcesStatus === "object"){
+      var labelMap = { gdacs: "GDACS灾害", worldbank: "世行招标", gnews: "行业快讯" };
+      Object.keys(feed.sourcesStatus).forEach(function(k){
+        var st = feed.sourcesStatus[k] || {};
+        if(!st.ok || st.staleFallback){
+          degradedKeys.push(k);
+          var lbl = labelMap[k] || k;
+          msgs.push("⚠️ 数据源降级（" + lbl + (st.staleFallback ? "沿用上期缓存" : "抓取异常") + (st.lastOk ? (" · 上次正常：" + st.lastOk) : "") + "）");
+        }
+      });
+    }
     if(s.stale){
       msgs.push("⚠️ 商机数据已超过 " + (s.hours == null ? "36" : s.hours) + " 小时未自动更新（最后更新：" + ((feed && feed.updatedCn) || "未知") + "）。定时任务可能暂停或异常，请点击右方「云端重跑任务」或通知管理员检查 GitHub Actions。");
     }
@@ -3101,8 +3120,9 @@ var STEEL = {"United States":{"y":2025,"t":63446.7,"full":71327.9,"raw":7881.3,"
       msgs.push("已自动拦截并隐藏 " + feed._hiddenExpired + " 条已过截标日的招标公告。");
     }
     if(!msgs.length){ wrapEl.innerHTML = ""; return; }
-    wrapEl.innerHTML = '<div role="status" style="margin:0 0 10px;padding:9px 12px;border-radius:10px;font-size:12.5px;line-height:1.5;font-weight:700;'
-      + (s.stale ? 'background:#fff4e5;color:#8a4b00;border:1px solid #f5c07a' : 'background:var(--surface2);color:var(--muted);border:1px solid var(--line)')
+    var isWarn = s.stale || degradedKeys.length > 0;
+    wrapEl.innerHTML = '<div role="status" data-degraded-sources="' + escHtml(degradedKeys.join(",")) + '" style="margin:0 0 10px;padding:9px 12px;border-radius:10px;font-size:12.5px;line-height:1.5;font-weight:700;'
+      + (isWarn ? 'background:#fff4e5;color:#8a4b00;border:1px solid #f5c07a' : 'background:var(--surface2);color:var(--muted);border:1px solid var(--line)')
       + '">' + escHtml(msgs.join(" ｜ ")) + '</div>';
   }
 
@@ -11416,7 +11436,13 @@ document.getElementById("restoreFile").addEventListener("change", function(e){
 /* ===== 2.0 MODULE A: Live Daily Global Opportunity Radar Feed ===== */
 window.FG_CORE.safeInit("RadarFeed", function(){
   var feedData = (typeof window.RADAR_FEED_INLINE === "object" && window.RADAR_FEED_INLINE) ? window.RADAR_FEED_INLINE : null;
-  var rfCat = "all", rfQuery = "", rfShowAll = false;
+  var rfCat = "all", rfProd = "all", rfQuery = "", rfShowAll = false;
+  var RF_PROD_RE = {
+    valves: /阀|valve|水泵|pump|给排水|水务|water/i,
+    pe_pipes: /pe|hdpe|管材|管道|pipe|管网|供水|灌溉|irrigation|water/i,
+    cables: /电缆|线缆|电力|电网|光伏|电站|cable|power|grid|solar|substation|electrical/i,
+    steel_structure: /钢构|钢结构|厂房|桥梁|基建|steel|warehouse|factory|industrial park|construction|port|bridge/i
+  };
   var activeHighlightId = "";
   var pendingDeepLinkId = "";
   window._radarLoadState = (feedData && Array.isArray(feedData.items) && feedData.items.length) ? "ok" : "loading";
@@ -11488,8 +11514,13 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     document.getElementById("rfCntN").textContent = cN;
 
     var q = rfQuery.trim().toLowerCase();
+    var prodRe = rfProd !== "all" ? RF_PROD_RE[rfProd] : null;
     var list = items.filter(function(x){
       if(rfCat !== "all" && x.cat !== rfCat) return false;
+      if(prodRe){
+        var prodHay = (x.productsCn||"")+" "+(x.productsEn||"")+" "+(x.titleCn||"")+" "+(x.title||"")+" "+(x.summary||"");
+        if(!prodRe.test(prodHay)) return false;
+      }
       if(q){
         var hay = (x.countryCn+" "+x.country+" "+x.region+" "+x.titleCn+" "+x.title+" "+x.productsCn+" "+(x.contractor||"")+" "+(x.contractPrice||"")+" "+x.entity+" "+x.summary+" "+(x.contactEmail||"")).toLowerCase();
         if(hay.indexOf(q) < 0) return false;
@@ -11555,6 +11586,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
             ? ('<button class="pill" type="button" data-rf-dd="'+idx+'">'+(x.cat==="award"?"背调总包":"背调业主")+'</button>')
             : (!window.FG_GEO.isGenericRegion(x.country) ? ('<button class="pill primary" type="button" data-rf-map="'+idx+'">🗺️ 地图搜当地采购商</button>') : ''));
       var crmBtn = canSaveCrm ? ('<button class="pill" type="button" data-rf-crm="'+idx+'">存入客户</button>') : '';
+      var v3Btn = '<button class="pill" type="button" data-rf-v3="'+idx+'">🚀 转入 V3 线索池</button>';
       var safeItemUrl = window.FG_CORE.safeHttpUrl(x.url);
       var linkBtn = safeItemUrl ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeItemUrl)+'">查看原文</a>') : '';
       return '<div class="'+cls+'" data-radar-id="'+esc(x.id||"")+'">'
@@ -11568,6 +11600,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
         + liBuyerBtn
         + actionBtn
         + crmBtn
+        + v3Btn
         + '<button class="pill good-btn" type="button" data-rf-em="'+idx+'">'+emBtnLbl+'</button>'
         + '</div></div>';
     }).join("");
@@ -11599,6 +11632,20 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     var rid = String(radarId || "").trim();
     if(!rid) return false;
     var dlBanner = document.getElementById("rfDeepLinkBanner");
+    var linkEdition = "";
+    var linkSlot = "";
+    var linkRev = "";
+    try {
+      var sp = new URLSearchParams(window.location.search || "");
+      linkEdition = String(sp.get("edition") || "").trim();
+      linkSlot = String(sp.get("slot") || "").trim();
+      linkRev = String(sp.get("rev") || "").trim();
+    } catch(_){}
+    var editionDate = linkEdition ? linkEdition.split(":")[0] : "";
+    var liveDate = String((feedData && feedData.updatedDate) || "").trim();
+    var editionDiffers = Boolean(editionDate && liveDate && editionDate !== liveDate);
+    var revTag = linkEdition ? ('（早报版次 <code>' + esc(linkEdition) + (linkRev ? ('#r' + esc(linkRev)) : '') + '</code>）') : '';
+
     navigateTo("radar-live", { skipScroll: true });
     var items = (feedData && Array.isArray(feedData.items)) ? sortRadarForAction(feedData.items) : [];
     var foundIdx = -1;
@@ -11611,14 +11658,23 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       renderFeed();
       if(dlBanner){
         dlBanner.hidden = false;
-        dlBanner.innerHTML = '⚠️ <b>早报商机已过时或更新下架：</b>未在当前最新商机流中找到编号 <code>' + esc(rid) + '</code>，已为您定位到今日最新有效商机情报。';
+        dlBanner.innerHTML = '⚠️ <b>早报商机已过时或更新下架' + revTag + '：</b>未在当前最新商机流（' + esc(liveDate || "最新快照") + '）中找到编号 <code>' + esc(rid) + '</code>，已为您定位到当前最新有效商机情报。';
       }
       showToast("该条早报商机已过时下架，已为您展示最新商机列表");
       return false;
     }
     pendingDeepLinkId = "";
-    if(dlBanner){ dlBanner.hidden = true; dlBanner.innerHTML = ""; }
+    if(dlBanner){
+      if(editionDiffers || (linkRev && Number(linkRev) > 1)){
+        dlBanner.hidden = false;
+        dlBanner.innerHTML = 'ℹ️ <b>早报版次差异提示' + revTag + '：</b>已定位到对应商机 <code>' + esc(rid) + '</code>；当前页面展示的是最新线上快照（<b>' + esc(liveDate || "最新") + '</b>），内容或状态可能较早报发出时刻已有更新。';
+      } else {
+        dlBanner.hidden = true;
+        dlBanner.innerHTML = "";
+      }
+    }
     rfCat = "all";
+    rfProd = "all";
     rfQuery = "";
     var qInp = document.getElementById("rfSearch");
     if(qInp) qInp.value = "";
@@ -11626,6 +11682,12 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     if(catWrap){
       catWrap.querySelectorAll("button[data-rfcat]").forEach(function(b){
         b.setAttribute("aria-pressed", b.getAttribute("data-rfcat") === "all" ? "true" : "false");
+      });
+    }
+    var prodWrap = document.getElementById("rfProdPills");
+    if(prodWrap){
+      prodWrap.querySelectorAll("button[data-rfprod]").forEach(function(b){
+        b.setAttribute("aria-pressed", b.getAttribute("data-rfprod") === "all" ? "true" : "false");
       });
     }
     if(foundIdx >= 10) rfShowAll = true;
@@ -11698,6 +11760,19 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     });
     renderFeed();
   });
+  var rfProdEl = document.getElementById("rfProdPills");
+  if(rfProdEl){
+    rfProdEl.addEventListener("click", function(e){
+      var b = e.target.closest("button[data-rfprod]"); if(!b) return;
+      clearDeepLinkBanner();
+      rfProd = b.getAttribute("data-rfprod") || "all";
+      rfShowAll = false;
+      this.querySelectorAll("button").forEach(function(x){
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+      renderFeed();
+    });
+  }
   document.getElementById("rfSearch").addEventListener("input", function(){ clearDeepLinkBanner(); rfQuery = this.value; rfShowAll = false; renderFeed(); });
   document.getElementById("btnRfMore").addEventListener("click", function(){ rfShowAll = !rfShowAll; renderFeed(); });
   document.getElementById("btnRefreshFeed").addEventListener("click", function(){ fetchLiveFeed(true); });
@@ -11705,6 +11780,53 @@ window.FG_CORE.safeInit("RadarFeed", function(){
   document.getElementById("radarFeedGrid").addEventListener("click", function(e){
     var grid = document.getElementById("radarFeedGrid");
     var list = grid._shown || [];
+    var bV3 = e.target.closest("button[data-rf-v3]");
+    if(bV3){
+      var itV = list[+bV3.getAttribute("data-rf-v3")]; if(!itV) return;
+      if(!window.FG_V3 || typeof window.FG_V3.promoteRadarToSignal !== "function"){
+        showToast("V3 获客工作台客户端未加载");
+        return;
+      }
+      if(bV3.disabled) return;
+      bV3.disabled = true;
+      (async function(){
+        try {
+          var st = window.FG_V3.getState();
+          if(!st || !st.activeContext){
+            await window.FG_V3.loadContexts();
+            st = window.FG_V3.getState();
+          }
+          if(!st || !st.activeContext){
+            showToast("请先登录团队账号并选择数据空间，再转入 V3 线索池");
+            return;
+          }
+          var res = await window.FG_V3.promoteRadarToSignal({
+            radar_id: itV.id || ("radar_" + Date.now()),
+            cat: itV.cat || "other",
+            country: itV.country || itV.countryCn || "",
+            title: itV.titleCn || itV.title || "",
+            products: itV.productsCn || itV.productsEn || "",
+            contractor: itV.contractor || "",
+            entity: itV.entity || "",
+            contact_email: itV.contactEmail || "",
+            source_url: itV.url || "",
+            published_at: itV.date || null,
+            contract_price: itV.contractPrice || "",
+            deadline: itV.deadline || "",
+            source: itV.source || ""
+          });
+          if(res && res.ok){
+            bV3.textContent = res.alreadyPromoted ? "✓ 已在 V3 线索池" : "✓ 已转入 V3 线索池";
+            showToast(res.alreadyPromoted ? "该雷达情报已存在于 V3 线索池（未重复创建）" : "已转入 V3 线索池（待核实 pending_verify）");
+          } else {
+            showToast("转入失败：" + ((res && (res.error || res.code)) || "请先登录"));
+          }
+        } finally {
+          bV3.disabled = false;
+        }
+      })();
+      return;
+    }
     var bMap = e.target.closest("button[data-rf-map]");
     if(bMap){
       var itM = list[+bMap.getAttribute("data-rf-map")]; if(!itM) return;

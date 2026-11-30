@@ -1,0 +1,70 @@
+# FriesGo Global V3.1 Phase 0 Isolated Cron Dispatcher & Direct Morning Brief Sender Template
+# Copy to wrangler.toml (prod) or wrangler.staging.toml (staging). Real wrangler.toml files are gitignored.
+#
+# Complete Secret Configuration Matrix (set via `npx wrangler secret put <NAME>`, NEVER commit secrets!):
+#   - GITHUB_ACTIONS_DISPATCH_TOKEN : Fine-Grained PAT scoped ONLY to jasunmr389-ship-it/friesgo-market Actions: Read & Write
+#   - WX_APP_ID                     : WeChat Official Account / Test Account AppID (required for 07:25 direct send, V22-Q04)
+#   - WX_APP_SECRET                 : WeChat AppSecret (used with OPS_DB managed access_token cache & refresh lock)
+#   - WX_TEMPLATE_ID                : WeChat template message ID for morning brief
+#   - WX_OPENIDS                    : Comma-separated explicit recipient OpenID allowlist (never blind-broadcasts!)
+#   - WX_REVOKED_OPENIDS            : Optional comma-separated revoked OpenIDs intersected with frozen editions at send time
+#   - FEISHU_WEBHOOK / DINGTALK_WEBHOOK / WECOM_WEBHOOK : Independent non-WeChat alert webhook (at least one recommended)
+#
+# External Kill-Switch & Generation Vars (V22-Q06):
+#   - OPS_SEND_ENABLED = "0" by default! Flip to "1" ONLY after verifying Staging/Prod OPS_DB & allowlist.
+#   - Before restoring any OPS_DB snapshot, MUST set OPS_SEND_ENABLED = "0", wait for in-flight leases to finish,
+#     restore, reconcile external records into `unknown` if needed, and increment OPS_GENERATION if rotating epochs.
+
+name = "friesgo-cron-dispatcher"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ENVIRONMENT = "production"
+OPS_GENERATION = "gen1"
+OPS_SEND_ENABLED = "0"
+MAX_BATCH_PER_RUN = "15"
+MAX_DELIVERY_ATTEMPTS = "3"
+SEND_CUTOFF_BJT = "09:00"
+SEND_LEASE_SECONDS = "45"
+WX_HTTP_TIMEOUT_MS = "8000"
+GITHUB_REPO = "jasunmr389-ship-it/friesgo-market"
+WORKFLOW_FILE = "daily-radar.yml"
+TARGET_REF = "main"
+PUBLIC_SITE_URL = "https://jasunmr389-ship-it.github.io/friesgo-market"
+
+[[d1_databases]]
+binding = "OPS_DB"
+database_name = "friesgo-ops-prod"
+database_id = "REPLACE_WITH_PROD_OPS_D1_DATABASE_ID"
+migrations_dir = "../friesgo-ops-migrations"
+
+[env.staging]
+name = "friesgo-cron-dispatcher-staging"
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+OPS_GENERATION = "gen1"
+OPS_SEND_ENABLED = "0"
+MAX_BATCH_PER_RUN = "15"
+MAX_DELIVERY_ATTEMPTS = "3"
+SEND_CUTOFF_BJT = "09:00"
+SEND_LEASE_SECONDS = "45"
+WX_HTTP_TIMEOUT_MS = "8000"
+GITHUB_REPO = "jasunmr389-ship-it/friesgo-market"
+WORKFLOW_FILE = "daily-radar.yml"
+TARGET_REF = "main"
+PUBLIC_SITE_URL = "https://jasunmr389-ship-it.github.io/friesgo-market"
+
+[[env.staging.d1_databases]]
+binding = "OPS_DB"
+database_name = "friesgo-ops-staging"
+database_id = "REPLACE_WITH_STAGING_OPS_D1_DATABASE_ID"
+migrations_dir = "../friesgo-ops-migrations"
+
+[triggers]
+# 22:00 UTC = 06:00 BJT (trigger daily-radar.yml prepare-only: fetch -> CI gate -> Pages -> OPS_DB edition)
+# 23:25 UTC = 07:25 BJT (Worker direct WeChat morning brief send from frozen OPS_DB edition)
+# 23:35 UTC = 07:35 BJT (resume remaining batches/transient retries & delay check)
+# 00:00 UTC = 08:00 BJT (11-state dual-source full-chain watchdog & deduped alert)
+crons = ["0 22 * * *", "25 23 * * *", "35 23 * * *", "0 0 * * *"]

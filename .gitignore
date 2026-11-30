@@ -9,6 +9,9 @@ tests/artifacts/
 workers/friesgo-api/wrangler.toml
 workers/friesgo-api/wrangler.staging.toml
 workers/friesgo-api/.dev.vars
+workers/friesgo-cron-dispatcher/wrangler.toml
+workers/friesgo-cron-dispatcher/wrangler.staging.toml
+workers/friesgo-cron-dispatcher/.dev.vars
 backups/
 *.sqlite
 *.sql.bak

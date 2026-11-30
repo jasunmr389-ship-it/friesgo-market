@@ -2,26 +2,50 @@ name: Daily Global Industrial Radar
 
 on:
   schedule:
-    # Off-peak 23:25 UTC (07:25 Beijing Time) to avoid GitHub 00:00 UTC global queue congestion
-    - cron: "25 23 * * *"
+    # V21-N01 Decoupled Preparation Window: 22:00 UTC = 06:00 Beijing Time
+    # GitHub Actions fetches, gates, deploys Pages, and writes verified edition into OPS_DB.
+    # Cloudflare Worker (`friesgo-cron-dispatcher`) owns 07:25 BJT direct WeChat sending (single sender invariant, V22-Q04).
+    - cron: "0 22 * * *"
   workflow_dispatch:
     inputs:
-      skip_notify:
-        description: "仅刷新网站数据，不推送微信早报"
+      prepare_only:
+        description: "准备并核验今日版次写入 OPS_DB（默认 true；07:25 早报由 Cloudflare Worker 直发）"
         required: false
-        default: "false"
+        type: boolean
+        default: true
+      create_new_revision:
+        description: "如今日版次已冻结发送，是否创建新修订版次 (edition_revision + 1，需填写 resend_reason)"
+        required: false
+        type: boolean
+        default: false
+      emergency_legacy_notify:
+        description: "【紧急兜底专用】仅当 Cloudflare Worker 不可用时人工勾选直发（需填写 resend_reason）"
+        required: false
+        type: boolean
+        default: false
+      resend_reason:
+        description: "创建新修订版或紧急兜底发送的审计原因（>=3字）"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
-
-concurrency:
-  group: data-commit
-  cancel-in-progress: false
+  pages: write
+  id-token: write
 
 jobs:
-  fetch-radar:
+  # Stage 1: Fetch, validate JSON/JS parity, commit exact data snapshot (NEVER notifies before publish!)
+  fetch-and-commit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: data-commit
+      cancel-in-progress: false
+    outputs:
+      data_commit_sha: ${{ steps.commit-radar.outputs.data_commit_sha }}
+      changed: ${{ steps.commit-radar.outputs.changed }}
+      radar_content_sha256: ${{ steps.commit-radar.outputs.radar_content_sha256 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,39 +55,123 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Fetch live global typhoons, World Bank projects & EPC/financing leads
+      - name: Fetch live global typhoons, World Bank projects & EPC/financing leads (fetch-only)
         env:
-          SKIP_PUSH: ${{ github.event.inputs.skip_notify || 'false' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          WX_APP_ID: ${{ secrets.WX_APP_ID }}
-          WX_APP_SECRET: ${{ secrets.WX_APP_SECRET }}
-          WX_TEMPLATE_ID: ${{ secrets.WX_TEMPLATE_ID }}
-          WX_OPENIDS: ${{ secrets.WX_OPENIDS }}
-          WXPUSHER_APP_TOKEN: ${{ secrets.WXPUSHER_APP_TOKEN }}
-          WXPUSHER_TOPIC_ID: ${{ secrets.WXPUSHER_TOPIC_ID }}
-          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
-          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
-          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
-          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
-        run: python3 scripts/fetch_radar.py
+          FETCH_ONLY: "true"
+        run: |
+          python3 scripts/fetch_radar.py --mode fetch-only
+          python3 scripts/check_radar_fresh.py data/radar_feed.json 36 --json
 
-      - name: Commit updated radar feed
+      - name: Commit updated radar feed & record exact SHA
+        id: commit-radar
         run: |
           git config user.name "FriesGo Radar Bot"
           git config user.email "radar-bot@users.noreply.github.com"
           git add data/radar_feed.json data/radar_feed.js
           if git diff --cached --quiet; then
-            echo "No changes to radar feed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git commit -m "chore(radar): auto-update daily global opportunity feed"
             git pull --rebase
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+          SHA="$(git rev-parse HEAD)"
+          CONTENT_SHA="$(python3 -c 'import json; from scripts.dispatch_radar_notify import compute_feed_sha256; d=json.load(open("data/radar_feed.json",encoding="utf-8")); print(compute_feed_sha256(d))')"
+          echo "data_commit_sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "radar_content_sha256=$CONTENT_SHA" >> "$GITHUB_OUTPUT"
+          echo "Pinned data commit SHA: $SHA (contentSha256=$CONTENT_SHA)"
 
-      - name: Notify group on failure
+      - name: Notify independent fallback channel if Stage 1 fetch/commit failed
         if: failure()
         env:
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+        run: python3 scripts/notify_alert.py "⚠️ FriesGo 每日商机采集失败（已保留旧快照）" "Stage 1 采集或数据校验未通过，线上旧快照未受影响，请检查 Daily Global Industrial Radar 日志。"
+
+  # Stage 2: Reuse SINGLE trusted full quality gate & deploy exact verified SHA artifact to GitHub Pages (V21-P01 / V22-Q01)
+  quality-gate-and-publish:
+    needs: fetch-and-commit
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci-quality-gate.yml
+    with:
+      checkout_ref: ${{ needs.fetch-and-commit.outputs.data_commit_sha }}
+      deploy_pages: true
+    secrets: inherit
+
+  # Stage 3 (A1 + A2): Post-publish dual-source Pages verification & OPS_DB edition preparation.
+  # Replaces ephemeral actions/cache ledger & removes GitHub Runner queue from the 07:25 WeChat critical path!
+  # Sends ZERO direct WeChat messages by default (single-sender invariant: Cloudflare Worker sends at 07:25 BJT).
+  prepare-ops-edition:
+    needs: [ fetch-and-commit, quality-gate-and-publish ]
+    if: success() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact published SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.fetch-and-commit.outputs.data_commit_sha }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dual-source verify live Pages & register published_verified edition into OPS_DB
+        env:
+          PUBLIC_SITE_URL: "https://jasunmr389-ship-it.github.io/friesgo-market/"
+          EXPECTED_COMMIT_SHA: ${{ needs.fetch-and-commit.outputs.data_commit_sha }}
+          OPS_API_URL: ${{ secrets.OPS_API_URL }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          OPS_ENV: ${{ vars.OPS_ENV || 'production' }}
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+        run: |
+          ARGS=(
+            --mode prepare-ops-edition
+            --feed-path data/radar_feed.json
+            --public-url "$PUBLIC_SITE_URL"
+            --expected-commit "$EXPECTED_COMMIT_SHA"
+            --ops-api-url "$OPS_API_URL"
+            --ops-env "$OPS_ENV"
+            --verify-retries 8
+            --verify-delay 5
+          )
+          if [ "${{ inputs.create_new_revision }}" = "true" ]; then
+            ARGS+=(--create-new-revision --resend-reason "${{ inputs.resend_reason }}")
+          fi
+          python3 scripts/dispatch_radar_notify.py "${ARGS[@]}"
+
+  # Explicit Manual Emergency Fallback ONLY (NEVER runs on schedule or default workflow_dispatch! V22-Q04)
+  emergency-legacy-notify:
+    needs: [ fetch-and-commit, quality-gate-and-publish, prepare-ops-edition ]
+    if: >-
+      success() &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.emergency_legacy_notify == true &&
+      inputs.prepare_only == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact published SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.fetch-and-commit.outputs.data_commit_sha }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run guarded manual emergency fallback notification
+        env:
+          PUBLIC_SITE_URL: "https://jasunmr389-ship-it.github.io/friesgo-market/"
+          EXPECTED_COMMIT_SHA: ${{ needs.fetch-and-commit.outputs.data_commit_sha }}
           WX_APP_ID: ${{ secrets.WX_APP_ID }}
           WX_APP_SECRET: ${{ secrets.WX_APP_SECRET }}
           WX_TEMPLATE_ID: ${{ secrets.WX_TEMPLATE_ID }}
@@ -71,8 +179,13 @@ jobs:
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
           DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
-          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
-          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
-          WXPUSHER_APP_TOKEN: ${{ secrets.WXPUSHER_APP_TOKEN }}
-          WXPUSHER_TOPIC_ID: ${{ secrets.WXPUSHER_TOPIC_ID }}
-        run: python3 scripts/notify_alert.py "⚠️ FriesGo 每日商机抓取失败" "三个数据源全部异常或推送冲突，已保留上一版商机数据未覆盖，请检查运行日志。"
+        run: |
+          python3 scripts/dispatch_radar_notify.py \
+            --mode legacy-send \
+            --feed-path data/radar_feed.json \
+            --public-url "$PUBLIC_SITE_URL" \
+            --expected-commit "$EXPECTED_COMMIT_SHA" \
+            --force-resend \
+            --resend-reason "${{ inputs.resend_reason }}" \
+            --verify-retries 6 \
+            --verify-delay 5
