@@ -80,6 +80,7 @@ COUNTRY_INFO = {
     "Algeria": ("阿尔及利亚", "中东/北非", "fr"),
     "Tunisia": ("突尼斯", "中东/北非", "fr"),
     "Turkey": ("土耳其", "欧亚", "en"),
+    "Turkey (Türkiye)": ("土耳其", "欧亚", "en"),
     "Türkiye": ("土耳其", "欧亚", "en"),
     "Turkiye": ("土耳其", "欧亚", "en"),
     "Turkish": ("土耳其", "欧亚", "en"),
@@ -289,8 +290,72 @@ CANONICAL_COUNTRY = {
     "Indian": "India",
     "Uzbek": "Uzbekistan",
     "Tashkent": "Uzbekistan",
+    "Samarkand": "Uzbekistan",
+    "Bukhara": "Uzbekistan",
     "Kazakh": "Kazakhstan",
     "Almaty": "Kazakhstan",
+    "Astana": "Kazakhstan",
+    "Shymkent": "Kazakhstan",
+    "Bishkek": "Kyrgyz Republic",
+    "Lao People's Democratic Republic": "Laos",
+    "Lao People’s Democratic Republic": "Laos",
+    "Kharkiv": "Ukraine",
+    "Kyiv": "Ukraine",
+    "Kiev": "Ukraine",
+    "Odesa": "Ukraine",
+    "Dnipro": "Ukraine",
+    "Lviv": "Ukraine",
+    "Tataouine": "Tunisia",
+    "Tunis": "Tunisia",
+    "POWERGRID": "India",
+    "AkLease": "Turkey (Türkiye)",
+    "Istanbul": "Turkey (Türkiye)",
+    "Ankara": "Turkey (Türkiye)",
+    "Izmir": "Turkey (Türkiye)",
+    "Baku": "Azerbaijan",
+    "Tbilisi": "Georgia",
+    "Dhaka": "Bangladesh",
+    "Chattogram": "Bangladesh",
+    "Karachi": "Pakistan",
+    "Lahore": "Pakistan",
+    "Manila": "Philippines",
+    "Cebu": "Philippines",
+    "Bangkok": "Thailand",
+    "Kuala Lumpur": "Malaysia",
+    "Lima": "Peru",
+    "Santiago": "Chile",
+    "Bogota": "Colombia",
+    "Nairobi": "Kenya",
+    "Addis Ababa": "Ethiopia",
+    "Amman": "Jordan",
+    "Accra": "Ghana",
+    "Abidjan": "Cote d'Ivoire",
+}
+
+# ADB / EBRD 3-letter country code prefixes in official project titles (e.g. "60219-001: AZE: Caspian Sea...")
+ADB_ISO3_COUNTRY = {
+    "AZE": "Azerbaijan",
+    "KAZ": "Kazakhstan",
+    "UZB": "Uzbekistan",
+    "KGZ": "Kyrgyz Republic",
+    "TJK": "Tajikistan",
+    "TKM": "Turkmenistan",
+    "GEO": "Georgia",
+    "ARM": "Armenia",
+    "PAK": "Pakistan",
+    "BAN": "Bangladesh",
+    "IND": "India",
+    "INO": "Indonesia",
+    "VIE": "Vietnam",
+    "PHI": "Philippines",
+    "THA": "Thailand",
+    "LAO": "Laos",
+    "CAM": "Cambodia",
+    "MON": "Mongolia",
+    "SRI": "Sri Lanka",
+    "NEP": "Nepal",
+    "TUR": "Turkey (Türkiye)",
+    "PNG": "Papua New Guinea",
 }
 
 COUNTRY_INFO.update({
@@ -500,6 +565,13 @@ def normalize_country(raw):
         if pat.search(raw_clean):
             canon = CANONICAL_COUNTRY.get(key, key)
             return canon, cn, reg, lang
+    # Check ADB / EBRD 3-letter country code prefixes (e.g. "60219-001: AZE: Caspian Sea...")
+    m_iso3 = re.search(r"(?:^|[:\s\-/])([A-Z]{3})\s*:", raw_clean)
+    if m_iso3 and m_iso3.group(1) in ADB_ISO3_COUNTRY:
+        canon = ADB_ISO3_COUNTRY[m_iso3.group(1)]
+        if canon in COUNTRY_INFO:
+            cn, reg, lang = COUNTRY_INFO[canon]
+            return canon, cn, reg, lang
     # Check short/common Chinese country aliases first (e.g. 沙特, 印尼, 刚果, 迪拜)
     for zh_kw, canon in ZH_COUNTRY_ALIASES:
         if zh_kw in raw_clean and canon in COUNTRY_INFO:
@@ -517,11 +589,15 @@ def normalize_country(raw):
     return raw_clean, raw_clean, "其他", "en"
 
 
-def match_products(text):
-    t = (text or "").lower()
-    for pat, cn_rec, en_rec in PRODUCT_RULES:
-        if re.search(pat, t, re.I):
-            return cn_rec, en_rec
+def match_products(text, fallback_text=""):
+    """Match FriesGo recommended product bundle; prefers notice/contract description over parent project title."""
+    for candidate in (text, fallback_text):
+        t = (candidate or "").lower().strip()
+        if not t:
+            continue
+        for pat, cn_rec, en_rec in PRODUCT_RULES:
+            if re.search(pat, t, re.I):
+                return cn_rec, en_rec
     return (
         "工业泵阀、电力电缆、钢结构与工业五金配套",
         "industrial valves, pumps, power cables & structural hardware",
@@ -873,7 +949,7 @@ WB_INCLUDE_KW = re.compile(
 )
 
 WB_EXCLUDE_KW = re.compile(
-    r"consultan|advisory|audit|training|workshop|software|computer|laptop|tablet|printer|server|it\s+equipment|"
+    r"consultan|advisory|audit|training|workshop|software|computer|laptop|tablet|printer|server|it\s+equipment|\bict\b|ict\s+equipment|"
     r"information\s+system|management\s+system|syst[èe]me\s+d['’]information|informatique|logiciel|num[ée]rique|"
     r"digital\s+transformation|digitali[sz]ation|data\s*cent(?:er|re)|cyber|cloud|erp\b|website|portal|"
     r"telecom|broadband|fiber\s+optic|furniture|mobilier|stationery|office\s+suppl|office\s+equipment|fournitures?\s+de\s+bureau|bureautique|photocopier|toner|"
@@ -953,7 +1029,7 @@ def fetch_worldbank():
                     c_cn = c_cn or ("全球多国" if c_en == "Global" else c_en)
 
             seen.add(nid)
-            prod_cn, prod_en = match_products(combined)
+            prod_cn, prod_en = match_products(desc, pname)
             bid_ref = clean_text(n.get("bid_reference_no") or "")
             signed_price = aw_info.get("signedPrice") or ""
             addr = aw_info.get("address") or ""
@@ -1106,7 +1182,7 @@ def fetch_worldbank():
                 if len(title_show) > 135:
                     title_show = title_show[:132] + "..."
 
-                prod_cn, prod_en = match_products(combined)
+                prod_cn, prod_en = match_products(desc, pname)
                 badge_lbl, sev = notice_badges[ntype]
                 sev_lbl = badge_lbl
 
@@ -1181,12 +1257,12 @@ def fetch_worldbank():
     # Reaches design institutes & engineering consultancies 3-9 months BEFORE equipment procurement!
     design_items = []
     wb_design_kw = re.compile(
-        r"\b(detailed\s+design|engineering\s+design|feasibility\s+study|preliminary\s+design|supervision\s+of\s+works|"
-        r"construction\s+supervision|district\s+heating|water\s+supply|wastewater|substation|transmission\s+line|"
+        r"\b(detailed\s+design|detailed\s+engineering|engineering\s+design|design\s+and\s+supervision|feasibility\s+study|preliminary\s+design|supervision\s+of\s+works|"
+        r"construction\s+supervision|works\s+supervision|owner['’]?s\s+engineer|district\s+heating|water\s+supply|wastewater|substation|transmission\s+line|"
         r"hydropower|solar\s+power|pipeline|irrigation|port|bridge|industrial\s+park|master\s+plan)\b",
         re.I,
     )
-    design_url = "https://search.worldbank.org/api/v2/procnotices?format=json&rows=120&notice_type=Contract%20Award&procurement_group=CS&srt=noticedate&order=desc"
+    design_url = "https://search.worldbank.org/api/v2/procnotices?format=json&rows=200&notice_type=Contract%20Award&procurement_group=CS&srt=noticedate&order=desc"
     try:
         raw_cs = http_get(design_url, timeout=22)
         data_cs = json.loads(raw_cs)
@@ -1204,7 +1280,7 @@ def fetch_worldbank():
             combined = f"{desc} {pname}".strip()
             if not combined or not wb_design_kw.search(combined) or not WB_INCLUDE_KW.search(combined):
                 continue
-            if re.search(r"\b(audit\b|financial\s+statement|procurement\s+consultant|individual\s+consultant|legal\s+advisor|communications?\s+specialist|gender\s+specialist|safeguards?\s+specialist)\b", desc, re.I):
+            if re.search(r"\b(audit\b|financial\s+statement|procurement\s+consultant|individual\s+consultant|legal\s+advisor|communications?\s+specialist|gender\s+(?:specialist|analysis|assessment|action)|capacity\s+strengthening|social\s+assessment|environmental\s+and\s+social|safeguards?\s+specialist|monitoring\s+and\s+evaluation|public\s+relations)\b", desc, re.I):
                 continue
             aw_info = _parse_wb_award_winner(n.get("notice_text") or "")
             firm = aw_info.get("contractor") or ""
@@ -1215,7 +1291,7 @@ def fetch_worldbank():
             if eff_date and re.match(r"^\d{4}-\d{2}-\d{2}$", eff_date):
                 try:
                     age_cs = (today_dt - datetime.date.fromisoformat(eff_date)).days
-                    if age_cs > 120 or age_cs < -5:
+                    if age_cs > 150 or age_cs < -5:
                         continue
                 except Exception:
                     pass
@@ -1232,7 +1308,7 @@ def fetch_worldbank():
                     c_en = c_raw or "Global"
                     c_cn = c_cn or ("全球多国" if c_en == "Global" else c_en)
             seen.add(nid)
-            prod_cn, prod_en = match_products(combined)
+            prod_cn, prod_en = match_products(desc, pname)
             signed_price = aw_info.get("signedPrice") or ""
             title_show = desc if len(desc) >= 16 else (pname or desc)
             if len(title_show) > 125:
@@ -1294,7 +1370,8 @@ NEWS_SPAM_PAT = re.compile(
     r"volza|importgenius|panjiva|52wmb|tendata|exportgenius|seair|trademo|"
     r"\bmarket\s+size\b|\bcagr\b|\bforecast\s+20[23]\d\b|\bindustry\s+report\b|"
     r"job\s+details|\bvacanc(?:y|ies)\b|\bcareers?\b|\brecruitment\b|"
-    r"carbon\s+credit|carbon\s+offset|碳交易|碳汇)",
+    r"carbon\s+credit|carbon\s+offset|碳交易|碳汇|减排量|碳减排|"
+    r"\bview\s+notice\b|\bemergency\s+liquidity\b|\btransition\s+report\b|from\s+glass\s+to\s+growth|一周要闻|这笔账怎么算|阿里云|数字经济商会)",
     re.I,
 )
 
@@ -1313,7 +1390,12 @@ DOMESTIC_CHINA_NEWS_PAT = re.compile(
 
 
 def _is_spam_news(title, src, link):
-    blob = f"{title} {src} {link}"
+    t = (title or "").strip()
+    # Drop ultra-short/opaque titles like "View Notice" or "EGIC III" (allow >=8-char Chinese headlines)
+    has_zh = bool(re.search(r"[\u4e00-\u9fff]", t))
+    if (not has_zh and len(t) < 14) or (has_zh and len(t) < 8):
+        return True
+    blob = f"{t} {src} {link}"
     return bool(NEWS_SPAM_PAT.search(blob))
 
 
@@ -1444,6 +1526,10 @@ def fetch_news_rss():
                     continue
 
                 c_en, c_cn, reg, lang = normalize_country(title)
+                if reg == "其他" and src:
+                    c_src_en, c_src_cn, reg_src, lang_src = normalize_country(src)
+                    if reg_src != "其他":
+                        c_en, c_cn, reg, lang = c_src_en, c_src_cn, reg_src, lang_src
                 if reg == "其他":
                     c_en, c_cn, reg, lang = "Global", "全球新兴市场", "全球", "en"
                 if _is_domestic_china_news(title, src, c_en, reg):
@@ -1456,17 +1542,36 @@ def fetch_news_rss():
                 m_amt = re.search(r"(\$\s?\d+(?:\.\d+)?\s?(?:billion|million|bn|m|B|M)|\d+(?:\.\d+)?\s?(?:亿美元|亿元))", title, re.I)
                 amt = m_amt.group(1) if m_amt else ""
 
-                # Heuristic buyer/EPC entity extraction (concise subject before action verb)
+                # Heuristic buyer/EPC entity extraction (concise subject before action verb; reject countries & headline slogans)
                 ent = ""
                 m_en = re.match(r"^([A-Z][A-Za-z0-9&.\-']+(?:\s+[A-Z][A-Za-z0-9&.\-']+){0,3})\s+(?:secures|signs|wins|breaks|opens|expands|launches|invests|to\s+build|plans|announces|receives|gets)", title)
                 if m_en:
                     cand = m_en.group(1).strip()
-                    if cand.lower() not in ("ifc", "adb", "afdb", "idb", "ebrd", "world bank", "china", "india", "vietnam", "mexico", "brazil", "indonesia", "saudi arabia"):
+                    if cand.lower() not in ("ifc", "adb", "afdb", "idb", "ebrd", "world bank", "china", "india", "vietnam", "mexico", "brazil", "indonesia", "saudi arabia", "norway", "japan", "korea", "turkey", "egypt", "nigeria", "jordan", "peru"):
                         ent = cand
                 else:
-                    m_zh = re.match(r"^([\u4e00-\u9fffA-Za-z0-9]{2,14}?)(?:中标|签约|承建|开工|落地|投资)", title)
-                    if m_zh:
-                        ent = m_zh.group(1).strip()
+                    # 1) Prefer explicit corporate subject before colon (e.g. "安美德集团：...")
+                    m_corp = re.match(r"^([\u4e00-\u9fffA-Za-z0-9]{2,12}(?:集团|公司|能源|工程|水务|科技|电建|能建|总院|设计院|重工|矿业|钢铁|股份|国际))[：:]", title)
+                    if m_corp:
+                        ent = m_corp.group(1).strip()
+                    else:
+                        # 2) Strip slogan prefix before exclamation/colon/pipe (e.g. "西非首单落地！苏美达能源成功签约..." -> "苏美达能源")
+                        segs = re.split(r"[！!｜|：:]", title)
+                        zh_bad = {"中企", "中国", "我国", "外媒", "快讯", "要闻", "首单", "西非", "东非", "中东", "非洲", "东南亚", "挪威", "越南", "印尼", "沙特", "阿联酋", "巴西", "墨西哥", "泰国", "印度", "尼日利亚", "埃及", "土耳其", "政府", "国家"}
+                        for seg in reversed(segs):
+                            seg_c = seg.strip()
+                            m_zh = re.match(r"^([\u4e00-\u9fffA-Za-z0-9]{2,12}?)(?:成功)?(?:中标|签约|承建|开工|投资|获批)", seg_c)
+                            if m_zh:
+                                cand_zh = m_zh.group(1).strip()
+                                if (
+                                    len(cand_zh) >= 2
+                                    and cand_zh not in zh_bad
+                                    and not re.match(r"^(?:构筑|打造|推进|加快|助力|关于|推动|支持|加速|深化|持续|去|到|为|以)", cand_zh)
+                                    and not re.search(r"(首单|要闻|快讯|测试|战略|项目|出海|助力|意向|核心|区域|全国|全球)", cand_zh)
+                                    and cand_zh not in {v[0] for v in COUNTRY_INFO.values()}
+                                ):
+                                    ent = cand_zh
+                                    break
 
                 cue_label = f"线索 · {label}"
                 items.append({
@@ -1498,10 +1603,49 @@ def fetch_news_rss():
         except Exception as e:
             print(f"[WARN] News RSS ({label}) failed: {e}")
             last_err = str(e)[:180]
-    items.sort(key=lambda x: (str(x.get("date") or ""), 1 if x.get("amount") else 0), reverse=True)
-    for idx_n, it_n in enumerate(items):
+
+    # Semantic cross-source dedup: prefer named-country & official DFI source (ADB/EBRD/IFC/AfDB/IDB) over duplicate press pickups
+    def _news_rank(x):
+        s_low = str(x.get("source") or "").lower()
+        is_official = 1 if any(k in s_low for k in ("asian development bank", "ebrd", "african development bank", "ifc", "idb", "world bank")) else 0
+        has_country = 1 if (x.get("country") and x.get("country") != "Global") else 0
+        return (has_country, is_official, 1 if x.get("amount") else 0, str(x.get("date") or ""))
+
+    def _sig_tokens(x):
+        s = re.sub(r"[^a-z0-9]+", " ", str(x.get("title") or "").lower())
+        stop = {"the", "a", "an", "in", "of", "to", "for", "and", "on", "with", "at", "by", "from", "into", "new", "project", "loan", "financing", "approves", "million", "billion", "support", "strengthen", "improve", "first", "us"}
+        return {w for w in s.split() if len(w) >= 3 and w not in stop}
+
+    items.sort(key=_news_rank, reverse=True)
+    deduped = []
+    for cand in items:
+        c_toks = _sig_tokens(cand)
+        c_amt = re.sub(r"[^0-9.]", "", str(cand.get("amount") or ""))
+        is_dup = False
+        for kept in deduped:
+            # Only compare stories within 4 days of each other
+            if abs(int(cand.get("ageDays") or 0) - int(kept.get("ageDays") or 0)) > 4:
+                continue
+            same_or_global = (
+                cand.get("country") == kept.get("country")
+                or cand.get("country") == "Global"
+                or kept.get("country") == "Global"
+            )
+            if not same_or_global:
+                continue
+            k_toks = _sig_tokens(kept)
+            overlap = len(c_toks & k_toks)
+            k_amt = re.sub(r"[^0-9.]", "", str(kept.get("amount") or ""))
+            if (c_amt and c_amt == k_amt and overlap >= 2) or (overlap >= 4 and overlap / max(1, min(len(c_toks), len(k_toks))) >= 0.55):
+                is_dup = True
+                break
+        if not is_dup:
+            deduped.append(cand)
+
+    deduped.sort(key=lambda x: (str(x.get("date") or ""), 1 if x.get("amount") else 0), reverse=True)
+    for idx_n, it_n in enumerate(deduped):
         it_n["id"] = f"news_{idx_n}"
-    return items, (ok_queries > 0), last_err
+    return deduped, (ok_queries > 0), last_err
 
 
 def enrich_with_gemini(items, prev_items=None):
@@ -1645,9 +1789,11 @@ def build_brief_markdown(feed):
     """Build crisp Chinese morning brief for WeChat / WxPusher / WeCom / Feishu / DingTalk."""
     stats = feed["stats"]
     award_cnt = stats.get("award", 0)
+    design_cnt = stats.get("design", 0)
+    design_md = f" ｜ 📐 设计院 {design_cnt}" if design_cnt > 0 else ""
     lines = [
         f"🌍 FriesGo 全球工业商机早报（{feed['updatedCn']}）",
-        f"今日精选 {stats['total']} 条：🏆 刚中标买家 {award_cnt} ｜ 🏦 在投招标 {stats['loan']} ｜ 📰 融资/扩产/EPC {stats['news']} ｜ 🌀 灾害急单 {stats['weather']}",
+        f"今日精选 {stats['total']} 条：🏆 刚中标买家 {award_cnt}{design_md} ｜ 🏦 在投招标 {stats['loan']} ｜ 📰 融资/扩产/EPC {stats['news']} ｜ 🌀 灾害急单 {stats['weather']}",
         "",
     ]
     awards = [x for x in feed["items"] if x.get("cat") == "award"][:3]
@@ -1780,7 +1926,7 @@ def push_notifications(feed):
                         "url": deep_url,
                         "data": {
                             "date": {"value": feed["updatedCn"]},
-                            "stats": {"value": f"共{stats['total']}条（中标买家{award_cnt}｜世行招标{stats['loan']}｜扩产总包{stats['news']}｜灾害{stats['weather']}）"},
+                            "stats": {"value": f"共{stats['total']}条（中标{award_cnt}{('｜设计院' + str(stats.get('design', 0))) if stats.get('design', 0) > 0 else ''}｜招标{stats['loan']}｜扩产{stats['news']}｜灾害{stats['weather']}）"},
                             "weather": {"value": w_txt},
                             "leads": {"value": l_txt},
                         },

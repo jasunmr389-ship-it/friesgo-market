@@ -2346,7 +2346,7 @@ Best regards,
   <!-- Daily Auto-Updated Global Opportunity Intelligence Feed -->
   <section class="block" id="radar-live">
     <h2>今日商机情报</h2>
-    <p class="sub">每日自动汇聚<b>世界银行近期中标总包商名单（可直接联系采购分包供货）</b>、在投工业招标公告、21 天内海外新建厂与总包项目线索，以及重大气候突发补库信号。</p>
+    <p class="sub">每日自动汇聚<b>世界银行中标总包商与工程设计院（提前卡位选型与分包供货）</b>、在投工业招标、EBRD/ADB 区域热力与基建项目、海外新建厂线索及气候补库信号，并<b>100% 自动分类沉淀至云端永久商机库</b>。</p>
     <div class="card">
       <div id="rfStaleBannerWrap"></div>
       <div id="rfDeepLinkBanner" class="v2-guard-bar lv-yellow" hidden style="margin-top:8px"></div>
@@ -2668,7 +2668,7 @@ Best regards,
 
 <footer>
   <img class="js-logo" src="favicon.png?v=3" alt="FriesGo Global">
-  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">v3.1 · Cloud Schema v6</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
+  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
 </footer>
   </main>
 </div>
@@ -11569,7 +11569,8 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       var aiBadge = window.FG_FRESH ? window.FG_FRESH.aiTag(x) : "";
       var ageStr = window.FG_FRESH ? window.FG_FRESH.ageLabel(x) : "";
       var chObj = (window.FG_CHANNELS && typeof window.FG_CHANNELS.getCountryChannel === "function") ? window.FG_CHANNELS.getCountryChannel(x.country, x.region) : null;
-      var chBadge = chObj ? ('<span class="meta-pill" style="padding:1px 7px" title="'+esc("触达语种："+chObj.outreachLang+"｜"+chObj.pitchTip)+'">💬 '+esc(chObj.primaryIm)+'</span>') : '';
+      var chQ = (chObj && chObj.countryCn) ? chObj.countryCn : (x.countryCn && !/全球|地区/.test(x.countryCn) ? x.countryCn : (x.region || ""));
+      var chBadge = chObj ? ('<button type="button" class="meta-pill" data-rf-ch="'+esc(chQ)+'" style="padding:1px 7px;cursor:pointer;border:1px solid var(--line)" title="'+esc("点击查全套社媒与官方找客入口｜触达语种："+chObj.outreachLang+"｜"+chObj.pitchTip)+'">💬 '+esc(chObj.primaryIm)+'</button>') : '';
       var awardLine = ((x.cat === "award" || x.cat === "design") && x.contractor)
         ? ('<div><b>'+(x.cat==="design"?"中标设计院/咨询方：":"中标承包商（现成买家）：")+'</b><span style="color:var(--good);font-weight:800">'+esc(x.contractor)+'</span>'
           + (x.contractPrice ? (' · <b>合同额：</b><span class="mx-ok">'+esc(x.contractPrice)+'</span>') : '')
@@ -11882,13 +11883,22 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       }
       return;
     }
+    var bCh = e.target.closest("button[data-rf-ch]");
+    if(bCh){
+      var chQ = bCh.getAttribute("data-rf-ch") || "";
+      if(window.FG_INTEL_UI && typeof window.FG_INTEL_UI.open === "function"){
+        window.FG_INTEL_UI.open("channels", chQ);
+      }
+      return;
+    }
     var bCrm = e.target.closest("button[data-rf-crm]");
     if(bCrm){
       var it0 = list[+bCrm.getAttribute("data-rf-crm")]; if(!it0) return;
       if(typeof window.addCustomerToCrm === "function"){
-        var compName = (it0.cat === "award" && it0.contractor) ? it0.contractor : (it0.entity || ((it0.countryCn||it0.country) + " " + (it0.titleCn || it0.title || "").slice(0, 32)));
+        var isAwOrDs = (it0.cat === "award" || it0.cat === "design");
+        var compName = (isAwOrDs && it0.contractor) ? it0.contractor : (it0.entity || ((it0.countryCn||it0.country) + " " + (it0.titleCn || it0.title || "").slice(0, 32)));
         var noteParts = [];
-        if(it0.cat === "award"){
+        if(isAwOrDs){
           if(it0.contractPrice) noteParts.push("中标合同额 " + it0.contractPrice);
           if(it0.awardDate) noteParts.push("授标日 " + it0.awardDate);
         } else if(it0.deadline){
@@ -11900,7 +11910,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
           country: it0.country || "Vietnam",
           email: it0.contactEmail || "",
           product: it0.productsCn || "",
-          source: it0.cat === "award" ? "世行中标总包商" : (it0.source || "今日商机情报"),
+          source: it0.cat === "award" ? "世行中标总包商" : (it0.cat === "design" ? "世行中标设计院" : (it0.source || "今日商机情报")),
           note: noteParts.filter(Boolean).join("｜")
         });
       }
@@ -11910,7 +11920,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     if(bDd){
       var it = list[+bDd.getAttribute("data-rf-dd")]; if(!it) return;
       if(typeof window.loadIntoDd === "function"){
-        var ent = ((it.cat === "award" && it.contractor) ? it.contractor : (it.entity || "")).trim();
+        var ent = (((it.cat === "award" || it.cat === "design") && it.contractor) ? it.contractor : (it.entity || "")).trim();
         var domFromEmail = (it.contactEmail && it.contactEmail.indexOf("@") > 0) ? it.contactEmail.split("@")[1] : "";
         window.loadIntoDd(it.country, ent, domFromEmail, it.contactEmail || "");
         if(!ent) showToast("该情报未标明具体企业名，已载入国家「" + (it.countryCn||it.country) + "」，请参考原文填入公司名");
@@ -11935,8 +11945,9 @@ window.FG_CORE.safeInit("RadarFeed", function(){
         navigateTo("project-hunt", {innerId:"radar-weather"});
         showToast("已载入「" + cleanRegion + "」到" + modeLbl);
       } else if(typeof window.loadIntoEmailGen === "function"){
-        var targetComp = (it2.cat === "award" && it2.contractor) ? it2.contractor : (it2.entity || "");
-        var emOpts = it2.cat === "award" ? { awardProject: it2.title || it2.titleCn || "", contractPrice: it2.contractPrice || "", emType: "first" } : undefined;
+        var isAwOrDs2 = (it2.cat === "award" || it2.cat === "design");
+        var targetComp = (isAwOrDs2 && it2.contractor) ? it2.contractor : (it2.entity || "");
+        var emOpts = isAwOrDs2 ? { awardProject: it2.title || it2.titleCn || "", contractPrice: it2.contractPrice || "", emType: "first" } : undefined;
         window.loadIntoEmailGen(it2.country, it2.lang || "en", it2.productsEn || it2.productsCn || "industrial equipment", targetComp, it2.contactEmail || "", emOpts);
       }
     }

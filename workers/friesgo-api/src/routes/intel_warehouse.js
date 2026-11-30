@@ -9,12 +9,29 @@
 import { randomOpsId, timingSafeEqualStr } from "../../../shared/ops_ledger.js";
 import { requireAuth } from "../auth.js";
 import { batchDedupeCandidates } from "./companies.js";
-import { extractCleanDomain, json, normalizeCompanyName, nowIso, parseJsonBody } from "../utils.js";
+import { extractCleanDomain, isPublicOrPlatformDomain, json, normalizeCompanyName, nowIso, parseJsonBody } from "../utils.js";
 
 function safeStr(v, maxLen = 200) {
   return String(v == null ? "" : v).trim().slice(0, maxLen);
 }
 const randomId = (prefix) => randomOpsId(prefix);
+
+const INVALID_BUYER_NAMES = new Set([
+  "global", "world", "unknown", "n/a", "none", "null", "ifc", "adb", "afdb", "idb", "ebrd", "world bank",
+  "china", "india", "vietnam", "mexico", "brazil", "indonesia", "saudi arabia", "norway", "japan", "korea",
+  "turkey", "egypt", "nigeria", "jordan", "peru", "thailand", "malaysia", "philippines", "kazakhstan", "uzbekistan",
+  "中企", "中国", "我国", "外媒", "快讯", "要闻", "首单", "西非首单", "挪威", "越南", "印尼", "沙特", "阿联酋",
+  "巴西", "墨西哥", "泰国", "印度", "尼日利亚", "埃及", "土耳其", "政府", "国家", "业主", "采购方", "未提及",
+]);
+const INVALID_BUYER_RE = /(?:^view\s+notice$|首单|要闻|快讯|测试|战略|这笔账|碳减排|减排量)/i;
+
+function isValidBuyerEntity(name) {
+  const s = safeStr(name, 180);
+  if (!s || s.length < 2) return false;
+  if (INVALID_BUYER_NAMES.has(s.toLowerCase())) return false;
+  if (INVALID_BUYER_RE.test(s)) return false;
+  return true;
+}
 
 const PRODUCT_TAG_RULES = [
   ["valve", /\bvalves?\b|阀门|球阀|闸阀|蝶阀|泵阀/i],
@@ -61,7 +78,8 @@ export function deriveBuyerInfo(item) {
   const cat = String((item && item.cat) || "news").trim();
   const contractor = safeStr(item && (item.contractor || item.awardedContractor), 180);
   const entity = safeStr(item && item.entity, 180);
-  const buyerName = contractor || entity;
+  const rawBuyer = contractor || entity;
+  const buyerName = isValidBuyerEntity(rawBuyer) ? rawBuyer : "";
   let buyerRole = "project_owner";
   if (cat === "award" && contractor) buyerRole = "awarded_contractor";
   else if (cat === "design") buyerRole = "design_institute";
@@ -70,7 +88,7 @@ export function deriveBuyerInfo(item) {
   return {
     buyerName,
     buyerRole,
-    buyerKey: normalizeBuyerKey(buyerName, (item && item.country) || "Global"),
+    buyerKey: buyerName ? normalizeBuyerKey(buyerName, (item && item.country) || "Global") : "",
   };
 }
 
@@ -695,7 +713,12 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
   // 5. POST /api/intel/items/:uid/claim -> 1-click claim into `companies` CRM with dedupe guard
   const claimMatch = path.match(/^\/api\/intel\/items\/([^/]+)\/claim$/);
   if (claimMatch && request.method === "POST") {
-    const itemUid = decodeURIComponent(claimMatch[1]);
+    let itemUid = "";
+    try {
+      itemUid = decodeURIComponent(claimMatch[1]);
+    } catch {
+      return json({ ok: false, code: "INVALID_ITEM_UID", error: "无效的商机编号格式" }, 400, cors);
+    }
     const item = await env.DB.prepare("SELECT * FROM intel_archive_items WHERE item_uid = ?").bind(itemUid).first();
     if (!item) {
       return json({ ok: false, code: "INTEL_ITEM_NOT_FOUND", error: "未找到该归档商机" }, 404, cors);
@@ -748,7 +771,8 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
     const companyId = randomId("cmp");
     const now = nowIso();
     const normName = normalizeCompanyName(canonicalName);
-    const domain = extractCleanDomain(item.contact_email || "");
+    const rawDomain = extractCleanDomain(item.contact_email || "");
+    const domain = isPublicOrPlatformDomain(rawDomain) ? "" : rawDomain;
     await env.DB.prepare(
       `INSERT INTO companies (
         id, canonical_name, norm_name, country_en, city,

@@ -964,7 +964,7 @@ async function startMockServer(handler) {
     const brokenLogoTags = (indexHtmlSrc.match(/<img[^>]*class="[^"]*js-logo[^"]*"[^>]*>/g) || []).filter((t) => !/\bsrc="[^"]+"/.test(t));
     assert.equal(brokenLogoTags.length, 0, `Every img.js-logo MUST have an initial src to prevent cold-load broken icon flash: ${brokenLogoTags.join(" | ")}`);
     assert.ok(indexHtmlSrc.includes('id="policyCheckedBadge"'), "index.html must expose #policyCheckedBadge synced dynamically by markPolicies()");
-    assert.ok(indexHtmlSrc.includes("v3.1 · Cloud Schema v6"), "Footer build badge must reflect V3.1 · Cloud Schema v6");
+    assert.ok(indexHtmlSrc.includes("v3.2 · Cloud Schema v7"), "Footer build badge must reflect V3.2 · Cloud Schema v7");
 
     // 5l. Independent PushPlus personal WeChat alert support + 30m dedupe + /health boolean status (zero secret leak)
     const ppCalls = [];

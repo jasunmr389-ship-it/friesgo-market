@@ -325,9 +325,11 @@ def build_wechat_template_data(feed: dict, public_url: str, edition_id: str = ""
             lead_items.append(t_clean)
     l_txt = "；".join(lead_items) if lead_items else "点下方详情查看今日全部商机"
 
+    design_cnt = int(stats.get("design") or 0)
+    design_seg = f"｜设计院{design_cnt}" if design_cnt > 0 else ""
     data = {
         "date": {"value": f"{feed.get('updatedCn') or feed.get('updatedDate', '')}{degraded_note}"},
-        "stats": {"value": f"共{stats.get('total', 0)}条（中标{stats.get('award', 0)}｜招标{stats.get('loan', 0)}｜扩产{stats.get('news', 0)}｜灾害{stats.get('weather', 0)}）"},
+        "stats": {"value": f"共{stats.get('total', 0)}条（中标{stats.get('award', 0)}{design_seg}｜招标{stats.get('loan', 0)}｜扩产{stats.get('news', 0)}｜灾害{stats.get('weather', 0)}）"},
         "weather": {"value": w_txt},
         "leads": {"value": l_txt},
     }
