@@ -367,6 +367,11 @@ _COUNTRY_PATTERNS = [
 # Industrial sector keywords -> FriesGo recommended bundle (specific verticals BEFORE generic factory/infra)
 PRODUCT_RULES = [
     (
+        r"district\s+heating|heating\s+network|thermal\s+plant|boiler|heat\s+exchanger|cogeneration|chp\b|热力|供热|供暖|锅炉|换热|保温管",
+        "热力保温管、高温供热阀门、换热站循环泵 & 锅炉配套",
+        "pre-insulated district heating pipes, thermal valves, circulation pumps & boiler accessories",
+    ),
+    (
         r"mining|nickel|copper|lithium|smelter|mineral|oil|gas|refinery|petrochemical|矿山|冶炼|油气",
         "矿用渣浆泵、高压油气阀门、耐磨管件 & 矿用电缆",
         "mining slurry pumps, high-pressure valves, wear-resistant pipes & mining cables",
@@ -1172,8 +1177,111 @@ def fetch_worldbank():
         if len(tender_items) >= 14:
             break
 
+    # 3. EARLY DESIGN INSTITUTES: Engineering Design / Feasibility / Supervision Contract Awards (CS)
+    # Reaches design institutes & engineering consultancies 3-9 months BEFORE equipment procurement!
+    design_items = []
+    wb_design_kw = re.compile(
+        r"\b(detailed\s+design|engineering\s+design|feasibility\s+study|preliminary\s+design|supervision\s+of\s+works|"
+        r"construction\s+supervision|district\s+heating|water\s+supply|wastewater|substation|transmission\s+line|"
+        r"hydropower|solar\s+power|pipeline|irrigation|port|bridge|industrial\s+park|master\s+plan)\b",
+        re.I,
+    )
+    design_url = "https://search.worldbank.org/api/v2/procnotices?format=json&rows=120&notice_type=Contract%20Award&procurement_group=CS&srt=noticedate&order=desc"
+    try:
+        raw_cs = http_get(design_url, timeout=22)
+        data_cs = json.loads(raw_cs)
+        cs_list = data_cs.get("procnotices") or []
+        if isinstance(cs_list, dict):
+            cs_list = list(cs_list.values())
+        for n in cs_list:
+            if not isinstance(n, dict):
+                continue
+            nid = clean_text(n.get("id"))
+            if not nid or nid in seen:
+                continue
+            desc = clean_text(n.get("bid_description"))
+            pname = clean_text(n.get("project_name"))
+            combined = f"{desc} {pname}".strip()
+            if not combined or not wb_design_kw.search(combined) or not WB_INCLUDE_KW.search(combined):
+                continue
+            if re.search(r"\b(audit\b|financial\s+statement|procurement\s+consultant|individual\s+consultant|legal\s+advisor|communications?\s+specialist|gender\s+specialist|safeguards?\s+specialist)\b", desc, re.I):
+                continue
+            aw_info = _parse_wb_award_winner(n.get("notice_text") or "")
+            firm = aw_info.get("contractor") or ""
+            if not firm or len(firm) < 3:
+                continue
+            pub_date = _parse_wb_date(n.get("noticedate") or n.get("submission_date"))
+            eff_date = aw_info.get("awardDate") or pub_date
+            if eff_date and re.match(r"^\d{4}-\d{2}-\d{2}$", eff_date):
+                try:
+                    age_cs = (today_dt - datetime.date.fromisoformat(eff_date)).days
+                    if age_cs > 120 or age_cs < -5:
+                        continue
+                except Exception:
+                    pass
+            c_raw = clean_text(n.get("project_ctry_name") or aw_info.get("contractorCountry") or "")
+            c_en, c_cn, reg, lang = normalize_country(c_raw or pname)
+            if not c_en or c_en.lower() in WB_REGION_CN:
+                c_spec_en, c_spec_cn, c_spec_reg, c_spec_lang = normalize_country(combined)
+                if c_spec_en and c_spec_reg != "其他" and c_spec_en.lower() not in WB_REGION_CN:
+                    c_en, c_cn, reg, lang = c_spec_en, c_spec_cn, c_spec_reg, c_spec_lang
+                elif c_raw.lower() in WB_REGION_CN:
+                    c_en = c_raw
+                    c_cn, reg, lang = WB_REGION_CN[c_raw.lower()]
+                else:
+                    c_en = c_raw or "Global"
+                    c_cn = c_cn or ("全球多国" if c_en == "Global" else c_en)
+            seen.add(nid)
+            prod_cn, prod_en = match_products(combined)
+            signed_price = aw_info.get("signedPrice") or ""
+            title_show = desc if len(desc) >= 16 else (pname or desc)
+            if len(title_show) > 125:
+                title_show = title_show[:122] + "..."
+            notice_url = f"https://projects.worldbank.org/en/projects-operations/procurement-detail/{nid}"
+            design_items.append({
+                "id": f"wb_cs_{nid}",
+                "cat": "design",
+                "catLabel": "📐 设计院/前期设计",
+                "noticeType": "Design Award",
+                "severity": "High",
+                "severityLabel": "📐 设计院中标",
+                "country": c_en,
+                "countryCn": c_cn,
+                "region": reg,
+                "lang": lang,
+                "date": eff_date or pub_date,
+                "awardDate": eff_date,
+                "deadline": "",
+                "reposted": False,
+                "origNoticeDate": "",
+                "procGroup": "CS",
+                "bidRefNo": clean_text(n.get("bid_reference_no") or ""),
+                "contractor": firm,
+                "awardedContractor": firm,
+                "contractorCountry": aw_info.get("contractorCountry") or "",
+                "title": title_show,
+                "titleCn": f"【{c_cn}·设计院】{firm} 中标设计：{title_show}",
+                "summary": f"设计/咨询方：{firm}" + (f" ｜ 合同额：{signed_price}" if signed_price else "") + (f" ｜ 授标日：{eff_date}" if eff_date else ""),
+                "contractPrice": signed_price,
+                "amount": signed_price,
+                "entity": clean_text(n.get("contact_organization") or "") or firm,
+                "contactEmail": clean_text(n.get("contact_email") or ""),
+                "contactPhone": "",
+                "productsCn": prod_cn,
+                "productsEn": prod_en,
+                "angleCn": f"前期设计院卡位：「{firm}」刚拿下工程设计/监理合同（比设备招标早 3–9 个月），建议立即联系其总工/设计经理推进 {prod_cn} 技术规格与品牌入围",
+                "source": "世界银行设计院中标 API",
+                "url": notice_url,
+            })
+            if len(design_items) >= 12:
+                break
+    except Exception as e_cs:
+        print(f"[WARN] World Bank Design Award fetch failed: {e_cs}")
+    design_items.sort(key=lambda x: (str(x.get("awardDate") or x.get("date") or ""), str(x.get("id") or "")), reverse=True)
+    design_items = design_items[:6]
+
     tender_items.sort(key=lambda x: (0 if x.get("deadline") else 1, str(x.get("deadline") or "9999-99-99"), str(x.get("id") or "")))
-    combined_wb = award_items + tender_items
+    combined_wb = award_items + design_items + tender_items
     return combined_wb, (len(combined_wb) > 0 or not last_err), last_err
 
 
@@ -1185,6 +1293,7 @@ NEWS_SPAM_PAT = re.compile(
     r"technavio|coherentmarketinsights|transparencymarketresearch|globenewswire.*market\s+size|"
     r"volza|importgenius|panjiva|52wmb|tendata|exportgenius|seair|trademo|"
     r"\bmarket\s+size\b|\bcagr\b|\bforecast\s+20[23]\d\b|\bindustry\s+report\b|"
+    r"job\s+details|\bvacanc(?:y|ies)\b|\bcareers?\b|\brecruitment\b|"
     r"carbon\s+credit|carbon\s+offset|碳交易|碳汇)",
     re.I,
 )
@@ -1277,6 +1386,22 @@ def fetch_news_rss():
                 '("中标" OR "签约" OR "开工") ("钢结构" OR "电站" OR "工业园" OR "矿山" OR "水务" OR "厂房") ("越南" OR "印尼" OR "沙特" OR "阿联酋" OR "墨西哥" OR "巴西" OR "尼日利亚" OR "智利" OR "埃及" OR "泰国") when:21d'
             )
             + "&hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+        ),
+        (
+            "EBRD热力与基建",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote(
+                'site:ebrd.com ("district heating" OR "heating" OR "power" OR "water" OR "solar" OR "pipeline" OR "industrial") when:21d'
+            )
+            + "&hl=en-US&gl=US&ceid=US:en",
+        ),
+        (
+            "ADB亚行基建",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote(
+                'site:adb.org ("loan" OR "project" OR "financing") ("power" OR "water" OR "heating" OR "energy" OR "infrastructure") when:21d'
+            )
+            + "&hl=en-US&gl=US&ceid=US:en",
         ),
     ]
 
@@ -1423,7 +1548,7 @@ def enrich_with_gemini(items, prev_items=None):
 
     # 2. Only send items that STILL need translation to Gemini
     targets = []
-    for cat_prio in ("award", "loan", "news", "weather"):
+    for cat_prio in ("award", "design", "loan", "news", "weather"):
         for idx, it in enumerate(items):
             if it["cat"] != cat_prio or it.get("aiFields"):
                 continue
@@ -1777,7 +1902,7 @@ def main():
                 "error": "",
             }
         min_news_date = (now_cn - datetime.timedelta(days=NEWS_MAX_AGE_DAYS)).strftime("%Y-%m-%d")
-        allowed_cats = ("loan", "award") if cat == "loan" else (cat,)
+        allowed_cats = ("loan", "award", "design") if cat == "loan" else (cat,)
         prior_cat = [
             x for x in prev_items
             if isinstance(x, dict)
@@ -1808,7 +1933,7 @@ def main():
     wb_items, st_wb = _resolve_source("worldbank", "loan", wb_items, wb_ok, wb_err)
     news_items, st_news = _resolve_source("gnews", "news", news_items, news_ok, news_err)
 
-    # Order high-intent Contract Awards & Industrial Tenders FIRST, followed by EPC/Factory news, and de-noised Weather alerts LAST
+    # Order high-intent Contract Awards, Design Institutes & Industrial Tenders FIRST, followed by EPC/Factory news, and de-noised Weather alerts LAST
     all_items = wb_items + news_items + weather_items
     if not (gdacs_ok or wb_ok or news_ok):
         print("[ERROR] All sources failed; keeping previous feed untouched.")
@@ -1816,6 +1941,7 @@ def main():
     ai_used = enrich_with_gemini(all_items, prev_items)
 
     award_cnt = sum(1 for x in wb_items if x.get("cat") == "award")
+    design_cnt = sum(1 for x in wb_items if x.get("cat") == "design")
     loan_cnt = sum(1 for x in wb_items if x.get("cat") == "loan")
     sources_status = {
         "gdacs": st_gdacs,
@@ -1826,6 +1952,7 @@ def main():
     stats_obj = {
         "total": len(all_items),
         "award": award_cnt,
+        "design": design_cnt,
         "loan": loan_cnt,
         "news": len(news_items),
         "weather": len(weather_items),

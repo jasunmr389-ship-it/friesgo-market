@@ -501,6 +501,22 @@ def main():
             )
             run_summary["opsEdition"] = prep_res
             run_summary["ok"] = bool(prep_res.get("ok"))
+            # V3.2 Zero-Waste Data Flywheel: automatically deposit every fetched item & buyer into permanent D1 intel warehouse
+            try:
+                ingest_res = http_post_json(
+                    f"{ops_url}/api/internal/intel/ingest",
+                    {"feed": feed},
+                    timeout=max(20.0, float(args.http_timeout)),
+                    extra_headers={
+                        "X-OPS-Service-Token": ops_token,
+                        "X-OPS-Env": args.ops_env,
+                        "X-Request-Id": f"ingest_{req_id}",
+                    },
+                )
+                run_summary["intelWarehouse"] = ingest_res
+            except Exception as ing_exc:
+                # Non-blocking: never break 07:25 morning brief preparation if warehouse ingest hits a transient error
+                run_summary["intelWarehouse"] = {"ok": False, "error": str(ing_exc)[:240]}
         except Exception as exc:
             run_summary["ok"] = False
             run_summary["errors"].append(f"OPS edition prepare failed: {exc}")

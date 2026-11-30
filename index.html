@@ -2366,6 +2366,7 @@ Best regards,
         <div class="pills" id="rfCatPills" style="margin:0">
           <button class="pill" type="button" data-rfcat="all" aria-pressed="true">全部 <span class="cnt" id="rfCntAll">0</span></button>
           <button class="pill" type="button" data-rfcat="award" aria-pressed="false">🏆 中标总包商 <span class="cnt" id="rfCntA">0</span></button>
+          <button class="pill" type="button" data-rfcat="design" aria-pressed="false">📐 设计院 <span class="cnt" id="rfCntD">0</span></button>
           <button class="pill" type="button" data-rfcat="loan" aria-pressed="false">世行招标 <span class="cnt" id="rfCntL">0</span></button>
           <button class="pill" type="button" data-rfcat="news" aria-pressed="false">新建厂/总包线索 <span class="cnt" id="rfCntN">0</span></button>
           <button class="pill" type="button" data-rfcat="weather" aria-pressed="false">灾害与旱季 <span class="cnt" id="rfCntW">0</span></button>
@@ -2749,6 +2750,7 @@ Best regards,
 <script src="data/trade_data.js"></script>
 <script src="data/policy_sources.js"></script>
 <script src="js/fg-core.js"></script>
+<script src="js/fg-channels.js"></script>
 <script src="js/fg-store.js"></script>
 <script src="js/fg-cloud.js"></script>
 
@@ -4393,13 +4395,13 @@ function sortRadarForAction(items){
     if(x && x.cat === "loan" && x.deadline && x.deadline.slice(0,10) < todayCn) return false;
     return !!x;
   });
-  var catRank = { award: 0, loan: 1, news: 2, weather: 3 };
+  var catRank = { award: 0, design: 1, loan: 2, news: 3, weather: 4 };
   out.forEach(function(x){ x._daysLeft = radarDaysLeft(x); });
   out.sort(function(a, b){
-    var ra = catRank[a.cat] != null ? catRank[a.cat] : 2;
-    var rb = catRank[b.cat] != null ? catRank[b.cat] : 2;
+    var ra = catRank[a.cat] != null ? catRank[a.cat] : 3;
+    var rb = catRank[b.cat] != null ? catRank[b.cat] : 3;
     if(ra !== rb) return ra - rb;
-    if(a.cat === "award" && b.cat === "award"){
+    if((a.cat === "award" && b.cat === "award") || (a.cat === "design" && b.cat === "design")){
       return String(b.awardDate || b.date || "").localeCompare(String(a.awardDate || a.date || ""));
     }
     if(a.cat === "loan" && b.cat === "loan"){
@@ -11506,9 +11508,10 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     document.getElementById("rfUpdatedBadge").textContent = "更新：" + (feedData.updatedCn || feedData.updatedDate || "刚刚");
     document.getElementById("rfAiBadge").textContent = feedData.aiEnriched ? "Gemini 中文研判（AI生成）" : "原文标题 · 未经 AI 翻译";
     renderSourceHealth(feedData.sourcesStatus);
-    var cA = 0, cW = 0, cL = 0, cN = 0;
+    var cA = 0, cD = 0, cW = 0, cL = 0, cN = 0;
     items.forEach(function(x){
       if(x.cat==="award") cA++;
+      else if(x.cat==="design") cD++;
       else if(x.cat==="weather") cW++;
       else if(x.cat==="loan") cL++;
       else cN++;
@@ -11516,6 +11519,8 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     document.getElementById("rfCntAll").textContent = items.length;
     var elCntA = document.getElementById("rfCntA");
     if(elCntA) elCntA.textContent = cA;
+    var elCntD = document.getElementById("rfCntD");
+    if(elCntD) elCntD.textContent = cD;
     document.getElementById("rfCntW").textContent = cW;
     document.getElementById("rfCntL").textContent = cL;
     document.getElementById("rfCntN").textContent = cN;
@@ -11553,25 +11558,27 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     grid.innerHTML = visible.map(function(x, idx){
       var cls = "radar-card";
       if(x.cat === "weather" && (x.severity === "Red" || x.severity === "Orange")) cls += " rc-red";
-      else if(x.cat === "loan" || x.cat === "award") cls += " rc-loan";
+      else if(x.cat === "loan" || x.cat === "award" || x.cat === "design") cls += " rc-loan";
       var isDeepTarget = Boolean(activeHighlightId && x.id === activeHighlightId);
       if(isDeepTarget) cls += " rc-highlight";
       var deepBadge = isDeepTarget ? '<span class="action-tag" style="margin-left:0;background:var(--orange);color:#fff">🎯 早报直达</span>' : '';
-      var sevBadge = deepBadge + '<span class="'+(x.severity==="Red"?"comp-tag comp-red":((x.cat==="loan"||x.cat==="award")?"fta-tag":"action-tag"))+'" style="margin-left:0">'+esc(radarKindLabel(x))+'</span>';
+      var sevBadge = deepBadge + '<span class="'+(x.severity==="Red"?"comp-tag comp-red":((x.cat==="loan"||x.cat==="award"||x.cat==="design")?"fta-tag":"action-tag"))+'" style="margin-left:0">'+esc(radarKindLabel(x))+'</span>';
       var cwBadge = ((x.cat === "loan" || x.cat === "award") && x.procGroup === "CW") ? '<span class="meta-pill" style="padding:1px 7px">土建总包</span>' : '';
       var repBadge = radarRepostedTag(x);
       var dlBadge = window.FG_FRESH ? window.FG_FRESH.deadlineTag(x) : "";
       var aiBadge = window.FG_FRESH ? window.FG_FRESH.aiTag(x) : "";
       var ageStr = window.FG_FRESH ? window.FG_FRESH.ageLabel(x) : "";
-      var awardLine = (x.cat === "award" && x.contractor)
-        ? ('<div><b>中标承包商（现成买家）：</b><span style="color:var(--good);font-weight:800">'+esc(x.contractor)+'</span>'
+      var chObj = (window.FG_CHANNELS && typeof window.FG_CHANNELS.getCountryChannel === "function") ? window.FG_CHANNELS.getCountryChannel(x.country, x.region) : null;
+      var chBadge = chObj ? ('<span class="meta-pill" style="padding:1px 7px" title="'+esc("触达语种："+chObj.outreachLang+"｜"+chObj.pitchTip)+'">💬 '+esc(chObj.primaryIm)+'</span>') : '';
+      var awardLine = ((x.cat === "award" || x.cat === "design") && x.contractor)
+        ? ('<div><b>'+(x.cat==="design"?"中标设计院/咨询方：":"中标承包商（现成买家）：")+'</b><span style="color:var(--good);font-weight:800">'+esc(x.contractor)+'</span>'
           + (x.contractPrice ? (' · <b>合同额：</b><span class="mx-ok">'+esc(x.contractPrice)+'</span>') : '')
           + (x.awardDate ? (' · 授标日 '+esc(x.awardDate)) : '')
           + (x.contractorCountry ? ('（'+esc(x.contractorCountry)+'）') : '')
           + '</div>')
         : '';
-      var entLine = (x.entity && x.entity !== x.contractor) ? ('<div><b>采购/业主机构：</b>'+esc(x.entity)+'</div>') : (x.entity && x.cat !== "award" ? ('<div><b>采购/执行机构：</b>'+esc(x.entity)+'</div>') : '');
-      var procLine = x.procGroup ? ('<div><b>采购类别：</b>'+esc(({CW:"土建工程（可联系总包二级供货）",GO:"货物设备采购",CS:"咨询服务",NC:"非咨询服务"})[x.procGroup] || x.procGroup)+'</div>') : '';
+      var entLine = (x.entity && x.entity !== x.contractor) ? ('<div><b>采购/业主机构：</b>'+esc(x.entity)+'</div>') : (x.entity && x.cat !== "award" && x.cat !== "design" ? ('<div><b>采购/执行机构：</b>'+esc(x.entity)+'</div>') : '');
+      var procLine = x.procGroup ? ('<div><b>采购类别：</b>'+esc(({CW:"土建工程（可联系总包二级供货）",GO:"货物设备采购",CS:"工程设计/前期咨询（提前推规格入围）",NC:"非咨询服务"})[x.procGroup] || x.procGroup)+'</div>') : '';
       var winLine = (x.cat === "weather" && x.windowLabel) ? ('<div style="color:var(--brown);font-weight:700">'+esc(x.windowLabel)+'</div>') : '';
       var contactLine = (x.contactEmail || x.deadline)
         ? ('<div style="display:flex;gap:10px;flex-wrap:wrap">'
@@ -11587,28 +11594,30 @@ window.FG_CORE.safeInit("RadarFeed", function(){
         : (ageStr ? (ageStr + " · " + (x.date || "")) : (x.date || ""));
       var emBtnLbl = x.cat === "award"
         ? "✉️ 写祝贺中标信"
-        : (x.cat === "weather"
-            ? (ht === "EQ" ? "强震重建话术" : (ht === "PW" ? "限电备电话术" : (isDrought ? "抗旱灌溉话术" : "抢修话术")))
-            : "载入开发信");
-      var targetEntity = (x.cat === "award" && x.contractor) ? x.contractor : (x.entity || "");
+        : (x.cat === "design"
+            ? "📐 写设计院入围信"
+            : (x.cat === "weather"
+                ? (ht === "EQ" ? "强震重建话术" : (ht === "PW" ? "限电备电话术" : (isDrought ? "抗旱灌溉话术" : "抢修话术")))
+                : "载入开发信"));
+      var targetEntity = ((x.cat === "award" || x.cat === "design") && x.contractor) ? x.contractor : (x.entity || "");
       var hasEntity = !!(targetEntity && String(targetEntity).trim());
-      var canSaveCrm = (x.cat === "award" || x.cat === "loan" || hasEntity);
+      var canSaveCrm = (x.cat === "award" || x.cat === "design" || x.cat === "loan" || hasEntity);
       var liBuyerBtn = "";
-      if(x.cat === "award" && x.contractor){
-        var liQ = encodeURIComponent('site:linkedin.com/in/ "' + x.contractor + '" ("Procurement" OR "Purchasing" OR "Project Manager" OR "Supply Chain" OR "Compras" OR "Achats")');
-        liBuyerBtn = '<a class="pill primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+liQ+'">👔 挖总包采购人</a>';
+      if((x.cat === "award" || x.cat === "design") && x.contractor){
+        var liQ = encodeURIComponent('site:linkedin.com/in/ "' + x.contractor + '" ("Procurement" OR "Purchasing" OR "Project Manager" OR "Chief Engineer" OR "Design")');
+        liBuyerBtn = '<a class="pill primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+liQ+'">'+(x.cat==="design"?"👔 挖设计院总工":"👔 挖总包采购人")+'</a>';
       }
       var actionBtn = x.cat === "weather"
         ? ('<button class="pill primary" type="button" data-rf-map="'+idx+'">🗺️ 地图搜当地批发商/工程商</button>')
         : ((hasEntity || x.contactEmail)
-            ? ('<button class="pill" type="button" data-rf-dd="'+idx+'">'+(x.cat==="award"?"背调总包":"背调业主")+'</button>')
+            ? ('<button class="pill" type="button" data-rf-dd="'+idx+'">'+(x.cat==="award"?"背调总包":(x.cat==="design"?"背调设计院":"背调业主"))+'</button>')
             : (!window.FG_GEO.isGenericRegion(x.country) ? ('<button class="pill primary" type="button" data-rf-map="'+idx+'">🗺️ 地图搜当地采购商</button>') : ''));
       var crmBtn = canSaveCrm ? ('<button class="pill" type="button" data-rf-crm="'+idx+'">存入客户</button>') : '';
       var v3Btn = '<button class="pill" type="button" data-rf-v3="'+idx+'">🚀 转入 V3 线索池</button>';
       var safeItemUrl = window.FG_CORE.safeHttpUrl(x.url);
       var linkBtn = safeItemUrl ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeItemUrl)+'">查看原文</a>') : '';
       return '<div class="'+cls+'" data-radar-id="'+esc(x.id||"")+'">'
-        + '<div class="radar-card-head">'+sevBadge+cwBadge+'<span class="meta-pill" style="padding:1px 8px">'+esc(x.countryCn||x.country)+'</span>'+dlBadge+repBadge+aiBadge+'<span class="src-ok">'+esc(dateMeta)+' · '+esc(x.source||"")+'</span></div>'
+        + '<div class="radar-card-head">'+sevBadge+cwBadge+'<span class="meta-pill" style="padding:1px 8px">'+esc(x.countryCn||x.country)+'</span>'+chBadge+dlBadge+repBadge+aiBadge+'<span class="src-ok">'+esc(dateMeta)+' · '+esc(x.source||"")+'</span></div>'
         + '<h3>'+esc(radarTitle(x, {dropSev:true, dropCountry:true}))+'</h3>'
         + origLine
         + '<div class="rc-meta">'+winLine+awardLine+entLine+procLine+contactLine+'<div><b>建议主推：</b>'+esc(x.productsCn||"")+'</div></div>'
@@ -13883,5 +13892,6 @@ if(window.FG_STORE){
 <script src="js/fg-cloud-ui.js"></script>
 <script src="js/fg-v3-client.js"></script>
 <script src="js/fg-v3-ui.js"></script>
+<script src="js/fg-intel-ui.js"></script>
 </body>
 </html>
