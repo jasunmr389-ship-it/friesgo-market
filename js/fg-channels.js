@@ -1,6 +1,7 @@
-/* FriesGo Global V3.2 Step 2: Global Country Social / IM & Local B2B Channel Router
- * Provides country-specific primary/secondary IM apps, social networks, local industrial directories,
- * government contractor/procurement portals, workweek & B2B outreach tips for all 146+ markets.
+/* FriesGo Global V3.2: Global Country Social / IM & Local B2B Channel Router
+ * Provides 43 dedicated country profiles + 10 regional fallback profiles + 30 official/local B2B portals.
+ * All tips are practical outreach suggestions (not guaranteed conversion claims) and explicitly distinguish
+ * dedicated country profiles from regional fallbacks.
  */
 (function (w) {
   "use strict";
@@ -15,19 +16,27 @@
     afdb: { name: "AfDB 非洲开发银行项目库", url: "https://www.afdb.org/en/projects-and-operations" },
     idb: { name: "IDB 美洲开发银行项目库", url: "https://www.iadb.org/en/projects" },
     wb: { name: "世界银行招采与中标库", url: "https://projects.worldbank.org/en/projects-operations/procurement" },
+    ungm: { name: "UNGM 联合国全球采购", url: "https://www.ungm.org/Public/Notice" },
     fidic: { name: "FIDIC 国际注册设计院名录", url: "https://fidic.org/membership" },
+    gebiz: { name: "新加坡政府采购 GeBIZ", url: "https://www.gebiz.gov.sg/" },
     boiTh: { name: "泰国 BOI 批复新厂名录", url: "https://www.boi.go.th/" },
     cidbMy: { name: "马来 CIDB 注册承包商库", url: "https://www.cidb.gov.my/" },
     lpjkId: { name: "印尼 LPJK 持证工程商库", url: "https://lpjk.pu.go.id/" },
+    inaproc: { name: "印尼公共采购 INAPROC", url: "https://inaproc.id/" },
     ypVn: { name: "越南 YellowPages 企业库", url: "https://www.yellowpages.vn/" },
+    vneps: { name: "越南国家电子招采 VNEPS", url: "https://muasamcong.mpi.gov.vn/" },
     modonSa: { name: "沙特 MODON 工业城名录", url: "https://modon.gov.sa/en/Pages/default.aspx" },
+    etimad: { name: "沙特政府招采 Etimad", url: "https://etimad.sa/" },
     dewaAe: { name: "阿联酋 DEWA 认证商门户", url: "https://www.dewa.gov.ae/" },
     indiamart: { name: "IndiaMART 印度工业目录", url: "https://www.indiamart.com/" },
     tedEu: { name: "EU TED 欧盟官方公共采购", url: "https://ted.europa.eu/" },
     europages: { name: "Europages 欧洲工业黄页", url: "https://www.europages.co.uk/" },
     wlwDe: { name: "WLW 德语区工业供应商库", url: "https://www.wlw.de/" },
     thomasnet: { name: "Thomasnet 北美工业目录", url: "https://www.thomasnet.com/" },
-    mercadolibre: { name: "MercadoLibre 拉美工业大卖家", url: "https://www.mercadolibre.com/" },
+    mercadolibre: { name: "MercadoLibre 拉美工业目录", url: "https://www.mercadolibre.com/" },
+    pncp: { name: "巴西国家公共采购 PNCP", url: "https://www.gov.br/pncp/pt-br" },
+    mercadoPublico: { name: "智利公共采购 Mercado Público", url: "https://www.mercadopublico.cl/" },
+    etendersZa: { name: "南非国家招标门户 eTenders", url: "https://www.etenders.gov.za/" },
   };
 
   var COUNTRY_PROFILES = {
@@ -39,7 +48,7 @@
       portals: [PORTALS.gis2, PORTALS.goszakup, PORTALS.ebrd, PORTALS.yandex],
       workWeek: "周一–周五",
       outreachLang: "俄语 / 英文",
-      pitchTip: "中亚热力管网、泵阀、电缆与钢构极活跃；用俄语短句+参数表直发 Telegram，回复率远高于英文邮件。",
+      pitchTip: "中亚热力管网、泵阀、电缆与钢构项目活跃；建议优先试用俄语短句+参数表通过 Telegram/WhatsApp 触达并核实采购身份。",
     },
     "Uzbekistan": {
       countryCn: "乌兹别克斯坦",
@@ -49,7 +58,7 @@
       portals: [PORTALS.xarid, PORTALS.ebrd, PORTALS.yandex, PORTALS.adb],
       workWeek: "周一–周五",
       outreachLang: "俄语 / 英文",
-      pitchTip: "乌兹别克几乎全民办公用 Telegram；优先围绕电力光伏、市政供热与工业园新建厂切入。",
+      pitchTip: "当地商务沟通普遍使用 Telegram；建议围绕电力光伏、市政供热与工业园项目用俄语或英文短句开展首轮联系。",
     },
     "Kyrgyz Republic": {
       countryCn: "吉尔吉斯斯坦",
@@ -59,7 +68,7 @@
       portals: [PORTALS.gis2, PORTALS.ebrd, PORTALS.adb, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "俄语 / 英文",
-      pitchTip: "重点跟踪 EBRD/ADB/世行水利防洪与冬季热力改造项目，直接用俄语联系承包商 Telegram/WhatsApp。",
+      pitchTip: "可结合 EBRD/ADB/世行水利防洪与冬季热力改造公告，通过俄语或英文尝试联系中标承包商的 Telegram/WhatsApp。",
     },
     "Russia": {
       countryCn: "俄罗斯",
@@ -69,7 +78,7 @@
       portals: [PORTALS.yandex, PORTALS.gis2],
       workWeek: "周一–周五",
       outreachLang: "俄语",
-      pitchTip: "用 2GIS/Yandex 查本地工厂与热力/泵阀代理商，俄语短句发 Telegram 破冰，出运前务必核查收汇与制裁清单合规。",
+      pitchTip: "可用 2GIS/Yandex 检索本地工厂与热力/泵阀代理商，俄语短句试探触达；签约与出运前务必核查收汇渠道与制裁清单合规。",
     },
     "Azerbaijan": {
       countryCn: "阿塞拜疆",
@@ -79,7 +88,7 @@
       portals: [PORTALS.ebrd, PORTALS.adb, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "俄语 / 英文 / 土耳其语",
-      pitchTip: "里海油气、海水淡化与电力基建密集（ADB/EBRD 活跃），俄语或英文直发 WhatsApp/Telegram 响应快。",
+      pitchTip: "里海油气、海水淡化与电力基建由 ADB/EBRD 资助较多，建议结合项目公告用俄语或英文通过 WhatsApp/Telegram 沟通。",
     },
     "Ukraine": {
       countryCn: "乌克兰",
@@ -89,17 +98,27 @@
       portals: [PORTALS.ebrd, PORTALS.wb, PORTALS.europages],
       workWeek: "周一–周五",
       outreachLang: "英文 / 乌克兰语 / 俄语",
-      pitchTip: "EBRD 区域供热（District Heating）、电网抢修与水务重建资金密集；注意物流与收款风控。",
+      pitchTip: "EBRD 区域供热（District Heating）、电网抢修与水务重建项目持续发布；推进前务必落实物流路径、保险与收款风控。",
     },
     "Vietnam": {
       countryCn: "越南",
       primaryIm: "Zalo",
       secondaryIm: "WhatsApp",
       social: ["Facebook 工业/工程群", "Zalo", "LinkedIn"],
-      portals: [PORTALS.ypVn, PORTALS.adb, PORTALS.wb, PORTALS.fidic],
+      portals: [PORTALS.vneps, PORTALS.ypVn, PORTALS.adb, PORTALS.wb],
       workWeek: "周一–周六上午",
       outreachLang: "越南语 / 英文",
-      pitchTip: "拿到越南手机号先搜 Zalo；结合 Form E / RCEP 零关税优势，发越英双语简短报价与交期。",
+      pitchTip: "拿到越南手机号后可先在 Zalo 核对商务账号；可结合 Form E / RCEP 原产地证政策，试用越英双语简短介绍与交期。",
+    },
+    "Singapore": {
+      countryCn: "新加坡",
+      primaryIm: "WhatsApp / 官网邮件",
+      secondaryIm: "LinkedIn",
+      social: ["LinkedIn", "WhatsApp"],
+      portals: [PORTALS.gebiz, PORTALS.adb, PORTALS.fidic, PORTALS.ungm],
+      workWeek: "周一–周五",
+      outreachLang: "英文 / 中文",
+      pitchTip: "新加坡聚集东南亚区域工程总包与贸易商，可在 GeBIZ 检索公共采购及中标承包商，再用正式英文邮件+LinkedIn 跟进。",
     },
     "Thailand": {
       countryCn: "泰国",
@@ -109,17 +128,17 @@
       portals: [PORTALS.boiTh, PORTALS.adb, PORTALS.fidic],
       workWeek: "周一–周五",
       outreachLang: "泰语 / 英文",
-      pitchTip: "追踪泰国 BOI 批复新建厂名单，加 LINE 发礼貌开场+产品目录 PDF，重视 TIS 标准与售后响应。",
+      pitchTip: "可跟踪泰国 BOI 批复新建厂信息，加 LINE 发礼貌开场与产品资料 PDF，沟通时提前确认 TIS 等当地标准与售后要求。",
     },
     "Indonesia": {
       countryCn: "印度尼西亚",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件",
       social: ["WhatsApp", "LinkedIn", "Instagram", "Facebook"],
-      portals: [PORTALS.lpjkId, PORTALS.adb, PORTALS.wb],
+      portals: [PORTALS.inaproc, PORTALS.lpjkId, PORTALS.adb, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "英文 / 印尼语",
-      pitchTip: "印尼工厂/总包极高频用 WhatsApp；首条消息简短说明工厂现货/SNI认证配合能力+附实拍短图。",
+      pitchTip: "印尼工厂与工程商常用 WhatsApp；建议首条消息简明扼要说明可供应品类与 SNI 配合流程（仅按本公司实际能力表述）。",
     },
     "Malaysia": {
       countryCn: "马来西亚",
@@ -128,8 +147,8 @@
       social: ["WhatsApp", "LinkedIn", "Facebook"],
       portals: [PORTALS.cidbMy, PORTALS.adb, PORTALS.fidic],
       workWeek: "周一–周五",
-      outreachLang: "英文 / 中文（华人工程商多）",
-      pitchTip: "马来大量工程总包与五金批发商为华人背景，CIDB 注册承包商名录精准度极高，可直接 WA 沟通。",
+      outreachLang: "英文 / 中文（部分华人工程商）",
+      pitchTip: "可先在 CIDB 注册承包商库核实本地工程资质，再按对方语言偏好通过 WhatsApp 或邮件联系采购负责人。",
     },
     "Philippines": {
       countryCn: "菲律宾",
@@ -139,27 +158,47 @@
       portals: [PORTALS.adb, PORTALS.wb, PORTALS.fidic],
       workWeek: "周一–周五",
       outreachLang: "英文",
-      pitchTip: "菲律宾商业英语普及度高，Facebook 专页与 Viber/WhatsApp 均活跃，台风灾后建材与电力抢修需求频繁。",
+      pitchTip: "菲律宾商业英语普及，Facebook 专页与 Viber/WhatsApp 均常见；机电产品须提前核对 60Hz 频率与当地电压制式。",
+    },
+    "Australia": {
+      countryCn: "澳大利亚",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "电话",
+      social: ["LinkedIn"],
+      portals: [PORTALS.fidic, PORTALS.ungm, PORTALS.adb],
+      workWeek: "周一–周五",
+      outreachLang: "英文",
+      pitchTip: "澳大利亚矿业、水务与基建买家重视 AS/NZS 标准与合规文档；建议通过正式官网邮件+LinkedIn 联系采购或工程经理。",
+    },
+    "New Zealand": {
+      countryCn: "新西兰",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "电话",
+      social: ["LinkedIn"],
+      portals: [PORTALS.fidic, PORTALS.ungm],
+      workWeek: "周一–周五",
+      outreachLang: "英文",
+      pitchTip: "新西兰工程与建材市场重透明报价与 AS/NZS 标准合规，建议邮件简明附上真实案例与规格参数表。",
     },
     "Saudi Arabia": {
       countryCn: "沙特阿拉伯",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["WhatsApp", "LinkedIn", "Instagram"],
-      portals: [PORTALS.modonSa, PORTALS.fidic, PORTALS.wb],
+      portals: [PORTALS.etimad, PORTALS.modonSa, PORTALS.fidic, PORTALS.wb],
       workWeek: "周日–周四（避开周五/周六）",
       outreachLang: "英文 / 阿拉伯语",
-      pitchTip: "沙特采购节奏重信任与资质（SABER/SASO/Aramco 规范），周日上午发 WhatsApp 问候+工厂视频最易破冰。",
+      pitchTip: "沙特重资质与准入（SABER/SASO 及业主技术规范、60Hz 频率）；建议周日至周四工作时段用 WhatsApp/LinkedIn 联系。",
     },
     "United Arab Emirates": {
       countryCn: "阿联酋",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["LinkedIn", "WhatsApp", "Instagram"],
-      portals: [PORTALS.dewaAe, PORTALS.fidic, PORTALS.wb],
+      portals: [PORTALS.dewaAe, PORTALS.fidic, PORTALS.wb, PORTALS.ungm],
       workWeek: "周一–周五（周五半天）",
       outreachLang: "英文",
-      pitchTip: "迪拜/阿布扎比聚集大量中东+非洲转口总包商与贸易大户，LinkedIn 找采购经理 + WhatsApp 快速跟单。",
+      pitchTip: "迪拜/阿布扎比聚集大量中东及非洲转口总包与贸易商，建议 LinkedIn 定位采购负责人后配合 WhatsApp/邮件推进。",
     },
     "Jordan": {
       countryCn: "约旦",
@@ -169,7 +208,7 @@
       portals: [PORTALS.ebrd, PORTALS.wb, PORTALS.fidic],
       workWeek: "周日–周四",
       outreachLang: "英文 / 阿拉伯语",
-      pitchTip: "约旦海水淡化、输水管网与能源项目密集（IFC/EBRD 重点资助），周日–周四英文直发 WhatsApp 效率高。",
+      pitchTip: "约旦海水淡化、输水管网与能源项目较多（IFC/EBRD 资助），建议周日–周四工作时段以英文通过 WhatsApp/邮件沟通。",
     },
     "Turkey (Türkiye)": {
       countryCn: "土耳其",
@@ -179,7 +218,7 @@
       portals: [PORTALS.ebrd, PORTALS.europages, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "英文 / 土耳其语",
-      pitchTip: "土耳其 EPC 总包商承接大量中东/非洲/中亚工程，重点盯世行/EBRD 土耳其中标承包商做二级配套。",
+      pitchTip: "土耳其 EPC 总包承接不少中东/非洲/中亚项目，可重点跟踪世行/EBRD 土耳其中标承包商评估二级配套机会。",
     },
     "Egypt": {
       countryCn: "埃及",
@@ -189,7 +228,7 @@
       portals: [PORTALS.ebrd, PORTALS.afdb, PORTALS.wb],
       workWeek: "周日–周四",
       outreachLang: "英文 / 阿拉伯语",
-      pitchTip: "埃及电力限电与水务基建刚需强，WA 沟通直接；注意外汇管制，坚持高比例前 T/T 或保兑信用证。",
+      pitchTip: "埃及电力与水务基建项目较多，常用 WhatsApp 沟通；须提前核查外汇管制、ACID 预登记与收款风控条件。",
     },
     "Morocco": {
       countryCn: "摩洛哥",
@@ -199,7 +238,7 @@
       portals: [PORTALS.ebrd, PORTALS.afdb, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "法语 / 英文 / 阿拉伯语",
-      pitchTip: "摩洛哥风电光伏、港口基建与海水淡化增速快，法语+英文双语发 WhatsApp/LinkedIn 最易获回复。",
+      pitchTip: "摩洛哥新能源、港口与海水淡化项目活跃，建议试用“法语+英文”双语简短开发信，结合 WhatsApp/LinkedIn 联系。",
     },
     "India": {
       countryCn: "印度",
@@ -209,7 +248,17 @@
       portals: [PORTALS.indiamart, PORTALS.adb, PORTALS.wb],
       workWeek: "周一–周六",
       outreachLang: "英文",
-      pitchTip: "印度采购极重价格与技术规格对比，WhatsApp 回复快；建议提供清晰参数表与 BIS 合规说明。",
+      pitchTip: "印度采购注重技术参数与阶梯价格对比，常用 WhatsApp 沟通；签约前须按 HS 编码核实 BIS 强制认证与关税。",
+    },
+    "Pakistan": {
+      countryCn: "巴基斯坦",
+      primaryIm: "WhatsApp",
+      secondaryIm: "邮件 / 电话",
+      social: ["WhatsApp", "LinkedIn", "Facebook"],
+      portals: [PORTALS.adb, PORTALS.wb, PORTALS.ungm],
+      workWeek: "周一–周五/周六",
+      outreachLang: "英文",
+      pitchTip: "巴基斯坦电力、水利与农业基建项目活跃；常用 WhatsApp 英文沟通，推进订单前务必确认外汇额度与保兑信用证条件。",
     },
     "Bangladesh": {
       countryCn: "孟加拉国",
@@ -219,7 +268,7 @@
       portals: [PORTALS.adb, PORTALS.wb, PORTALS.fidic],
       workWeek: "周日–周四",
       outreachLang: "英文",
-      pitchTip: "孟加拉 ADB/世行市政供水、电力与工业园项目集中；注意孟加拉 LC 审单合规与银行资信核查。",
+      pitchTip: "孟加拉 ADB/世行市政供水、电力与工业园项目集中；操作信用证时须仔细审核开证行资信与单证条款。",
     },
     "Mexico": {
       countryCn: "墨西哥",
@@ -229,17 +278,17 @@
       portals: [PORTALS.mercadolibre, PORTALS.idb, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "西班牙语 / 英文",
-      pitchTip: "墨西哥近岸建厂热潮（蒙特雷/蒂华纳工业园）需求旺；西语短句发 WhatsApp，提醒核对最新税号关税。",
+      pitchTip: "墨西哥工业园扩产需求活跃；建议试用西语短句通过 WhatsApp/邮件联系，出运前须核实 60Hz/NOM 标准及最新关税。",
     },
     "Brazil": {
       countryCn: "巴西",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["WhatsApp", "Instagram", "LinkedIn"],
-      portals: [PORTALS.mercadolibre, PORTALS.idb, PORTALS.wb],
+      portals: [PORTALS.pncp, PORTALS.mercadolibre, PORTALS.idb, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "葡萄牙语 / 英文",
-      pitchTip: "巴西商业几乎全靠 WhatsApp，葡语开场回复率翻倍；注意清关与 NCM 税则提前核算。",
+      pitchTip: "巴西商务沟通普遍使用 WhatsApp，建议优先试用葡语开场并提前按 NCM 税则核对清关与 60Hz 电压要求。",
     },
     "Peru": {
       countryCn: "秘鲁",
@@ -249,17 +298,17 @@
       portals: [PORTALS.idb, PORTALS.mercadolibre, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "西班牙语 / 英文",
-      pitchTip: "秘鲁铜矿/冶炼与 IDB 水务基建资金大，西语简短发 WhatsApp 切入矿用泵阀、管件与耐磨件需求。",
+      pitchTip: "秘鲁矿业冶炼与 IDB 水务项目较多，建议试用西语短句通过 WhatsApp/邮件核实矿用泵阀、管件及备件需求。",
     },
     "Chile": {
       countryCn: "智利",
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn / 邮件",
       social: ["LinkedIn", "WhatsApp"],
-      portals: [PORTALS.idb, PORTALS.mercadolibre, PORTALS.fidic],
+      portals: [PORTALS.mercadoPublico, PORTALS.idb, PORTALS.mercadolibre, PORTALS.fidic],
       workWeek: "周一–周五",
       outreachLang: "西班牙语 / 英文",
-      pitchTip: "智利矿业与光伏储能标杆市场，采购专业度高，西语/英语结合 LinkedIn + WhatsApp 推进技术认证。",
+      pitchTip: "智利可在官方 Mercado Público 检索公共采购及中标方，建议结合西语/英文通过 LinkedIn 与 WhatsApp 推进。",
     },
     "Colombia": {
       countryCn: "哥伦比亚",
@@ -269,7 +318,17 @@
       portals: [PORTALS.idb, PORTALS.mercadolibre, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "西班牙语 / 英文",
-      pitchTip: "哥伦比亚油气、水务与电力基建活跃，西语直发 WhatsApp 并附清晰 CIF 港口报价梯度。",
+      pitchTip: "哥伦比亚油气、水务与电力基建活跃，建议试用西语短句发 WhatsApp/邮件并核实 60Hz 电气规格。",
+    },
+    "Argentina": {
+      countryCn: "阿根廷",
+      primaryIm: "WhatsApp",
+      secondaryIm: "邮件 / LinkedIn",
+      social: ["WhatsApp", "LinkedIn"],
+      portals: [PORTALS.idb, PORTALS.mercadolibre, PORTALS.wb],
+      workWeek: "周一–周五",
+      outreachLang: "西班牙语 / 英文",
+      pitchTip: "阿根廷矿业、农机与能源项目活跃，常用 WhatsApp 西语沟通；接单前须重点核实外汇管制与付款方式。",
     },
     "Nigeria": {
       countryCn: "尼日利亚",
@@ -279,17 +338,17 @@
       portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
       workWeek: "周一–周五",
       outreachLang: "英文",
-      pitchTip: "尼日利亚发电/光伏/水务与建材需求旺盛，优先对接世行中标总包商，注意 SONCAP 认证与收汇安全。",
+      pitchTip: "尼日利亚光伏/水务/基建多由世行/非行资助，可优先跟进刚授标承包商，出运前核实 SONCAP 认证与收汇安全。",
     },
     "Kenya": {
       countryCn: "肯尼亚",
       primaryIm: "WhatsApp",
       secondaryIm: "电话 / 邮件",
       social: ["WhatsApp", "LinkedIn", "Facebook"],
-      portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
+      portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic, PORTALS.ungm],
       workWeek: "周一–周五",
       outreachLang: "英文",
-      pitchTip: "肯尼亚为东非基建与工业品集散枢纽，地热/光伏/水务项目密集，WhatsApp 英文沟通极其高效。",
+      pitchTip: "肯尼亚为东非基建与工业品集散枢纽，地热/光伏/水务项目活跃，建议使用英文通过 WhatsApp/邮件跟进并核实 PVoC。",
     },
     "Ethiopia": {
       countryCn: "埃塞俄比亚",
@@ -299,17 +358,17 @@
       portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
       workWeek: "周一–周五",
       outreachLang: "英文",
-      pitchTip: "埃塞俄比亚世行光伏/水泵招标中标高频，当地办公同时重度使用 Telegram 与 WhatsApp，优先对接中标工程商。",
+      pitchTip: "当地办公常用 Telegram 与 WhatsApp，可重点跟踪世行光伏/水泵授标承包商，接单前须核实外汇审批与收款路径。",
     },
     "South Africa": {
       countryCn: "南非",
       primaryIm: "WhatsApp",
       secondaryIm: "邮件 / LinkedIn",
       social: ["LinkedIn", "WhatsApp", "Facebook"],
-      portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
+      portals: [PORTALS.etendersZa, PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
       workWeek: "周一–周五",
       outreachLang: "英文",
-      pitchTip: "南非限电与矿业机电备件需求持续，LinkedIn 找矿业/EPC 采购 + WhatsApp 跟进，避开 12 月中–1 月中夏休。",
+      pitchTip: "可在南非 eTenders 查询公共采购，结合 LinkedIn 与 WhatsApp 联系矿业/EPC 采购，注意避开 12 月中–1 月中夏休。",
     },
     "Poland": {
       countryCn: "波兰",
@@ -319,7 +378,7 @@
       portals: [PORTALS.tedEu, PORTALS.europages, PORTALS.ebrd],
       workWeek: "周一–周五",
       outreachLang: "英文 / 波兰语",
-      pitchTip: "波兰为中东欧制造与乌克兰重建物流跳板，工业泵阀、供热管网与电网改造需求大，重 CE/EN 合规。",
+      pitchTip: "波兰及中东欧工业泵阀、供热管网与电网项目可在 EU TED 检索，首轮建议以正式邮件+CE/EN 合规文件切入。",
     },
     "Germany": {
       countryCn: "德国",
@@ -329,27 +388,77 @@
       portals: [PORTALS.wlwDe, PORTALS.tedEu, PORTALS.europages],
       workWeek: "周一–周五",
       outreachLang: "英文 / 德语",
-      pitchTip: "德语区买家偏好专业官网邮件+DIN/CE 标准与图纸能力展示，不建议贸然发个人聊天软件。",
+      pitchTip: "德语区买家偏好专业官网邮件与 DIN/CE 合规资料，建议尊重隐私习惯，不贸然向陌生个人聊天账号群发。",
+    },
+    "United Kingdom": {
+      countryCn: "英国",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "电话",
+      social: ["LinkedIn"],
+      portals: [PORTALS.europages, PORTALS.fidic, PORTALS.ungm],
+      workWeek: "周一–周五",
+      outreachLang: "英文",
+      pitchTip: "英国工程与分销买家重 UKCA/CE 标准、技术规格书与售后服务条款，建议以正式邮件+LinkedIn 联系采购负责人。",
+    },
+    "France": {
+      countryCn: "法国",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "电话",
+      social: ["LinkedIn", "Europages"],
+      portals: [PORTALS.tedEu, PORTALS.europages, PORTALS.fidic],
+      workWeek: "周一–周五",
+      outreachLang: "法语 / 英文",
+      pitchTip: "法国及法语区大型工程总包承接大量北非/西非项目，首轮建议正式英文或法语邮件沟通并附真实资质文档。",
+    },
+    "Italy": {
+      countryCn: "意大利",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "WhatsApp（熟客）",
+      social: ["LinkedIn", "Europages"],
+      portals: [PORTALS.tedEu, PORTALS.europages],
+      workWeek: "周一–周五",
+      outreachLang: "英文 / 意大利语",
+      pitchTip: "意大利有大量泵阀与机械整机/配套企业，建议先以官网邮件与 LinkedIn 建立联系，注意避开 8 月夏休。",
+    },
+    "Spain": {
+      countryCn: "西班牙",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "WhatsApp",
+      social: ["LinkedIn", "Europages"],
+      portals: [PORTALS.tedEu, PORTALS.europages, PORTALS.fidic],
+      workWeek: "周一–周五",
+      outreachLang: "西班牙语 / 英文",
+      pitchTip: "西班牙大型 EPC 承接大量拉美水务与新能源工程，建议用英文或西语通过邮件+LinkedIn 联系海外项目采购部。",
     },
     "United States": {
       countryCn: "美国",
       primaryIm: "官网邮件 + LinkedIn",
       secondaryIm: "电话",
       social: ["LinkedIn", "Thomasnet"],
-      portals: [PORTALS.thomasnet, PORTALS.fidic],
+      portals: [PORTALS.thomasnet, PORTALS.fidic, PORTALS.ungm],
       workWeek: "周一–周五",
       outreachLang: "英文",
-      pitchTip: "北美买家重视 UL/ASME/ANSI 标准与稳定交期，LinkedIn+精准冷邮件最有效；出运前务必核对 232/301 关税。",
+      pitchTip: "北美买家重视 UL/ASME/ANSI 标准与稳定交期，建议以精准冷邮件+LinkedIn 联系；报价前务必核实 232/301 关税。",
+    },
+    "Canada": {
+      countryCn: "加拿大",
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "电话",
+      social: ["LinkedIn", "Thomasnet"],
+      portals: [PORTALS.thomasnet, PORTALS.fidic, PORTALS.ungm],
+      workWeek: "周一–周五",
+      outreachLang: "英文 / 法语（魁北克）",
+      pitchTip: "加拿大矿业、能源与市政设施重 CSA/UL/ASME 合规认证，建议正式英文邮件沟通并附真实工程参数表。",
     },
     "Japan": {
       countryCn: "日本",
       primaryIm: "官网邮件",
       secondaryIm: "LINE（熟客）",
       social: ["LinkedIn", "LINE"],
-      portals: [PORTALS.fidic],
+      portals: [PORTALS.fidic, PORTALS.ungm],
       workWeek: "周一–周五",
       outreachLang: "日语 / 英文",
-      pitchTip: "日本客户重品质一致性与 JIS 标准，首轮以正式邮件+详细质检/工厂介绍切入。",
+      pitchTip: "日本客户重品质一致性与 JIS 标准，首轮建议以正式邮件+详细工厂与质检流程介绍切入。",
     },
     "South Korea": {
       countryCn: "韩国",
@@ -359,7 +468,7 @@
       portals: [PORTALS.fidic, PORTALS.adb],
       workWeek: "周一–周五",
       outreachLang: "英文 / 韩语",
-      pitchTip: "韩国大型 EPC 承包大量中东/东南亚项目，适合邮件切入海外项目部采购团队。",
+      pitchTip: "韩国大型 EPC 承包大量中东/东南亚工程，建议通过正式英文邮件对接其海外项目部采购团队。",
     },
   };
 
@@ -371,61 +480,61 @@
       portals: [PORTALS.gis2, PORTALS.yandex, PORTALS.ebrd, PORTALS.adb],
       workWeek: "周一–周五",
       outreachLang: "俄语 / 英文",
-      pitchTip: "中亚及俄语区首选 Telegram + 俄语简短报价，重点关注冬季供热、水务、矿业与电网改造。",
+      pitchTip: "【区域通用建议】中亚及俄语区建议优先试用 Telegram 与俄语简短参数介绍，结合 EBRD/ADB/世行公告核实采购主体。",
     },
     "东南亚": {
       primaryIm: "WhatsApp（越南 Zalo / 泰国 LINE）",
       secondaryIm: "Facebook Messenger",
       social: ["Facebook", "WhatsApp", "LinkedIn"],
-      portals: [PORTALS.adb, PORTALS.wb, PORTALS.fidic],
+      portals: [PORTALS.adb, PORTALS.wb, PORTALS.fidic, PORTALS.ungm],
       workWeek: "周一–周五",
       outreachLang: "英文 / 当地语",
-      pitchTip: "东南亚工厂扩产与基建活跃，善用 RCEP/东盟原产地证关税优势，即时通讯短消息破冰最快。",
+      pitchTip: "【区域通用建议】东南亚可结合 RCEP/Form E 原产地政策，优先核实目的国主流聊天软件（越南 Zalo / 泰国 LINE / 其余多用 WhatsApp）。",
     },
     "中东": {
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["WhatsApp", "LinkedIn", "Instagram"],
-      portals: [PORTALS.modonSa, PORTALS.dewaAe, PORTALS.fidic, PORTALS.wb],
+      portals: [PORTALS.etimad, PORTALS.modonSa, PORTALS.dewaAe, PORTALS.wb],
       workWeek: "周日–周四（避开周五/周六）",
       outreachLang: "英文 / 阿拉伯语",
-      pitchTip: "中东买家重资质认证与现货能力，周日上班时段 WhatsApp 发实拍厂房与工程案例最有效。",
+      pitchTip: "【区域通用建议】中东重资质认证与工作周习惯，建议周日–周四以英文通过 WhatsApp/LinkedIn 联系并核实当地合规标准。",
     },
     "中东/北非": {
       primaryIm: "WhatsApp",
       secondaryIm: "LinkedIn",
       social: ["WhatsApp", "Facebook", "LinkedIn"],
-      portals: [PORTALS.ebrd, PORTALS.afdb, PORTALS.wb],
+      portals: [PORTALS.ebrd, PORTALS.afdb, PORTALS.wb, PORTALS.ungm],
       workWeek: "周日–周四",
       outreachLang: "英文 / 法语 / 阿拉伯语",
-      pitchTip: "北非多用法语/英语沟通，WhatsApp 最普遍，注意外汇与保兑信用证风控。",
+      pitchTip: "【区域通用建议】北非多用法语或英语沟通，常用 WhatsApp；签约前务必落实外汇与信用证风控。",
     },
     "非洲": {
       primaryIm: "WhatsApp",
       secondaryIm: "电话 / 邮件",
       social: ["WhatsApp", "Facebook", "LinkedIn"],
-      portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic],
+      portals: [PORTALS.afdb, PORTALS.wb, PORTALS.fidic, PORTALS.ungm],
       workWeek: "周一–周五",
       outreachLang: "英文 / 法语（西非）",
-      pitchTip: "非洲基建与电力/水务多由世行/非行资助，优先跟进刚中标总包商，用 WhatsApp 直接沟通交期与付款。",
+      pitchTip: "【区域通用建议】非洲基建与电力/水务多由世行/非行资助，可优先核实刚中标承包商并通过 WhatsApp/邮件沟通交期与付款。",
     },
     "拉美": {
       primaryIm: "WhatsApp",
       secondaryIm: "邮件 / LinkedIn",
       social: ["WhatsApp", "LinkedIn", "Facebook", "Instagram"],
-      portals: [PORTALS.mercadolibre, PORTALS.idb, PORTALS.wb],
+      portals: [PORTALS.pncp, PORTALS.mercadoPublico, PORTALS.idb, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "西班牙语 / 葡萄牙语（巴西）",
-      pitchTip: "拉美 WhatsApp 覆盖率极高，西语/葡语短句破冰效果远超纯英文长邮件。",
+      pitchTip: "【区域通用建议】拉美常用 WhatsApp，建议优先试用西语/葡语短句联系，并提前核对当地清关与 60Hz 电压制式。",
     },
     "南亚": {
       primaryIm: "WhatsApp",
       secondaryIm: "邮件",
       social: ["WhatsApp", "LinkedIn", "Facebook"],
-      portals: [PORTALS.indiamart, PORTALS.adb, PORTALS.wb],
+      portals: [PORTALS.indiamart, PORTALS.adb, PORTALS.wb, PORTALS.ungm],
       workWeek: "周一–周六",
       outreachLang: "英文",
-      pitchTip: "南亚电力/水务/基建项目密集，WhatsApp 发清晰参数与有竞争力报价梯度，注意信用证审单。",
+      pitchTip: "【区域通用建议】南亚电力/水务/基建项目密集，建议提供清晰技术规格与阶梯报价，严格审核信用证与外汇条款。",
     },
     "欧洲": {
       primaryIm: "官网邮件 + LinkedIn",
@@ -434,7 +543,7 @@
       portals: [PORTALS.tedEu, PORTALS.europages, PORTALS.ebrd],
       workWeek: "周一–周五",
       outreachLang: "英文 / 当地语",
-      pitchTip: "欧洲采购重视 CE/EN 标准、CBAM 碳数据与合规文档，邮件+LinkedIn 最专业。",
+      pitchTip: "【区域通用建议】欧洲采购重视 CE/EN 标准、CBAM 碳数据与合规文档，建议优先使用官网邮件与 LinkedIn。",
     },
     "欧亚": {
       primaryIm: "WhatsApp / Telegram",
@@ -443,16 +552,25 @@
       portals: [PORTALS.ebrd, PORTALS.europages, PORTALS.wb],
       workWeek: "周一–周五",
       outreachLang: "英文 / 俄语 / 土耳其语",
-      pitchTip: "欧亚交界区（土耳其/格鲁吉亚等）大量工程商承接区域总包，EBRD 招采库与 WA 沟通效率高。",
+      pitchTip: "【区域通用建议】欧亚交界区可结合 EBRD 招采公告核查中标承包商，按对方常用语种通过 WhatsApp/Telegram/邮件推进。",
     },
     "北美": {
       primaryIm: "官网邮件 + LinkedIn",
       secondaryIm: "电话",
       social: ["LinkedIn", "Thomasnet"],
-      portals: [PORTALS.thomasnet, PORTALS.fidic],
+      portals: [PORTALS.thomasnet, PORTALS.fidic, PORTALS.ungm],
       workWeek: "周一–周五",
       outreachLang: "英文",
-      pitchTip: "北美重标准认证（UL/ANSI/ASME）与供应链稳定性，邮件+LinkedIn 精准触达采购负责人。",
+      pitchTip: "【区域通用建议】北美重 UL/ANSI/ASME 标准与合规文档，建议通过正式邮件+LinkedIn 精准触达采购负责人。",
+    },
+    "大洋洲": {
+      primaryIm: "官网邮件 + LinkedIn",
+      secondaryIm: "电话",
+      social: ["LinkedIn"],
+      portals: [PORTALS.fidic, PORTALS.ungm, PORTALS.adb],
+      workWeek: "周一–周五",
+      outreachLang: "英文",
+      pitchTip: "【区域通用建议】大洋洲市场重 AS/NZS 合规标准与正式书面报价，建议以官网邮件+LinkedIn 为主。",
     },
   };
 
@@ -460,33 +578,71 @@
     primaryIm: "WhatsApp / 邮件",
     secondaryIm: "LinkedIn",
     social: ["LinkedIn", "WhatsApp", "Facebook"],
-    portals: [PORTALS.wb, PORTALS.ebrd, PORTALS.adb, PORTALS.fidic],
+    portals: [PORTALS.wb, PORTALS.ebrd, PORTALS.adb, PORTALS.ungm, PORTALS.fidic],
     workWeek: "周一–周五",
     outreachLang: "英文",
-    pitchTip: "先核对目的国主流即时通讯工具与当地语种，结合世行/EBRD/ADB 在建项目做精准切入。",
+    pitchTip: "【全球通用兜底】建议先核对目的国主流即时通讯习惯、工作周与当地语种，再结合世行/EBRD/ADB/UNGM 项目公告核实买家。",
   };
+
+  var COUNTRY_ALIASES = {
+    uae: "United Arab Emirates",
+    uk: "United Kingdom",
+    usa: "United States",
+    us: "United States",
+    "south korea": "South Korea",
+    korea: "South Korea",
+    "republic of korea": "South Korea",
+    turkiye: "Turkey (Türkiye)",
+    "türkiye": "Turkey (Türkiye)",
+    turkey: "Turkey (Türkiye)",
+    vietnam: "Vietnam",
+    "viet nam": "Vietnam",
+    russia: "Russia",
+    "russian federation": "Russia",
+  };
+
+  function resolveRegionCn(regionRaw) {
+    var reg = String(regionRaw || "").trim();
+    if (!reg) return "";
+    if (REGION_DEFAULTS[reg]) return reg;
+    var low = reg.toLowerCase();
+    if (/central\s+asia/.test(low)) return "中亚";
+    if (/south[\s-]*east\s+asia/.test(low)) return "东南亚";
+    if (/west\w*\s+asia|middle\s+east|gcc|mena/.test(low)) return "中东";
+    if (/south\w*\s+asia/.test(low)) return "南亚";
+    if (/east\w*\s+asia/.test(low)) return "东亚";
+    if (/north\w*\s+america/.test(low)) return "北美";
+    if (/latin|south\s+america|central\s+america|caribbean/.test(low)) return "拉美";
+    if (/africa/.test(low)) return "非洲";
+    if (/oceania|pacific/.test(low)) return "大洋洲";
+    if (/eurasia/.test(low)) return "欧亚";
+    if (/europe/.test(low)) return "欧洲";
+    return "";
+  }
 
   function getCountryChannel(countryEn, regionCn) {
     var key = String(countryEn || "").trim();
     if (key && COUNTRY_PROFILES[key]) return COUNTRY_PROFILES[key];
-    // Fuzzy alias match (English name or Chinese countryCn)
     var low = key.toLowerCase();
-    for (var k in COUNTRY_PROFILES) {
-      if (Object.prototype.hasOwnProperty.call(COUNTRY_PROFILES, k)) {
-        var prof = COUNTRY_PROFILES[k];
-        var cn = String((prof && prof.countryCn) || "");
-        if (
-          k.toLowerCase() === low ||
-          (low && low.indexOf(k.toLowerCase()) >= 0) ||
-          (low && k.toLowerCase().indexOf(low) >= 0) ||
-          (cn && key && (key === cn || key.indexOf(cn) >= 0))
-        ) {
-          return prof;
+    if (low && COUNTRY_ALIASES[low] && COUNTRY_PROFILES[COUNTRY_ALIASES[low]]) {
+      return COUNTRY_PROFILES[COUNTRY_ALIASES[low]];
+    }
+    // Safe exact / parenthetical-base / Chinese countryCn match (avoids false substring collisions like Oman->Romania or Niger->Nigeria)
+    if (low) {
+      for (var k in COUNTRY_PROFILES) {
+        if (Object.prototype.hasOwnProperty.call(COUNTRY_PROFILES, k)) {
+          var prof = COUNTRY_PROFILES[k];
+          var kLow = k.toLowerCase();
+          var kBase = kLow.replace(/\s*\([^)]*\)/g, "").trim();
+          var cn = String((prof && prof.countryCn) || "").trim();
+          if (kLow === low || kBase === low || (cn && key === cn)) {
+            return prof;
+          }
         }
       }
     }
-    var reg = String(regionCn || "").trim();
-    if (reg && REGION_DEFAULTS[reg]) return REGION_DEFAULTS[reg];
+    var mappedReg = resolveRegionCn(regionCn);
+    if (mappedReg && REGION_DEFAULTS[mappedReg]) return REGION_DEFAULTS[mappedReg];
     return GLOBAL_DEFAULT;
   }
 
@@ -500,6 +656,7 @@
     PORTALS: PORTALS,
     COUNTRY_PROFILES: COUNTRY_PROFILES,
     REGION_DEFAULTS: REGION_DEFAULTS,
+    GLOBAL_DEFAULT: GLOBAL_DEFAULT,
     getCountryChannel: getCountryChannel,
     listAllPortals: listAllPortals,
   };

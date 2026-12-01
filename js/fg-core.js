@@ -1660,6 +1660,10 @@
     var lostCount = 0;
     var lossMap = Object.create(null);
 
+    var unknownTouchTsCount = 0;
+    var NON_OUTREACH_TYPE_RE = /(?:^|[\s:：\-_/])(draft|draft_created|copied|opened|internal_note|note_only|created|imported)(?:$|[\s:：\-_/])/i;
+    var NON_OUTREACH_TEXT_RE = /\b(?:draft|unsent|not\s+sent|copied\s+only|internal\s+note|note\s+only)\b|草稿|仅整理|未发送|未发出|尚未发送|内部备注|仅建档|导入名单|仅复制/i;
+
     for (var i = 0; i < list.length; i++) {
       var l = list[i];
       if (!l || l.deletedAt) continue;
@@ -1680,18 +1684,29 @@
         quotedCount++;
       }
       var hasRecentTouch = false;
-      var uMs = parseTsMs(l.updatedAt || l.updated);
-      if (uMs >= sevenDaysAgoMs && Array.isArray(l.timeline) && l.timeline.length > 0) {
+      var hasUnknownTs = false;
+      if (Array.isArray(l.timeline) && l.timeline.length > 0) {
         for (var t = 0; t < l.timeline.length; t++) {
           var tl = l.timeline[t];
-          var tlMs = parseTsMs((tl && (tl.ts || tl.at)) || "");
-          if (!tlMs || tlMs >= sevenDaysAgoMs) {
+          if (!tl || typeof tl !== "object") continue;
+          var tlType = String(tl.type || tl.eventType || tl.action || "").trim();
+          var tlText = [tl.txt, tl.result, tl.note, tl.text, tl.summary].filter(Boolean).join(" ").trim();
+          if (tl.sent === false || NON_OUTREACH_TYPE_RE.test(tlType) || NON_OUTREACH_TEXT_RE.test(tlText)) {
+            continue;
+          }
+          var tlMs = parseTsMs(tl.ts || tl.at || "");
+          if (!tlMs) {
+            hasUnknownTs = true;
+            continue;
+          }
+          if (tlMs >= sevenDaysAgoMs && tlMs <= todayMs) {
             hasRecentTouch = true;
             break;
           }
         }
       }
       if (hasRecentTouch) touched7d++;
+      else if (hasUnknownTs) unknownTouchTsCount++;
     }
 
     var topLossReasons = Object.keys(lossMap)
@@ -1702,6 +1717,7 @@
     return {
       totalActive: totalActive,
       touched7d: touched7d,
+      unknownTouchTsCount: unknownTouchTsCount,
       ddApproved: ddApproved,
       quotedCount: quotedCount,
       highIntentOrWon: highIntentOrWon,

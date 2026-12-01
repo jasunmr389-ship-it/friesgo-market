@@ -1042,7 +1042,7 @@ Best regards,
           <button class="pill" type="button" data-csvf="all" aria-pressed="true">全部</button>
           <button class="pill" type="button" data-csvf="clean" aria-pressed="false">✨ 非货代工业客户</button>
           <button class="pill" type="button" data-csvf="corp" aria-pressed="false">🟢 域名可收信</button>
-          <button class="pill" type="button" data-csvf="wa" aria-pressed="false">💬 可发 WhatsApp</button>
+          <button class="pill" type="button" data-csvf="wa" aria-pressed="false">💬 可生成 WA 链接</button>
           <button class="pill" type="button" data-csvf="free" aria-pressed="false">🟡 免费邮箱</button>
           <button class="pill" type="button" data-csvf="suspect" aria-pressed="false">⚠️ 疑似货代 (<span id="csvSuspectCnt">0</span>)</button>
         </div>
@@ -1519,6 +1519,7 @@ Best regards,
   <section class="block" id="objections">
     <h2>高频异议与跟进话术库</h2>
     <p class="sub">覆盖嫌贵、贸易商疑问、MOQ、赊账、报价沉默、寄样跟进、涨价与交期沟通，点击即可复制使用。</p>
+    <p class="flag-note" id="objDisclaimer" style="margin:0 0 12px"><b>⚠️ 发信前必核对：</b>以下话术为英文沟通框架模板，凡带 <code>[...]</code> 占位符的质检标准、排产周期、交期提前天数及账期/信保条件，均须按当次工厂与财务实际确认条款据实填写，切勿未经核实直接对外承诺。</p>
     <div class="grid2" id="objGrid"></div>
   </section>
 
@@ -3084,8 +3085,14 @@ var STEEL = {"United States":{"y":2025,"t":63446.7,"full":71327.9,"raw":7881.3,"
         if(x.deadline < t){ hidden++; return false; }
         x.daysLeft = daysBetween(t, x.deadline);
       }
-      if(x.cat === "news" && x.ageDays == null && x.date && /^\d{4}-\d{2}-\d{2}$/.test(x.date)){
-        x.ageDays = Math.max(0, daysBetween(x.date, t));
+      // QA02: Always recompute relative ageDays live from x.date (UTC+8) instead of trusting fetch-time snapshot ageDays
+      if(x.cat === "news"){
+        if(x.date && /^\d{4}-\d{2}-\d{2}$/.test(x.date)){
+          var diff = daysBetween(x.date, t);
+          x.ageDays = diff >= 0 ? diff : null;
+        } else {
+          x.ageDays = null;
+        }
       }
       return true;
     });
@@ -3143,8 +3150,16 @@ var STEEL = {"United States":{"y":2025,"t":63446.7,"full":71327.9,"raw":7881.3,"
   }
 
   function ageLabel(x){
-    if(!x || x.cat !== "news" || x.ageDays == null) return "";
-    return x.ageDays === 0 ? "今天" : (x.ageDays + "天前");
+    if(!x || x.cat !== "news") return "";
+    var d = x.ageDays;
+    if(x.date && /^\d{4}-\d{2}-\d{2}$/.test(x.date)){
+      var liveDiff = daysBetween(x.date, todayCn());
+      d = liveDiff >= 0 ? liveDiff : null;
+    }
+    if(d == null || d < 0) return "";
+    if(d === 0) return "今天";
+    if(d === 1) return "昨天";
+    return d + "天前";
   }
 
   /* 3. 政策出处溯源与超期复核红标（P-01 / P-02） */
@@ -4609,16 +4624,21 @@ function renderHomeWorkspace(){
   if(fnBox && window.FG_CORE && typeof window.FG_CORE.computeWeeklyFunnel === "function"){
     var fn = window.FG_CORE.computeWeeklyFunnel(crmLeads, localDateStr());
     var stages = [
-      { k: "在库活跃客户", v: fn.totalActive, sub: "已去重有效档案" },
-      { k: "近 7 天有效触达", v: fn.touched7d, sub: "有跟进时间线记录" },
-      { k: "背调通过可正式报价", v: fn.ddApproved, sub: "主体+制裁必查通过" },
-      { k: "已出报价单客户", v: fn.quotedCount, sub: "已归档 V1/V2 报价" },
-      { k: "样品 / 谈判 / 成交", v: fn.highIntentOrWon, sub: "高意向推进或赢单" }
+      { k: "在库活跃客户（存量）", v: fn.totalActive, sub: "有效档案总数（非同批次转化分母）" },
+      { k: "近 7 天实际触达", v: fn.touched7d, sub: "仅计带有效时间且已发出的跟进（不含草稿）" },
+      { k: "背调通过（存量）", v: fn.ddApproved, sub: "主体+制裁必查通过" },
+      { k: "已出报价单（存量）", v: fn.quotedCount, sub: "已归档 V1/V2 报价" },
+      { k: "样品 / 谈判 / 成交（存量）", v: fn.highIntentOrWon, sub: "高意向推进或赢单" }
     ];
-    var lossLine = fn.lostCount > 0
-      ? ('<div class="flag-note" style="margin:8px 0 0">📉 已归档流失 '+fn.lostCount+' 家 ｜ 主要原因：'
-        + fn.topLossReasons.map(function(x){ return '<b>'+esc(x.reason)+'</b> ('+x.count+')'; }).join(' · ') + '</div>')
-      : '';
+    var extraLines = [];
+    if(fn.unknownTouchTsCount > 0){
+      extraLines.push('ℹ️ 另有 <b>' + fn.unknownTouchTsCount + '</b> 条历史跟进缺少时间戳，未计入近 7 天触达。');
+    }
+    if(fn.lostCount > 0){
+      extraLines.push('📉 已归档流失 '+fn.lostCount+' 家 ｜ 主要原因：'
+        + fn.topLossReasons.map(function(x){ return '<b>'+esc(x.reason)+'</b> ('+x.count+')'; }).join(' · '));
+    }
+    var lossLine = extraLines.length ? ('<div class="flag-note" style="margin:8px 0 0">' + extraLines.join(' ｜ ') + '</div>') : '';
     fnBox.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">'
       + stages.map(function(s, idx){
           return '<div style="padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--line)">'
@@ -4956,7 +4976,12 @@ var COUNTRY_GL = {
 
 function formatProdExpr(rawProd){
   var parts = String(rawProd || "industrial valve").trim().split(/\s+OR\s+/i).map(function(s){
-    s = s.replace(/^"+|"+$/g, "").trim();
+    // QA06: Convert inch marks (e.g. 4" valve -> 4 inch valve) and strip unbalanced internal double quotes & control chars
+    s = s.replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/(\d+(?:\.\d+)?)"(?=\s|$|[a-zA-Z])/g, "$1 inch")
+      .replace(/"+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     if(!s) return "";
     return /\s/.test(s) ? ('"' + s + '"') : s;
   }).filter(Boolean);
@@ -5890,10 +5915,23 @@ window.FG_GEO = (function(){
     inp.placeholder = "输入国家中/英文秒定位（如：墨西哥 / Mexico / 沙特）";
     inp.setAttribute("aria-label", "快速搜索国家");
     inp.style.cssText = "width:100%;min-height:30px;padding:3px 9px;margin-bottom:5px;border:1px dashed var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px";
+    var hint = document.createElement("div");
+    hint.className = "qf-nomatch-hint";
+    hint.setAttribute("role", "status");
+    hint.setAttribute("aria-live", "polite");
+    hint.hidden = true;
+    hint.style.cssText = "font-size:11.5px;color:var(--danger);margin:-2px 0 6px;line-height:1.45;font-weight:700";
     sel.parentNode.insertBefore(inp, sel);
+    sel.parentNode.insertBefore(hint, sel);
     inp.addEventListener("input", function(){
-      var q = inp.value.trim().toLowerCase();
-      if(!q) return;
+      var rawQ = inp.value.trim();
+      var q = rawQ.toLowerCase();
+      if(!q){
+        hint.hidden = true;
+        hint.textContent = "";
+        hint.removeAttribute("data-qf-nomatch");
+        return;
+      }
       var best = null, bestScore = -1;
       for(var i = 0; i < sel.options.length; i++){
         var o = sel.options[i];
@@ -5911,7 +5949,16 @@ window.FG_GEO = (function(){
         });
       }
       if(best){
+        hint.hidden = true;
+        hint.textContent = "";
+        hint.removeAttribute("data-qf-nomatch");
         selectOrAppendCountry(sel, best);
+      } else {
+        var curOpt = sel.options[sel.selectedIndex];
+        var curLbl = curOpt ? curOpt.textContent : (sel.value || "未选择");
+        hint.textContent = "⚠️ 未找到「" + rawQ + "」，当前仍为：" + curLbl;
+        hint.setAttribute("data-qf-nomatch", "1");
+        hint.hidden = false;
       }
     });
   }
@@ -6027,6 +6074,19 @@ window.FG_GEO = (function(){
     return top.length === 1 ? top[0] : (top.slice(0, -1).join(", ") + " & " + top[top.length - 1]);
   }
 
+  function listAllCountries(){
+    var seen = Object.create(null);
+    var out = [];
+    (Array.isArray(DATA) ? DATA : []).concat(EXTRA_SELECT_MARKETS || []).forEach(function(row){
+      if(!row || !row.country) return;
+      var k = String(row.country).trim();
+      if(!k || seen[k.toLowerCase()]) return;
+      seen[k.toLowerCase()] = 1;
+      out.push({ country: k, cn: CN[k] || k, region: row.region || "" });
+    });
+    return out;
+  }
+
   return {
     populateCountrySelect: populateCountrySelect,
     attachQuickFilter: attachQuickFilter,
@@ -6034,7 +6094,8 @@ window.FG_GEO = (function(){
     hubCity: hubCity,
     cleanCountryForPitch: cleanCountryForPitch,
     ensureEnglishProd: ensureEnglishProd,
-    isGenericRegion: isGenericRegion
+    isGenericRegion: isGenericRegion,
+    listAllCountries: listAllCountries
   };
 })();
 
@@ -8189,28 +8250,28 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
   var OBJECTIONS = [
     {
       title:"🏭 1. 质疑：「你们是贸易公司还是工厂？」（全品类最高频！）",
-      tip:"策略：坦诚不遮掩，把“单一工厂只能卖单件、跨厂沟通累”反打成“一站式工程配套 + 跨厂统一品控 + 拼柜省运费”的优势。",
-      script:"Great question—we operate as an integrated industrial supply partner with long-term audited partner factories across valves, pumps, cables, and hardware. While a single factory only supplies one item and forces you to manage 5 separate shipments and LCL fees, we consolidate your full BOQ under one AQL 2.5 QC standard, one B/L, and one warranty contact—with factory-direct pricing. We're happy to arrange a live video factory audit anytime."
+      tip:"策略：坦诚不遮掩，把“单一工厂只能卖单件、跨厂沟通累”反打成“一站式工程配套 + 跨厂统一品控 + 拼柜省运费”的优势（发信前请核实具体质检标准）。",
+      script:"Great question—we operate as an integrated industrial supply partner with long-term audited partner factories across valves, pumps, cables, and hardware. While a single factory only supplies one item and forces you to manage 5 separate shipments and LCL fees, we consolidate your full BOQ under one confirmed QC standard ([specify agreed inspection plan / AQL level]), one B/L, and one warranty contact—with competitive direct-supply pricing. We can coordinate a live video inspection with our partner workshop upon scheduling."
     },
     {
       title:"💰 2. 砍价：「你们报价比另一家中国供应商贵 10–15%」",
-      tip:"策略：绝不直接降价！拆解材质壁厚、密封件/电机铜线等级和售后风险，再反问对方目标价与能否调规格。",
-      script:"I completely understand budget is a top priority. To be transparent, lower quotes in this category almost always come from thinner casting walls, recycled materials, or aluminum-wound motors that risk early failure on-site. Our quote uses full-spec certified materials with 100% pressure/load testing before dispatch. If you have a strict target price, could you share your budget and exact operating pressure/duty cycle so our engineers can see if an alternative spec fits without compromising safety?"
+      tip:"策略：绝不直接降价！拆解材质壁厚、密封件/电机铜线等级和售后风险，再反问对方目标价与能否调规格（发信前请填入当批实际检验标准）。",
+      script:"I completely understand budget is a top priority. To be transparent, lower quotes in this category often come from thinner casting walls, recycled materials, or aluminum-wound motors that risk early failure on-site. Our quote uses full-spec certified materials with agreed pre-shipment inspection/testing ([specify confirmed test items, e.g., hydro/load test]) before dispatch. If you have a strict target price, could you share your budget and exact operating pressure/duty cycle so our engineers can see if an alternative spec fits without compromising safety?"
     },
     {
       title:"📦 3. 嫌起订量高：「MOQ 太高了，我们想先小批量试单」",
-      tip:"策略：守住产线开机成本底线，同时抛出「顺搭排产 / 现货 / 全品类混批凑单」三个台阶。",
-      script:"We fully respect wanting to test quality before scaling up. While custom casting/production requires a minimum batch setup, we can support your trial order in two ways: (1) piggyback your smaller quantity onto our scheduled production run next week, or (2) let you mix multiple industrial SKUs (e.g., valves + pumps + fittings) to meet the order value together. Which trial quantity did you have in mind?"
+      tip:"策略：守住产线开机成本底线，同时抛出「顺搭排产（需先核实工厂排期）/ 现货 / 全品类混批凑单」三个台阶。",
+      script:"We fully respect wanting to test quality before scaling up. While custom casting/production requires a minimum batch setup, we can explore supporting your trial order in two ways: (1) check whether your smaller quantity can be combined with an upcoming scheduled production batch ([confirm exact schedule with factory first]), or (2) let you mix multiple industrial SKUs (e.g., valves + pumps + fittings) to meet the order value together. Which trial quantity did you have in mind?"
     },
     {
       title:"⏱️ 4. 嫌交期长：「你们 25 天太久了，别的厂说 10 天就能交」",
-      tip:"策略：用严谨质检/试压工序建立专业感，并用「先打定金锁排期」把急单变成逼单抓手。",
-      script:"We never cut corners on testing—our standard lead time includes mandatory pressure/aging tests and AQL 2.5 pre-shipment inspection so nothing fails at your client's site. That said, if your project timeline is urgent and we can confirm the PI and deposit by this Friday, I can request our production manager to prioritize your batch and pull delivery forward by 5–7 days."
+      tip:"策略：用严谨质检/试压工序建立专业感，并用「先打定金锁排期」推进确认（提前天数必须先向产线核实再填）。",
+      script:"We never cut corners on testing—our standard lead time includes the agreed pre-shipment testing and inspection ([specify confirmed QC items]) so nothing fails at your client's site. That said, if your project timeline is urgent and we can confirm the PI and deposit by [Confirmed Cutoff Date], I will check with our production manager right away on prioritizing your batch and shortening delivery by [X days — confirm with production before promising]."
     },
     {
       title:"💳 5. 新客要赊账：「我们只做 OA 60 天（账期）」",
-      tip:"策略：礼貌坚定拒绝新客赊账，用公司风控政策做挡箭牌，给出「首单 30% 定金 + 见提单/L/C，合作 3 单后申请中信保赊销」的阶梯方案。",
-      script:"We truly appreciate your interest in a long-term partnership. Under our export credit-insurance policy (Sinosure), open-account (OA) terms can only be activated after 2–3 smooth orders build a credit history. For our first order, we offer 30% T/T deposit + 70% against copy of B/L (or an Irrevocable L/C at sight), with full SGS/BV pre-shipment inspection to protect your side completely. Once we establish a track record, we'll be happy to apply for credit terms for you."
+      tip:"策略：礼貌坚定拒绝新客赊账，用公司风控政策做挡箭牌，给出「首单定金 + 见提单/L/C（按财务核准条款填写）」的阶梯方案。",
+      script:"We truly appreciate your interest in a long-term partnership. Under our company credit-control policy, open-account (OA) terms are generally considered only after [e.g., 2–3] smooth orders and formal credit approval ([confirm whether export credit insurance applies]). For our first order, we typically work on [e.g., 30% T/T deposit + 70% against copy of B/L, or an Irrevocable L/C at sight — confirm terms with finance], and third-party pre-shipment inspection ([e.g., SGS/BV under agreed terms]) is welcome to protect your side. Once we establish a track record, we can review credit-term options together."
     },
     {
       title:"👻 6. 报完价已读不回（Ghosted）：温和唤醒",
@@ -12818,14 +12879,14 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         var viaTxt = (json && json._via) ? json._via : "OSM";
         if(isExpandMore){
           st.textContent = addedCompanies > 0
-            ? ("扩搜完成（" + viaTxt + " · 扩圈半径 " + effectiveKm + " km · " + elapsedSec + "s）：本次新增 " + addedCompanies + " 家，累计 " + totalCompanies + " 家去重工业企业" + zoneSuffix + "。")
-            : ("本轮扩搜未发现更多新增企业（" + viaTxt + " · 扩圈半径 " + effectiveKm + " km · " + elapsedSec + "s，当前累计 " + totalCompanies + " 家企业" + zoneSuffix + "），建议点击上方其他工业城市或更换关键词。");
+            ? ("扩搜完成（" + viaTxt + " · 扩圈半径 " + effectiveKm + " km · " + elapsedSec + "s）：本次新增 " + addedCompanies + " 家，累计 " + totalCompanies + " 家去重工业企业候选（联系信息待核实）" + zoneSuffix + "。")
+            : ("本轮扩搜未发现更多新增候选（" + viaTxt + " · 扩圈半径 " + effectiveKm + " km · " + elapsedSec + "s，当前累计 " + totalCompanies + " 家工业企业候选" + zoneSuffix + "），建议点击上方其他工业城市或更换关键词。");
         } else if(totalCompanies > 0){
           var prefix = (json && json._degraded)
             ? ("⚠️ " + (json._partialReason ? ("主节点超时（部分结果）：" + json._partialReason) : "主节点超时已退化（部分结果）") + " ｜ ")
             : "检索完成 ｜ ";
           st.textContent = prefix
-            + "引擎：" + viaTxt + " · 圆形半径 " + effectiveKm + " km · 耗时 " + elapsedSec + "s ｜ 按「" + kwClean + "」找到 " + totalCompanies + " 家工业企业" + zoneSuffix + "（可点「继续搜索更多」扩词补全，或送入洗名单）。";
+            + "引擎：" + viaTxt + " · 圆形半径 " + effectiveKm + " km · 耗时 " + elapsedSec + "s ｜ 按「" + kwClean + "」找到 " + totalCompanies + " 家工业企业候选（联系信息待核实）" + zoneSuffix + "（可点「继续搜索更多」扩词补全，或送入洗名单）。";
         } else if(totalZones > 0){
           st.textContent = "检索完成（" + viaTxt + " · 圆形半径 " + effectiveKm + " km · " + elapsedSec + "s）：当前找到 0 家具体工业企业，但识别到 " + totalZones + " 处工业园区/地理片区线索（不可直接建档，可点卡片「搜园区企业」反查入驻工厂）。";
         } else if(json && json._degraded && !json._verifiedZeroEligible){
@@ -13312,8 +13373,12 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     cancelActiveCsvFilter(false);
     var tot = csvLeads.length;
     var nOk = 0, nWa = 0, nFree = 0, nBad = 0, nErr = 0, nPend = 0, nSus = 0, nRole = 0;
+    var uniqCompMap = Object.create(null);
+    var uniqueCompanies = 0;
     for(var sIdx = 0; sIdx < tot; sIdx++){
       var r = csvLeads[sIdx];
+      var cKey = String(r.company || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if(cKey && !uniqCompMap[cKey]){ uniqCompMap[cKey] = 1; uniqueCompanies++; }
       if(r.mxStatus==="ok") nOk++;
       else if(r.mxStatus==="bad") nBad++;
       else if(r.mxStatus==="error") nErr++;
@@ -13329,8 +13394,11 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     var purgeBtn = document.getElementById("btnPurgeSuspect");
     if(purgeBtn) purgeBtn.hidden = !nSus;
 
+    var countHeadline = (uniqueCompanies > 0 && uniqueCompanies !== tot)
+      ? ("共 " + tot + " 条联系记录（" + uniqueCompanies + " 家企业）")
+      : ("共 " + tot + " 家去重企业记录");
     document.getElementById("csvStats").textContent = tot
-      ? ("共 " + tot + " 家去重客户 ｜ 域名可收信 " + nOk + (nPend ? (" ｜ 未验证 " + nPend) : "") + " ｜ 可发 WhatsApp " + nWa + (nSus ? (" ｜ 疑似货代/非终端 " + nSus) : "") + (nRole ? (" ｜ 泛邮箱 " + nRole) : "") + " ｜ 免费邮箱 " + nFree + (nBad ? (" ｜ 明确不可收信 " + nBad) : "") + (nErr ? (" ｜ 暂时失败 " + nErr) : ""))
+      ? (countHeadline + " ｜ 域名可收信 " + nOk + (nPend ? (" ｜ 未验证 " + nPend) : "") + " ｜ 可生成 WA 链接 " + nWa + (nSus ? (" ｜ 疑似货代/非终端 " + nSus) : "") + (nRole ? (" ｜ 泛邮箱 " + nRole) : "") + " ｜ 免费邮箱 " + nFree + (nBad ? (" ｜ 明确不可收信 " + nBad) : "") + (nErr ? (" ｜ 暂时失败 " + nErr) : ""))
       : "尚未导入名单";
 
     var targetFlt = csvFilter;
@@ -13580,9 +13648,16 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     var bEm = e.target.closest("button[data-csv-em]");
     if(bEm){
       var r = csvLeads[+bEm.getAttribute("data-csv-em")]; if(!r) return;
+      var rawEm = String(r.email || "").trim();
+      var isValidEm = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawEm);
       if(typeof window.loadIntoEmailGen === "function"){
         var emOpts = r.customsInfo ? { emType: "first", emSignal: "import", signalNote: r.customsInfo } : undefined;
-        window.loadIntoEmailGen(r.country || "Vietnam", guessLang(r.country||""), ((document.getElementById("csvWaProd")||{}).value||"").trim(), r.company, r.email, emOpts);
+        window.loadIntoEmailGen(r.country || "Vietnam", guessLang(r.country||""), ((document.getElementById("csvWaProd")||{}).value||"").trim(), r.company, isValidEm ? rawEm : "", emOpts);
+      }
+      if(rawEm && !isValidEm){
+        showToast("⚠️ 该条邮箱格式无效（" + rawEm + "），已打开写信器但未填入无效邮箱，请修正后再发信");
+      } else if(!rawEm){
+        showToast("ℹ️ 该条暂无邮箱，已打开写信器，请先补全收件人邮箱");
       }
       return;
     }

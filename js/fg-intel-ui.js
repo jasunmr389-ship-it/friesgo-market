@@ -153,7 +153,7 @@
       '<span class="meta-pill">🏢 累计去重买家/设计院：<b>' + esc(s.totalBuyers) + '</b> 家</span>' +
       '<span class="meta-pill">🔥 多次中标实力买家：<b>' + esc(s.repeatBuyers) + '</b> 家</span>' +
       '<span class="meta-pill">📧 含直连邮箱/电话：<b>' + esc(s.itemsWithContact) + '</b> 条</span>' +
-      '<span class="meta-pill">✅ 已认领进公海：<b>' + esc(s.claimedItems) + '</b> 条</span>' +
+      '<span class="meta-pill">✅ 已加入团队客户库：<b>' + esc(s.claimedItems) + '</b> 条</span>' +
       (s.latestIngestedAt ? '<span class="meta-pill">最新入库：' + esc(String(s.latestIngestedAt).slice(0, 16).replace("T", " ")) + ' UTC</span>' : "");
   }
 
@@ -175,7 +175,7 @@
   async function loadSummary() {
     if (!getAuthToken()) {
       var bar = d.getElementById("fgIntelSummaryBar");
-      if (bar) bar.innerHTML = '<span class="meta-pill">🔒 登录后可检索云端永久商机库与一键认领；「国别社媒与本地找客库」免登录可直接查</span>';
+      if (bar) bar.innerHTML = '<span class="meta-pill">🔒 登录后可检索云端永久商机库并加入团队客户库；「国别社媒与本地找客库」免登录可直接查</span>';
       return;
     }
     var r = await apiCall("GET", "/api/intel/summary");
@@ -277,6 +277,44 @@
         ).toLowerCase();
         return hay.indexOf(ql) >= 0;
       });
+      // QA09: If user searches any of the 149 master countries without a dedicated card, synthesize an explicit regional-fallback card
+      var masterList = (w.FG_GEO && typeof w.FG_GEO.listAllCountries === "function")
+        ? w.FG_GEO.listAllCountries()
+        : (Array.isArray(w.DATA) ? w.DATA : []);
+      if (ql && masterList.length) {
+        var dedicatedKeySet = Object.create(null);
+        entries.forEach(function (e) {
+          if (e.kind === "country") {
+            dedicatedKeySet[String(e.key || "").toLowerCase()] = 1;
+            if (e.countryCn) dedicatedKeySet[String(e.countryCn).toLowerCase()] = 1;
+          }
+        });
+        var matchedMaster = masterList.filter(function (row) {
+          if (!row || !row.country) return false;
+          var en = String(row.country).toLowerCase();
+          var cn = String(row.cn || "").toLowerCase();
+          if (dedicatedKeySet[en] || (cn && dedicatedKeySet[cn])) return false;
+          // Exact/prefix match always surfaces; substring match surfaces when no dedicated cards matched
+          var exactOrPrefix = (en === ql || cn === ql || (ql.length >= 2 && (en.indexOf(ql) === 0 || (cn && cn.indexOf(ql) === 0))));
+          var subMatch = !filtered.length && ((en && en.indexOf(ql) >= 0) || (cn && cn.indexOf(ql) >= 0));
+          return exactOrPrefix || subMatch;
+        }).slice(0, 6);
+        if (matchedMaster.length) {
+          var synthesized = matchedMaster.map(function (row) {
+            var reg = String(row.region || "").trim();
+            var fallbackData = w.FG_CHANNELS.getCountryChannel(row.country, reg);
+            var cnName = row.cn || row.country;
+            return {
+              key: row.country,
+              name: cnName + " · " + row.country + "（区域通用兜底 · 尚无本国专属卡）",
+              countryCn: cnName,
+              kind: "fallback",
+              data: fallbackData,
+            };
+          });
+          filtered = synthesized.concat(filtered);
+        }
+      }
       var cntEl = d.getElementById("fgIntelChCount");
       if (cntEl) cntEl.textContent = "共 " + filtered.length + " 条国别/区域路由";
       var gridEl = d.getElementById("fgIntelChGrid");
@@ -305,7 +343,7 @@
               "</div>"
             );
           })
-          .join("") || '<div style="color:var(--muted);padding:16px">未匹配到对应国家或平台，可点「清空」查看全部 33 个国家与 10 大区域路由。</div>';
+          .join("") || '<div style="color:var(--muted);padding:16px">未匹配到对应国家或平台，可点「清空」查看全部 ' + entries.length + " 条国别与区域路由。</div>";
     }
 
     var inp = d.getElementById("fgIntelChSearch");
@@ -336,15 +374,15 @@
         var uid = btn.getAttribute("data-claim-uid");
         if (!uid) return;
         btn.disabled = true;
-        btn.textContent = "认领中…";
+        btn.textContent = "加入中…";
         var cr = await apiCall("POST", "/api/intel/items/" + encodeURIComponent(uid) + "/claim");
         if (cr.ok) {
-          btn.outerHTML = '<span class="fta-tag" style="margin-left:0">✅ ' + esc((cr.data && cr.data.message) || "已认领进公海") + "</span>";
+          btn.outerHTML = '<span class="fta-tag" style="margin-left:0">✅ ' + esc((cr.data && cr.data.message) || "已加入团队客户库") + "</span>";
           loadSummary();
         } else {
           btn.disabled = false;
-          btn.textContent = "🚀 一键认领进团队公海";
-          if (w.showToast) w.showToast("认领失败：" + ((cr.data && cr.data.error) || cr.status));
+          btn.textContent = "📥 加入团队客户库";
+          if (w.showToast) w.showToast("加入失败：" + ((cr.data && cr.data.error) || cr.status));
         }
       });
     });
@@ -428,8 +466,8 @@
               })
               .join(" ");
             var claimBtn = it.claimed_company_id
-              ? '<span class="fta-tag" style="margin-left:0">✅ 已认领进公海</span>'
-              : '<button type="button" class="pill primary" data-claim-uid="' + esc(it.item_uid) + '" style="min-height:26px;padding:2px 10px;font-size:12px">🚀 一键认领进团队公海</button>';
+              ? '<span class="fta-tag" style="margin-left:0">✅ 已在团队客户库</span>'
+              : '<button type="button" class="pill primary" data-claim-uid="' + esc(it.item_uid) + '" style="min-height:26px;padding:2px 10px;font-size:12px">📥 加入团队客户库</button>';
             return (
               '<div class="radar-card" style="padding:11px">' +
               '  <div class="radar-card-head" style="margin-bottom:4px">' +
@@ -534,9 +572,9 @@
                 : '<span class="meta-pill" style="padding:1px 7px">项目 ' + esc(b.project_count) + "</span>";
             var liQ = encodeURIComponent('site:linkedin.com/in/ "' + b.buyer_name + '" ("Procurement" OR "Purchasing" OR "Project Manager" OR "Engineer")');
             var claimBtn = b.claimed_company_id
-              ? '<span class="fta-tag" style="margin-left:0">✅ 已入团队公海</span>'
+              ? '<span class="fta-tag" style="margin-left:0">✅ 已在团队客户库</span>'
               : (b.latest_project_uid
-                  ? '<button type="button" class="pill primary" data-claim-uid="' + esc(b.latest_project_uid) + '" style="min-height:26px;padding:2px 10px;font-size:12px">🚀 一键认领进团队公海</button>'
+                  ? '<button type="button" class="pill primary" data-claim-uid="' + esc(b.latest_project_uid) + '" style="min-height:26px;padding:2px 10px;font-size:12px">📥 加入团队客户库</button>'
                   : "");
             return (
               '<div class="radar-card" style="padding:11px">' +
