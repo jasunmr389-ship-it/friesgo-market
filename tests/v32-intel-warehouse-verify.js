@@ -276,6 +276,7 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
   const compRow = sqlite.prepare("SELECT * FROM companies WHERE id = ?").get(claim1.data.companyId);
   assert.equal(compRow.canonical_name, "TASHKENT ENGINEERING DESIGN INSTITUTE");
   assert.equal(compRow.website_domain, "tedi.uz");
+  assert.equal(compRow.org_id, "org_friesgo_main", "QA01: Claimed company MUST explicitly bind org_id='org_friesgo_main'");
   const ctRow = sqlite.prepare("SELECT * FROM company_contacts WHERE company_id = ?").get(claim1.data.companyId);
   assert.equal(ctRow.email, "chief.design@tedi.uz");
 
@@ -316,13 +317,112 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
   assert.equal(badBuyerRow, undefined, "Garbage headline slogans/countries must never pollute intel_buyers");
   const claimGmail = await callApi(worker, env, "POST", "/api/intel/items/wb_OP9999/claim", { token: adminToken });
   assert.equal(claimGmail.status, 201);
-  const gmailComp = sqlite.prepare("SELECT website_domain FROM companies WHERE id = ?").get(claimGmail.data.companyId);
+  const gmailComp = sqlite.prepare("SELECT website_domain, org_id FROM companies WHERE id = ?").get(claimGmail.data.companyId);
   assert.equal(gmailComp.website_domain, "", "Public email domains like gmail.com must NEVER be saved as companies.website_domain");
+  assert.equal(gmailComp.org_id, "org_friesgo_main");
   const badUidRes = await callApi(worker, env, "POST", "/api/intel/items/%E0%A4%A/claim", { token: adminToken });
   assert.equal(badUidRes.status, 400, "Malformed percent-encoding in item UID must return 400 instead of 500");
   console.log("PASS V3.2-4: 1-click CRM claim, duplicate guard, public email domain isolation, garbage buyer filter & malformed UID 400 verified");
 
-  // 6. Verify js/fg-channels.js global country IM/social & local portal router (EN + CN lookup)
+  // 5c. QA01 Multi-Tenant Isolation & Org-Scoped Dedupe Counterexamples
+  const nowIsoTs = new Date().toISOString();
+  // Create isolated independent_trial org & user via direct registration or SQL + login
+  sqlite.prepare(
+    `INSERT INTO orgs (id, name, org_type, status, created_at, updated_at)
+     VALUES ('org_trial_qa01', 'External Trial Org', 'independent_trial', 'active', ?, ?)`
+  ).run(nowIsoTs, nowIsoTs);
+  const createTrial = await callApi(worker, env, "POST", "/api/admin/employees", {
+    token: adminToken,
+    body: {
+      login_id: "trial_user_qa01",
+      password: "TrialPassword123!",
+      display_name: "外部试用用户",
+      role: "staff",
+      totp_code: totpSetup.data.recoveryCodes[0],
+    },
+  });
+  assert.ok([200, 201].includes(createTrial.status), `create trial user failed: ${createTrial.status} ${JSON.stringify(createTrial.data)}`);
+  const trialEmpId = createTrial.data.employee.id;
+  // Move trial user exclusively into org_trial_qa01 (remove any auto-created main-org membership)
+  sqlite.prepare("DELETE FROM org_memberships WHERE employee_id = ?").run(trialEmpId);
+  sqlite.prepare(
+    `INSERT INTO org_memberships (id, org_id, employee_id, role, status, created_at, updated_at)
+     VALUES ('mem_trial_qa01', 'org_trial_qa01', ?, 'independent_user', 'active', ?, ?)`
+  ).run(trialEmpId, nowIsoTs, nowIsoTs);
+  const trialLogin = await callApi(worker, env, "POST", "/api/auth/login", {
+    body: { login_id: "trial_user_qa01", password: "TrialPassword123!" },
+  });
+  assert.equal(trialLogin.status, 200);
+  const trialToken = trialLogin.data.token;
+
+  const companiesBeforeDenied = sqlite.prepare("SELECT COUNT(*) AS cnt FROM companies").get().cnt;
+  for (const [m, p] of [
+    ["GET", "/api/intel/summary"],
+    ["GET", "/api/intel/items"],
+    ["GET", "/api/intel/buyers"],
+    ["POST", "/api/intel/items/wb_aw_OP9001/claim"],
+  ]) {
+    const denied = await callApi(worker, env, m, p, { token: trialToken });
+    assert.equal(denied.status, 403, `QA01: independent_trial user MUST receive 403 on ${m} ${p}, got ${denied.status}`);
+    assert.equal(denied.data.code, "FORBIDDEN_LEGACY_POOL");
+  }
+  // Non-main X-FG-Org-Id header on main-org admin MUST also be blocked with 403
+  const nonMainHeaderRes = await callApi(worker, env, "GET", "/api/intel/items", {
+    token: adminToken,
+    headers: { "X-FG-Org-Id": "org_trial_qa01" },
+  });
+  assert.equal(nonMainHeaderRes.status, 403);
+  assert.equal(nonMainHeaderRes.data.code, "FORBIDDEN_LEGACY_POOL");
+
+  // Disabled main-org membership MUST be blocked with 403 ORG_MEMBERSHIP_DISABLED
+  const createDis = await callApi(worker, env, "POST", "/api/admin/employees", {
+    token: adminToken,
+    body: {
+      login_id: "disabled_main_qa01",
+      password: "DisPassword123!",
+      display_name: "停用主组织成员",
+      role: "staff",
+      totp_code: totpSetup.data.recoveryCodes[1],
+    },
+  });
+  assert.ok([200, 201].includes(createDis.status));
+  const disEmpId = createDis.data.employee.id;
+  sqlite.prepare("DELETE FROM org_memberships WHERE employee_id = ?").run(disEmpId);
+  sqlite.prepare(
+    `INSERT INTO org_memberships (id, org_id, employee_id, role, status, created_at, updated_at)
+     VALUES ('mem_dis_qa01', 'org_friesgo_main', ?, 'staff', 'disabled', ?, ?)`
+  ).run(disEmpId, nowIsoTs, nowIsoTs);
+  const disLogin = await callApi(worker, env, "POST", "/api/auth/login", {
+    body: { login_id: "disabled_main_qa01", password: "DisPassword123!" },
+  });
+  assert.equal(disLogin.status, 200);
+  const disToken = disLogin.data.token;
+  const disSummary = await callApi(worker, env, "GET", "/api/intel/summary", { token: disToken });
+  assert.equal(disSummary.status, 403);
+  assert.equal(disSummary.data.code, "ORG_MEMBERSHIP_DISABLED");
+  assert.equal(
+    sqlite.prepare("SELECT COUNT(*) AS cnt FROM companies").get().cnt,
+    companiesBeforeDenied,
+    "QA01: Denied claims must never create company rows"
+  );
+
+  // Cross-tenant dedupe isolation: a same-name company in org_trial_qa01 MUST NOT collide with org_friesgo_main claim!
+  sqlite.prepare(
+    `INSERT INTO companies (
+      id, org_id, canonical_name, norm_name, country_en, city,
+      website, website_domain, industry_type, buyer_type, product_summary, note,
+      derived_contact_status, created_by, created_at, updated_at
+    ) VALUES ('cmp_other_tenant_almaty', 'org_trial_qa01', 'ALMATY HEAT EPC LTD', 'almaty heat epc', 'Kazakhstan', '', '', '', 'trial', 'contractor', '', '', 'uncontacted', ?, ?, ?)`
+  ).run(trialEmpId, nowIsoTs, nowIsoTs);
+  const claimCrossOrg = await callApi(worker, env, "POST", "/api/intel/items/wb_aw_OP9001/claim", { token: adminToken });
+  assert.equal(claimCrossOrg.status, 201, "QA01: Main-org claim must NOT match or link to another tenant's company!");
+  assert.equal(claimCrossOrg.data.alreadyClaimed, false);
+  assert.notEqual(claimCrossOrg.data.companyId, "cmp_other_tenant_almaty");
+  const mainClaimedAlmaty = sqlite.prepare("SELECT org_id FROM companies WHERE id = ?").get(claimCrossOrg.data.companyId);
+  assert.equal(mainClaimedAlmaty.org_id, "org_friesgo_main");
+  console.log("PASS V3.2-4b: QA01 multi-tenant isolation (403 on trial/disabled/non-main header + org-scoped dedupe) verified");
+
+  // 6. Verify js/fg-channels.js global country IM/social & local portal router (EN + CN lookup, QA04 & QA09)
   const sandbox = { window: {} };
   sandbox.window = sandbox;
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js/fg-channels.js"), "utf8"), sandbox);
@@ -336,7 +436,23 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
   assert.equal(ch.getCountryChannel("Saudi Arabia", "中东").primaryIm, "WhatsApp");
   assert.ok(ch.getCountryChannel("Germany", "欧洲").primaryIm.includes("LinkedIn"));
   assert.equal(ch.getCountryChannel("Tajikistan", "中亚").primaryIm, "Telegram", "Central Asia regional fallback must return Telegram");
-  assert.ok(ch.listAllPortals().length >= 18);
+  assert.ok(ch.getCountryChannel("Oman", "Western Asia").pitchTip.includes("中东"), "Oman/Western Asia must map to Middle East fallback (NOT Romania!)");
+  assert.ok(ch.getCountryChannel("Niger", "Western Africa").pitchTip.includes("非洲"), "Niger/Western Africa must map to Africa fallback (NOT Nigeria!)");
+  assert.ok(Object.keys(ch.COUNTRY_PROFILES).length >= 43, `QA09: Expected >=43 dedicated countries, got ${Object.keys(ch.COUNTRY_PROFILES).length}`);
+  assert.ok(ch.listAllPortals().length >= 30, `QA09: Expected >=30 unified official portals, got ${ch.listAllPortals().length}`);
+  for (const c of ["Australia", "New Zealand", "Singapore", "Canada", "United Kingdom", "France", "Italy", "Spain", "Argentina", "Pakistan"]) {
+    assert.ok(ch.COUNTRY_PROFILES[c], `QA09: Missing dedicated channel profile for ${c}`);
+  }
+  for (const pKey of ["ungm", "gebiz", "etimad", "pncp", "mercadoPublico", "vneps", "inaproc", "etendersZa"]) {
+    assert.ok(ch.PORTALS[pKey] && ch.PORTALS[pKey].url.startsWith("https://"), `QA09: Missing unified official portal ${pKey}`);
+  }
+  const allTips = [
+    ...Object.values(ch.COUNTRY_PROFILES).map((p) => p.pitchTip || ""),
+    ...Object.values(ch.REGION_DEFAULTS).map((p) => p.pitchTip || ""),
+  ].join("\n");
+  for (const banned of ["回复率翻倍", "回复率远高于", "精准度极高", "效果最好"]) {
+    assert.ok(!allTips.includes(banned), `QA04: Unverified superlative/multiplier claim '${banned}' must not exist in fg-channels.js`);
+  }
 
   // 7. Verify morning brief stats math parity includes 设计院 when design > 0
   const { buildFrozenEditionPayload } = await import(pathToFileURL(path.join(ROOT, "workers/shared/ops_ledger.js")).href);
@@ -363,9 +479,9 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
   assert.ok(intelUiSrc.includes("FG_CLOUD.getState"), "fg-intel-ui.js must read FG_CLOUD.getState().session.token");
   assert.ok(intelUiSrc.includes("friesgo_cloud_session_v1"), "fg-intel-ui.js must fallback to friesgo_cloud_session_v1");
   assert.ok(!intelUiSrc.includes("fg_cloud_token_v1"), "fg-intel-ui.js must not reference nonexistent fg_cloud_token_v1");
-  console.log("PASS V3.2-5: Global country social/IM router (EN+CN + 33 countries + 22 portals), brief stats parity & FG_CLOUD auth binding verified");
+  console.log("PASS V3.2-5: Global country social/IM router (43 countries + 30 official portals + QA04 copy guard), brief stats parity & FG_CLOUD auth binding verified");
 
-  console.log("\n✅ ALL V3.2 INTEL WAREHOUSE, BUYER AGGREGATION & COUNTRY CHANNEL GATES PASSED!");
+  console.log("\n✅ ALL V3.2 INTEL WAREHOUSE, QA01 TENANT ISOLATION, BUYER AGGREGATION & COUNTRY CHANNEL GATES PASSED!");
 })().catch((err) => {
   console.error("V3.2 VERIFICATION FAILED:", err);
   process.exit(1);

@@ -817,3 +817,45 @@ test("13. V2.1 M1: 48-country city directory, CN city resolver, buyer types, OSM
   assert.ok(workerSrc.includes("no-store"), "workers/gmaps-proxy.js must send Cache-Control: no-store");
 });
 
+test("14. QA03 computeWeeklyFunnel: exclude draft/unsent/internal notes, missing timestamps & future timestamps from touched7d", () => {
+  const leads = [
+    {
+      id: "real_sent",
+      company: "Almaty Valve Corp",
+      stage: "跟进中",
+      timeline: [{ ts: "2026-11-30 14:20", result: "已发首封开发信及阀体目录" }],
+    },
+    {
+      id: "draft_only",
+      company: "Draft Only Trading",
+      stage: "待开发",
+      timeline: [
+        { ts: "2026-12-01 09:00", sent: false, result: "准备发信" },
+        { ts: "2026-12-01 09:10", type: "draft_created", txt: "仅整理草稿，未发送" },
+        { ts: "2026-12-01 09:20", txt: "内部备注：待核实采购邮箱" },
+      ],
+    },
+    {
+      id: "missing_ts",
+      company: "No Timestamp Co",
+      stage: "跟进中",
+      timeline: [{ ts: "", txt: "已电话联系" }, { ts: "not-a-date", txt: "补发目录" }],
+    },
+    {
+      id: "future_ts",
+      company: "Future Clock Co",
+      stage: "跟进中",
+      timeline: [{ ts: "2026-12-09 10:00", txt: "已发报价单" }],
+    },
+    {
+      id: "stale_ts",
+      company: "Old Touch Co",
+      stage: "跟进中",
+      timeline: [{ ts: "2026-11-20 10:00", txt: "已发开发信" }],
+    },
+  ];
+  const f = FG_CORE.computeWeeklyFunnel(leads, "2026-12-01");
+  assert.equal(f.totalActive, 5);
+  assert.equal(f.touched7d, 1, "Only real_sent within [2026-11-24..2026-12-01] should count toward touched7d");
+  assert.equal(f.unknownTouchTsCount, 1, "missing_ts lead with unparseable timestamps must be counted in unknownTouchTsCount");
+});

@@ -7,7 +7,7 @@
 //   - POST /api/intel/items/:uid/claim  : Authenticated 1-click claim into CRM `companies` table with dedupe & collision detection
 
 import { randomOpsId, timingSafeEqualStr } from "../../../shared/ops_ledger.js";
-import { requireAuth } from "../auth.js";
+import { requireLegacyMainInternal } from "../auth.js";
 import { batchDedupeCandidates } from "./companies.js";
 import { extractCleanDomain, isPublicOrPlatformDomain, json, normalizeCompanyName, nowIso, parseJsonBody } from "../utils.js";
 
@@ -514,10 +514,11 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
 
   if (!path.startsWith("/api/intel/")) return null;
 
-  // All team-facing warehouse endpoints require authenticated team session
-  const auth = await requireAuth(request, env, cors);
+  // All team-facing warehouse endpoints require active main-org internal membership (multi-tenant isolation, QA01)
+  const auth = await requireLegacyMainInternal(request, env, cors);
   if (!auth.ok) return auth.response;
   const actor = auth.actor;
+  const scopedOrgId = auth.v4 ? (auth.orgId || "org_friesgo_main") : null;
 
   // 2. GET /api/intel/summary
   if (path === "/api/intel/summary" && request.method === "GET") {
@@ -736,15 +737,19 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
       return json({ ok: false, error: "该线索缺少可建档公司或项目名称" }, 400, cors);
     }
 
-    // Collision / dedupe check against existing `companies` table
-    const dedupe = await batchDedupeCandidates(env.DB, [
-      {
-        canonical_name: canonicalName,
-        country_en: item.country_en,
-        email: item.contact_email,
-        phone: item.contact_phone,
-      },
-    ]);
+    // Collision / dedupe check strictly scoped to authorized org (QA01)
+    const dedupe = await batchDedupeCandidates(
+      env.DB,
+      [
+        {
+          canonical_name: canonicalName,
+          country_en: item.country_en,
+          email: item.contact_email,
+          phone: item.contact_phone,
+        },
+      ],
+      scopedOrgId
+    );
     const hit = dedupe[0];
     if (hit && hit.status === "existing" && hit.matched_company_id) {
       await env.DB.prepare("UPDATE intel_archive_items SET claimed_company_id = ? WHERE item_uid = ?")
@@ -761,7 +766,7 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
           alreadyClaimed: true,
           dedupedExisting: true,
           companyId: hit.matched_company_id,
-          message: "公海中已存在该企业，已自动关联防撞单",
+          message: "团队客户库中已存在该企业，已自动关联防撞单",
         },
         200,
         cors
@@ -773,28 +778,55 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
     const normName = normalizeCompanyName(canonicalName);
     const rawDomain = extractCleanDomain(item.contact_email || "");
     const domain = isPublicOrPlatformDomain(rawDomain) ? "" : rawDomain;
-    await env.DB.prepare(
-      `INSERT INTO companies (
-        id, canonical_name, norm_name, country_en, city,
-        website, website_domain, industry_type, buyer_type, product_summary, note,
-        derived_contact_status, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, 'uncontacted', ?, ?, ?)`
-    )
-      .bind(
-        companyId,
-        canonicalName,
-        normName,
-        item.country_en || "Global",
-        domain,
-        item.cat_label || item.cat || "intel_warehouse",
-        item.buyer_role || "project_owner",
-        safeStr(item.products_cn || item.title_cn, 240),
-        safeStr(`自动商机沉淀库认领｜${item.source_name || item.source_key}｜${item.title_cn || item.title}｜${item.source_url || ""}`, 500),
-        actor.id,
-        now,
-        now
+    const noteText = safeStr(`自动商机沉淀库加入｜${item.source_name || item.source_key}｜${item.title_cn || item.title}｜${item.source_url || ""}`, 500);
+    if (scopedOrgId) {
+      await env.DB.prepare(
+        `INSERT INTO companies (
+          id, org_id, canonical_name, norm_name, country_en, city,
+          website, website_domain, industry_type, buyer_type, product_summary, note,
+          derived_contact_status, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, 'uncontacted', ?, ?, ?)`
       )
-      .run();
+        .bind(
+          companyId,
+          scopedOrgId,
+          canonicalName,
+          normName,
+          item.country_en || "Global",
+          domain,
+          item.cat_label || item.cat || "intel_warehouse",
+          item.buyer_role || "project_owner",
+          safeStr(item.products_cn || item.title_cn, 240),
+          noteText,
+          actor.id,
+          now,
+          now
+        )
+        .run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO companies (
+          id, canonical_name, norm_name, country_en, city,
+          website, website_domain, industry_type, buyer_type, product_summary, note,
+          derived_contact_status, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, 'uncontacted', ?, ?, ?)`
+      )
+        .bind(
+          companyId,
+          canonicalName,
+          normName,
+          item.country_en || "Global",
+          domain,
+          item.cat_label || item.cat || "intel_warehouse",
+          item.buyer_role || "project_owner",
+          safeStr(item.products_cn || item.title_cn, 240),
+          noteText,
+          actor.id,
+          now,
+          now
+        )
+        .run();
+    }
 
     if (item.contact_email || item.contact_phone) {
       const contactId = randomId("ct");
@@ -832,7 +864,7 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
         alreadyClaimed: false,
         companyId,
         collisionWarning: hit && hit.status === "suspect_duplicate" ? hit : null,
-        message: "已一键认领进团队公海并关联档案",
+        message: "已一键加入团队客户库并关联档案",
       },
       201,
       cors
