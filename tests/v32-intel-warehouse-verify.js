@@ -358,7 +358,12 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
     "共15条（中标4｜设计院2｜招标3｜扩产5｜灾害1）",
     "Morning brief stats line must include 设计院 count so parts sum to total"
   );
-  console.log("PASS V3.2-5: Global country social/IM router (EN+CN + 33 countries + 22 portals) & brief stats parity verified");
+  // 8. Verify js/fg-intel-ui.js reads real FG_CLOUD session token (prevents logged-in user seeing auth gate!)
+  const intelUiSrc = fs.readFileSync(path.join(ROOT, "js/fg-intel-ui.js"), "utf8");
+  assert.ok(intelUiSrc.includes("FG_CLOUD.getState"), "fg-intel-ui.js must read FG_CLOUD.getState().session.token");
+  assert.ok(intelUiSrc.includes("friesgo_cloud_session_v1"), "fg-intel-ui.js must fallback to friesgo_cloud_session_v1");
+  assert.ok(!intelUiSrc.includes("fg_cloud_token_v1"), "fg-intel-ui.js must not reference nonexistent fg_cloud_token_v1");
+  console.log("PASS V3.2-5: Global country social/IM router (EN+CN + 33 countries + 22 portals), brief stats parity & FG_CLOUD auth binding verified");
 
   console.log("\n✅ ALL V3.2 INTEL WAREHOUSE, BUYER AGGREGATION & COUNTRY CHANNEL GATES PASSED!");
 })().catch((err) => {

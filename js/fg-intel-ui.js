@@ -55,12 +55,18 @@
   }
 
   function getAuthToken() {
-    if (w.FG_CLOUD && typeof w.FG_CLOUD.getToken === "function") return w.FG_CLOUD.getToken() || "";
     try {
-      return localStorage.getItem("fg_cloud_token_v1") || "";
-    } catch (_) {
-      return "";
-    }
+      if (w.FG_CLOUD && typeof w.FG_CLOUD.getState === "function") {
+        var st = w.FG_CLOUD.getState();
+        if (st && st.session && st.session.token) return String(st.session.token);
+      }
+      var raw = localStorage.getItem("friesgo_cloud_session_v1");
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.token) return String(parsed.token);
+      }
+    } catch (_) {}
+    return "";
   }
 
   async function apiCall(method, path, body) {
@@ -615,6 +621,31 @@
         openIntelWarehouse("channels", "");
       });
       cmpBtn.insertAdjacentElement("afterend", cBtn);
+    }
+    // 3. Add 1-tap topbar shortcut right next to "🤝 获客与伙伴" so mobile & desktop users see it immediately on any tab
+    var v3HubBtn = d.getElementById("btnOpenV3Hub");
+    if (v3HubBtn && !d.getElementById("btnTopOpenIntelWarehouse")) {
+      var tBtn = d.createElement("button");
+      tBtn.type = "button";
+      tBtn.id = "btnTopOpenIntelWarehouse";
+      tBtn.className = "pill";
+      tBtn.style.cssText = "min-height:30px;padding:2px 9px;font-size:12px";
+      tBtn.title = "永久商机归档库、全球买家与设计院名录、国别社媒与官方找客入口";
+      tBtn.textContent = "🗄️ 商机总库";
+      tBtn.addEventListener("click", function () {
+        openIntelWarehouse("items");
+      });
+      v3HubBtn.insertAdjacentElement("afterend", tBtn);
+    }
+    // 4. Sync modal immediately when member logs in / logs out via FG_CLOUD
+    if (w.FG_CLOUD && typeof w.FG_CLOUD.subscribe === "function") {
+      w.FG_CLOUD.subscribe(function () {
+        var modal = d.getElementById("fgIntelWarehouseModal");
+        if (modal && !modal.hidden) {
+          loadSummary();
+          renderTab(state.tab);
+        }
+      });
     }
   }
 
