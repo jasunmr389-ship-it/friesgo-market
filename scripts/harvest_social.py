@@ -275,9 +275,9 @@ def detect_script_lang(text, fallback="en"):
         return "bn"
     if re.search(r"[\u4E00-\u9FFF]", t):
         return "zh"
-    if re.search(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", t, re.I):
+    if re.search(r"[ăđơưảãạằắẳẵặầấẩẫậẻẽẹềếểễệỉĩịỏõọồốổỗộởỡợủũụừứửữựỳỷỹỵ]", t, re.I):
         return "vi"
-    if re.search(r"[ğşıöüçĞŞİÖÜÇ]", t):
+    if re.search(r"[ğşıĞŞİ]", t):
         return "tr"
     return fallback or "en"
 
@@ -432,78 +432,82 @@ def enrich_with_gemini_batch(candidates):
     if not api_key or not candidates:
         return candidates
 
-    # Only send A/B candidates (skip pure C noise to save tokens)
-    idx_map = [i for i, c in enumerate(candidates) if c.get("intentGrade") in ("A", "B")][:40]
-    if not idx_map:
+    # Only send A/B candidates (skip pure C noise to save tokens), chunked in 12-item batches for fast reliable responses
+    idx_all = [i for i, c in enumerate(candidates) if c.get("intentGrade") in ("A", "B")][:48]
+    if not idx_all:
         return candidates
 
-    payload_items = [
-        {
-            "i": idx,
-            "platform": candidates[idx]["platform"],
-            "countryHint": candidates[idx]["countryEn"],
-            "postTitle": candidates[idx]["postTitle"][:120],
-            "comment": candidates[idx]["commentText"][:300],
-            "hasContact": bool(candidates[idx].get("contactPhone") or candidates[idx].get("contactEmail")),
-        }
-        for idx in idx_map
-    ]
-
-    prompt = (
-        "You are a B2B industrial export sales intelligence analyst for FriesGo Global (Chinese industrial supplier: valves, pumps, steel structures, cables, transformers, solar, generators, mining & factory equipment).\n"
-        "Analyze these social media comments. For EACH item return a JSON array of objects with exact keys:\n"
-        '  {"i": int, "grade": "A"|"B"|"C", "score": 0-100, "countryEn": string, "lang": 2-letter code, '
-        '"commentZh": "concise Chinese translation of the comment (<=80 chars)", '
-        '"suggestedReply": "polite, non-spammy 1-sentence B2B opening reply in the buyer\'s own language"}\n'
-        "Grading rules:\n"
-        "- A (80-100): Explicit buyer inquiry asking price/quote/catalog/agent/wholesale/delivery OR leaving phone/WhatsApp/email.\n"
-        "- B (45-79): Potential industrial buyer asking specs, capacity, spare parts, or country availability.\n"
-        "- C (0-44): Competitor self-promotion, spam, consumer retail joke, pure compliment, or irrelevant.\n"
-        "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
-        f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
-    )
-
     endpoints = [
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
     ]
-    for ep in endpoints:
-        try:
-            _, data = http_json(
-                ep,
-                method="POST",
-                headers={"x-goog-api-key": api_key},
-                payload={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}},
-                timeout=30,
-            )
-            txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
-            parsed = json.loads(txt)
-            if isinstance(parsed, list):
-                for row in parsed:
-                    if not isinstance(row, dict) or not isinstance(row.get("i"), int):
-                        continue
-                    pos = row["i"]
-                    if 0 <= pos < len(candidates):
-                        g = str(row.get("grade") or "").upper()
-                        if g in ("A", "B", "C"):
-                            candidates[pos]["intentGrade"] = g
-                        if isinstance(row.get("score"), (int, float)):
-                            candidates[pos]["intentScore"] = max(0, min(100, int(row["score"])))
-                        if row.get("commentZh"):
-                            candidates[pos]["commentZh"] = str(row["commentZh"]).strip()[:400]
-                        if row.get("suggestedReply"):
-                            candidates[pos]["suggestedReply"] = str(row["suggestedReply"]).strip()[:500]
-                        c_ai = str(row.get("countryEn") or "").strip()
-                        if c_ai and c_ai in COUNTRY_META and candidates[pos]["countryEn"] == "Global":
-                            candidates[pos]["countryEn"] = c_ai
-                            candidates[pos]["countryCn"] = COUNTRY_META[c_ai][0]
-                        l_ai = str(row.get("lang") or "").strip().lower()[:2]
-                        if l_ai and re.match(r"^[a-z]{2}$", l_ai):
-                            candidates[pos]["lang"] = l_ai
-                break
-        except Exception as e:
-            print(f"[WARN] Gemini batch classify fallback on {ep}: {e}")
+
+    for start in range(0, len(idx_all), 12):
+        idx_chunk = idx_all[start : start + 12]
+        payload_items = [
+            {
+                "i": idx,
+                "platform": candidates[idx]["platform"],
+                "countryHint": candidates[idx]["countryEn"],
+                "postTitle": candidates[idx]["postTitle"][:100],
+                "comment": candidates[idx]["commentText"][:260],
+                "hasContact": bool(candidates[idx].get("contactPhone") or candidates[idx].get("contactEmail")),
+            }
+            for idx in idx_chunk
+        ]
+
+        prompt = (
+            "You are a B2B industrial export sales intelligence analyst for FriesGo Global (Chinese industrial supplier: valves, pumps, steel structures, cables, transformers, solar, generators, mining & factory equipment).\n"
+            "Analyze these social media comments. For EACH item return a JSON array of objects with exact keys:\n"
+            '  {"i": int, "grade": "A"|"B"|"C", "score": 0-100, "countryEn": string, "lang": 2-letter code, '
+            '"commentZh": "concise Chinese translation of the comment (<=80 chars)", '
+            '"suggestedReply": "polite, non-spammy 1-sentence B2B opening reply in the buyer\'s own language"}\n'
+            "Grading rules:\n"
+            "- A (80-100): Explicit buyer inquiry asking price/quote/catalog/agent/wholesale/delivery OR leaving phone/WhatsApp/email.\n"
+            "- B (45-79): Potential industrial buyer asking specs, capacity, spare parts, or country availability.\n"
+            "- C (0-44): Competitor self-promotion, spam, consumer retail joke, pure compliment, or irrelevant.\n"
+            "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
+            f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
+        )
+
+        for ep in endpoints:
+            try:
+                _, data = http_json(
+                    ep,
+                    method="POST",
+                    headers={"x-goog-api-key": api_key},
+                    payload={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}},
+                    timeout=45,
+                )
+                txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
+                parsed = json.loads(txt)
+                if isinstance(parsed, list):
+                    for row in parsed:
+                        if not isinstance(row, dict) or not isinstance(row.get("i"), int):
+                            continue
+                        pos = row["i"]
+                        if 0 <= pos < len(candidates):
+                            g = str(row.get("grade") or "").upper()
+                            if g in ("A", "B", "C"):
+                                candidates[pos]["intentGrade"] = g
+                            if isinstance(row.get("score"), (int, float)):
+                                candidates[pos]["intentScore"] = max(0, min(100, int(row["score"])))
+                            if row.get("commentZh"):
+                                candidates[pos]["commentZh"] = str(row["commentZh"]).strip()[:400]
+                            if row.get("suggestedReply"):
+                                candidates[pos]["suggestedReply"] = str(row["suggestedReply"]).strip()[:500]
+                            c_ai = str(row.get("countryEn") or "").strip()
+                            if c_ai and c_ai in COUNTRY_META and candidates[pos]["countryEn"] == "Global":
+                                candidates[pos]["countryEn"] = c_ai
+                                candidates[pos]["countryCn"] = COUNTRY_META[c_ai][0]
+                            l_ai = str(row.get("lang") or "").strip().lower()[:2]
+                            if l_ai and re.match(r"^[a-z]{2}$", l_ai):
+                                candidates[pos]["lang"] = l_ai
+                    break
+            except Exception as e:
+                print(f"[WARN] Gemini batch chunk({start}) fallback on {ep}: {e}")
     return candidates
 
 
