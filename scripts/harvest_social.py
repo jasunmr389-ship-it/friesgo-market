@@ -74,70 +74,72 @@ COUNTRY_META = {
 }
 
 # Multilingual industrial YouTube discovery seeds grouped by language
-# Priority #1: Industrial Valves (gate/butterfly/ball/check) + PE/HDPE Pipes, Fittings & Fusion Welding (8/10 slots per run)
-# NOTE: Short 2-3 word natural buyer queries pull high-view videos (10K-500K views) that receive fresh daily buyer comments!
+# Priority #1: Industrial Valves (gate/butterfly/ball/check) + PE/HDPE Pipes, Fittings & Fusion Machines (8/10 slots per run)
+# Sweet spot: 2-3 word COMMERCIAL queries (product + price/factory/machine) — avoids 0-view 5-word queries AND avoids viral ASMR/animation non-buyer noise!
 YT_LANG_SEEDS = {
     "ar": [
-        ("انابيب HDPE", "valve_pipe", "Saudi Arabia"),
-        ("لحام مواسير HDPE", "valve_pipe", "Iraq"),
-        ("صمامات مياه صناعية", "valve_pipe", "Saudi Arabia"),
-        ("مضخات مياه صناعية", "pump_hydraulic", "Egypt"),
+        ("اسعار انابيب HDPE", "valve_pipe", "Saudi Arabia"),
+        ("مصنع مواسير HDPE", "valve_pipe", "Iraq"),
+        ("ماكينة لحام HDPE", "valve_pipe", "Saudi Arabia"),
+        ("اسعار صمامات المياه", "valve_pipe", "Egypt"),
+        ("اسعار مضخات المياه", "pump_hydraulic", "Egypt"),
     ],
     "vi": [
-        ("ống nhựa HDPE", "valve_pipe", "Vietnam"),
-        ("máy hàn ống HDPE", "valve_pipe", "Vietnam"),
-        ("van công nghiệp", "valve_pipe", "Vietnam"),
-        ("máy bơm nước công nghiệp", "pump_hydraulic", "Vietnam"),
+        ("giá ống nhựa HDPE", "valve_pipe", "Vietnam"),
+        ("máy hàn ống HDPE giá", "valve_pipe", "Vietnam"),
+        ("van công nghiệp giá", "valve_pipe", "Vietnam"),
+        ("giá máy bơm nước công nghiệp", "pump_hydraulic", "Vietnam"),
     ],
     "th": [
-        ("ท่อ HDPE", "valve_pipe", "Thailand"),
-        ("เชื่อมท่อ HDPE", "valve_pipe", "Thailand"),
-        ("วาล์วอุตสาหกรรม", "valve_pipe", "Thailand"),
-        ("ปั๊มน้ำอุตสาหกรรม", "pump_hydraulic", "Thailand"),
+        ("ท่อ HDPE ราคา", "valve_pipe", "Thailand"),
+        ("เครื่องเชื่อมท่อ HDPE ราคา", "valve_pipe", "Thailand"),
+        ("วาล์วอุตสาหกรรม ราคา", "valve_pipe", "Thailand"),
+        ("ปั๊มน้ำอุตสาหกรรม ราคา", "pump_hydraulic", "Thailand"),
     ],
     "my": [
-        ("HDPE ပိုက်", "valve_pipe", "Myanmar"),
-        ("ရေပိုက် HDPE", "valve_pipe", "Myanmar"),
+        ("HDPE ပိုက် ဈေးနှုန်း", "valve_pipe", "Myanmar"),
+        ("ရေပိုက် ဈေးနှုန်း", "valve_pipe", "Myanmar"),
         ("ဒီဇယ်မီးစက် ဈေးနှုန်း", "solar_gen", "Myanmar"),
     ],
     "id": [
-        ("pipa HDPE", "valve_pipe", "Indonesia"),
-        ("mesin las HDPE", "valve_pipe", "Indonesia"),
-        ("gate valve industri", "valve_pipe", "Indonesia"),
-        ("pompa air industri", "pump_hydraulic", "Indonesia"),
+        ("harga pipa HDPE", "valve_pipe", "Indonesia"),
+        ("harga mesin las HDPE", "valve_pipe", "Indonesia"),
+        ("pabrik pipa HDPE", "valve_pipe", "Indonesia"),
+        ("harga gate valve", "valve_pipe", "Indonesia"),
+        ("harga pompa air industri", "pump_hydraulic", "Indonesia"),
     ],
     "ms": [
-        ("paip HDPE", "valve_pipe", "Malaysia"),
-        ("injap air industri", "valve_pipe", "Malaysia"),
+        ("harga paip HDPE", "valve_pipe", "Malaysia"),
+        ("kilang paip HDPE", "valve_pipe", "Malaysia"),
     ],
     "km": [
-        ("ទុយោ HDPE", "valve_pipe", "Cambodia"),
+        ("តម្លៃទុយោ HDPE", "valve_pipe", "Cambodia"),
     ],
     "ru": [
-        ("трубы ПНД", "valve_pipe", "Kazakhstan"),
-        ("сварка труб ПНД", "valve_pipe", "Uzbekistan"),
-        ("задвижка чугунная", "valve_pipe", "Kazakhstan"),
+        ("трубы ПНД цена", "valve_pipe", "Kazakhstan"),
+        ("завод труб ПНД", "valve_pipe", "Uzbekistan"),
+        ("задвижка цена", "valve_pipe", "Kazakhstan"),
         ("дизельный генератор цена", "solar_gen", "Kazakhstan"),
     ],
     "tr": [
-        ("HDPE boru", "valve_pipe", "Turkey (Türkiye)"),
-        ("kelebek vana", "valve_pipe", "Turkey (Türkiye)"),
+        ("HDPE boru fiyat", "valve_pipe", "Turkey (Türkiye)"),
+        ("kelebek vana fiyat", "valve_pipe", "Turkey (Türkiye)"),
     ],
     "es": [
-        ("tubería HDPE", "valve_pipe", "Mexico"),
-        ("termofusión HDPE", "valve_pipe", "Mexico"),
-        ("válvulas industriales", "valve_pipe", "Chile"),
+        ("precio tubería HDPE", "valve_pipe", "Mexico"),
+        ("máquina termofusión HDPE precio", "valve_pipe", "Mexico"),
+        ("válvulas industriales precio", "valve_pipe", "Chile"),
     ],
     "pt": [
-        ("tubo PEAD HDPE", "valve_pipe", "Brazil"),
-        ("válvula industrial gaveta", "valve_pipe", "Brazil"),
+        ("tubo PEAD preço", "valve_pipe", "Brazil"),
+        ("válvula industrial preço", "valve_pipe", "Brazil"),
     ],
     "en": [
-        ("HDPE pipe welding", "valve_pipe", "United Arab Emirates"),
-        ("HDPE pipe extrusion", "valve_pipe", "Saudi Arabia"),
-        ("gate valve factory", "valve_pipe", "Saudi Arabia"),
-        ("butterfly valve industrial", "valve_pipe", "Nigeria"),
-        ("electrofusion HDPE fittings", "valve_pipe", "Philippines"),
+        ("HDPE pipe price", "valve_pipe", "United Arab Emirates"),
+        ("HDPE pipe factory", "valve_pipe", "Saudi Arabia"),
+        ("butt fusion machine price", "valve_pipe", "Saudi Arabia"),
+        ("gate valve price", "valve_pipe", "Nigeria"),
+        ("butterfly valve factory", "valve_pipe", "Philippines"),
         ("water pump price", "pump_hydraulic", "United Arab Emirates"),
     ],
 }
@@ -146,23 +148,24 @@ YT_LANG_SEEDS = {
 HIGH_INTENT_RE = re.compile(
     r"(?:"
     r"\b(?:price|how\s+much|cost|rate|quote|quotation|catalog|catalogue|brochure|moq|fob|cif|"
-    r"supplier|distributor|dealer|agent|wholesale|bulk|send\s+me|dm\s+me|inbox|pm\s+me|"
-    r"whatsapp|contact\s+number|phone\s+number|your\s+number|need\s+to\s+buy|want\s+to\s+buy|"
-    r"where\s+(?:to|can\s+i)\s+(?:buy|get|order)|how\s+to\s+(?:buy|order|get)|looking\s+for|"
-    r"interested(?:\s+in)?|per\s+meter|per\s+ton|ship\s+to|deliver\s+to|export\s+to)\b|"
-    r"كم\s*السعر|بكم|عرض\s*سعر|سعر|كتالوج|واتساب|تواصل|مطلوب|وكيل|موزع|شحن\s*الى|رقمكم|كم\s*المتر|من\s*اين|"
-    r"báo\s*giá|xin\s*giá|ib\s*giá|giá\s*bao\s*nhiêu|cần\s*mua|mua\s*ở\s*đâu|tư\s*vấn|đại\s*lý|nhà\s*phân\s*phối|liên\s*hệ|zalo|"
+    r"supplier|distributor|dealer|agent|wholesale|bulk|send\s+(?:me|details)|dm\s+me|inbox|pm\s+me|"
+    r"whatsapp|contact(?:\s+number|\s+me|\s+you)?|phone\s+number|your\s+number|need\s+to\s+buy|want\s+to\s+buy|"
+    r"where\s+(?:to|can\s+i)\s+(?:buy|get|order)|how\s+to\s+(?:buy|order|get|contact)|looking\s+for|"
+    r"interested(?:\s+in)?|per\s+(?:meter|metre|feet|foot|ton|kg|piece)|ship\s+to|deliver\s+to|export\s+to|"
+    r"details?\s*please|share\s+details)\b|"
+    r"كم\s*السعر|بكم|عرض\s*سعر|سعر|اسعار|كتالوج|واتساب|تواصل|التفاصيل|تفاصيل|مطلوب|وكيل|موزع|شحن\s*الى|رقمكم|رقم\s*التواصل|كم\s*المتر|من\s*اين|"
+    r"báo\s*giá|xin\s*giá|ib\s*giá|giá\s*bao\s*nhiêu|xin\s*s[đd]t|cần\s*mua|mua\s*ở\s*đâu|tư\s*vấn|đại\s*lý|nhà\s*phân\s*phối|liên\s*hệ|zalo|"
     r"ราคาเท่าไหร่|ราคาเมตรละ|ขอราคา|ใบเสนอราคา|สนใจซื้อ|ซื้อที่ไหน|สั่งซื้อ|ขายส่ง|ตัวแทน|ติดต่อ|ขอเบอร์|"
     r"ဈေးနှုန်း|ဘယ်လောက်|ဝယ်ချင်|လက်ကား|ဖုန်းနံပါတ်|ဆက်သွယ်|"
-    r"berapa\s*harga|info\s*harga|minta\s*harga|harga\s*per\s*meter|beli\s*dimana|cara\s*beli|nom[eo]r\s*wa|penawaran|cari\s*supplier|grosir|katalog|minat|"
+    r"berapa\s*harga|info\s*harga|minta\s*harga|harga\s*per\s*meter|beli\s*dimana|cara\s*beli|nom[eo]r\s*wa|kontak|penawaran|cari\s*supplier|grosir|katalog|minat|"
     r"sebut\s*harga|borong|pembekal|"
     r"តម្លៃប៉ុន្មាន|ចង់ទិញ|លក់ដុំ|"
-    r"цена|сколько\s*стоит|прайс|где\s*купить|как\s*заказать|купить\s*оптом|поставщик|коммерческое\s*предложение|"
-    r"fiyat\s*nedir|fiyat\s*bilgisi|fiyat\s*teklifi|nereden\s*alabilirim|toptan|tedarikçi|katalog|iletişim|"
-    r"precio|cu[aá]nto\s*cuesta|cotizaci[oó]n|d[oó]nde\s*comprar|c[oó]mo\s*comprar|me\s*interesa|mayorista|distribuidor|cat[aá]logo|"
-    r"pre[cç]o|quanto\s*custa|or[cç]amento|onde\s*comprar|tenho\s*interesse|atacado|fornecedor|cat[aá]logo|"
+    r"цена|сколько\s*(?:стоит|за)|прайс|где\s*купить|как\s*заказать|заказать|контакт|купить\s*оптом|поставщик|коммерческое\s*предложение|"
+    r"fiyat\s*nedir|fiyat\s*bilgisi|fiyat\s*teklifi|fiyat[ıi]|nereden\s*alabilirim|toptan|tedarikçi|katalog|iletişim|"
+    r"precio|cu[aá]nto\s*(?:cuesta|vale|sale)|cotizaci[oó]n|d[oó]nde\s*comprar|c[oó]mo\s*comprar|me\s*interesa|informaci[oó]n|contacto|mayorista|distribuidor|cat[aá]logo|"
+    r"pre[cç]o|quanto\s*(?:custa|vale)|or[cç]amento|onde\s*comprar|tenho\s*interesse|contato|atacado|fornecedor|cat[aá]logo|"
     r"combien|devis|fournisseur|grossiste|"
-    r"报价|多少钱|求购|代理|批发|发资料"
+    r"报价|多少钱|求购|代理|批发|发资料|怎么联系"
     r")",
     re.I,
 )
@@ -170,12 +173,12 @@ HIGH_INTENT_RE = re.compile(
 MEDIUM_INTENT_RE = re.compile(
     r"(?:"
     r"\b(?:spec|specification|capacity|voltage|60hz|50hz|pressure|dn\d+|pn\d+|sdr\d+|pe100|pe80|"
-    r"\d+\s*(?:mm|inch|bar|psi|hp|kw|kva)|butt\s*fusion|electrofusion|flange|ductile\s*iron|"
-    r"warranty|spare\s*parts|factory|manufacturer|where\s+are\s+you|location|available)\b|"
-    r"مواصفات|ضمان|قطع\s*غيار|مصنع|متوفر|"
-    r"thông\s*số|bảo\s*hành|phụ\s*tùng|nhà\s*máy|"
-    r"สเปก|รับประกัน|อะไหล่|โรงงาน|"
-    r"характеристики|гарантия|запчасти|завод"
+    r"\d+\s*(?:mm|inch|bar|psi|hp|kw|kva|meters?|metres?)|butt\s*fusion|electrofusion|flange|ductile\s*iron|"
+    r"warranty|spare\s*parts|factory|manufacturer|where\s+are\s+you|location|available|sizes?|diameter)\b|"
+    r"مواصفات|ضمان|قطع\s*غيار|مصنع|متوفر|مقاس|قطر|"
+    r"thông\s*số|bảo\s*hành|phụ\s*tùng|nhà\s*máy|kích\s*thước|"
+    r"สเปก|รับประกัน|อะไหล่|โรงงาน|ขนาด|"
+    r"характеристики|гарантия|запчасти|завод|диаметр"
     r")",
     re.I,
 )
@@ -246,17 +249,22 @@ ISO2_TO_COUNTRY = {
 }
 
 TIKTOK_KEYWORD_SEEDS = [
-    ("HDPE pipe", "en", "valve_pipe", "Saudi Arabia"),
-    ("gate valve", "en", "valve_pipe", "United Arab Emirates"),
-    ("HDPE welding", "en", "valve_pipe", "Saudi Arabia"),
-    ("butterfly valve", "en", "valve_pipe", "Nigeria"),
-    ("انابيب HDPE", "ar", "valve_pipe", "Saudi Arabia"),
-    ("pipa HDPE", "id", "valve_pipe", "Indonesia"),
-    ("ống HDPE", "vi", "valve_pipe", "Vietnam"),
-    ("трубы ПНД", "ru", "valve_pipe", "Kazakhstan"),
-    ("tubería HDPE", "es", "valve_pipe", "Mexico"),
-    ("ท่อ HDPE", "th", "valve_pipe", "Thailand"),
+    ("HDPE pipe factory", "en", "valve_pipe", "Saudi Arabia"),
+    ("HDPE pipe price", "en", "valve_pipe", "United Arab Emirates"),
+    ("butt fusion machine", "en", "valve_pipe", "Saudi Arabia"),
+    ("gate valve factory", "en", "valve_pipe", "Nigeria"),
+    ("اسعار انابيب HDPE", "ar", "valve_pipe", "Saudi Arabia"),
+    ("harga pipa HDPE", "id", "valve_pipe", "Indonesia"),
+    ("giá ống HDPE", "vi", "valve_pipe", "Vietnam"),
+    ("трубы ПНД цена", "ru", "valve_pipe", "Kazakhstan"),
+    ("precio tubería HDPE", "es", "valve_pipe", "Mexico"),
+    ("ท่อ HDPE ราคา", "th", "valve_pipe", "Thailand"),
 ]
+
+VIDEO_NOISE_RE = re.compile(
+    r"\b(?:asmr|satisfying|3d\s*animation|animation|cartoon|minecraft|lego|prank|funny|meme|tiktok\s*compilation)\b",
+    re.I,
+)
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,12}")
 URL_RE = re.compile(r"https?://[^\s<>\"'()]+", re.I)
@@ -937,9 +945,12 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
                     continue
                 seen_videos.add(vid)
                 snip = it.get("snippet") or {}
+                v_title = html.unescape(str(snip.get("title") or ""))
+                if VIDEO_NOISE_RE.search(v_title):
+                    continue
                 video_queue.append({
                     "videoId": vid,
-                    "postTitle": html.unescape(str(snip.get("title") or "")),
+                    "postTitle": v_title,
                     "countryHint": c_hint,
                     "langHint": lang,
                     "productCategory": prod_cat,
@@ -1165,10 +1176,11 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                     for v in vids:
                         if not isinstance(v, dict):
                             continue
-                        vurl = str(v.get("webVideoUrl") or v.get("url") or "").strip()
+                        vurl = str(v.get("webVideoUrl") or v.get("url") or "").strip().split("?")[0]
                         ccnt = int(v.get("commentCount") or 0)
-                        if vurl and ccnt > 0:
-                            ranked_vids.append((ccnt, vurl, str(v.get("text") or tt_query)[:180]))
+                        vtext = str(v.get("text") or tt_query)[:180]
+                        if vurl and "/video/" in vurl and ccnt > 0 and not VIDEO_NOISE_RE.search(vtext):
+                            ranked_vids.append((ccnt, vurl, vtext))
                     ranked_vids.sort(key=lambda x: -x[0])
                     for _, vurl, vtitle in ranked_vids[:3]:
                         video_meta[vurl.lower()] = {"url": vurl, "title": vtitle}
