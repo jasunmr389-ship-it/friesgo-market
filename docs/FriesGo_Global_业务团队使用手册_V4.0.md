@@ -54,9 +54,9 @@
 ### 第 1 步：执行 Cloudflare D1 增量迁移（仅新增表，零影响线上 V3.2 数据）
 在本地终端进入 `workers/friesgo-api/` 目录依次执行：
 ```bash
-npx wrangler d1 execute friesgo-db --remote --file=./migrations/0008_v4_autosocial_harvest.sql
-npx wrangler d1 execute friesgo-db --remote --file=./migrations/0009_v4_enrichment_and_rfq_visits.sql
-npx wrangler d1 execute friesgo-db --remote --file=./migrations/0010_v4_outreach_and_roi.sql
+npx wrangler d1 execute friesgo-pool-prod --remote --file=./migrations/0008_v4_autosocial_harvest.sql
+npx wrangler d1 execute friesgo-pool-prod --remote --file=./migrations/0009_v4_enrichment_and_rfq_visits.sql
+npx wrangler d1 execute friesgo-pool-prod --remote --file=./migrations/0010_v4_outreach_and_roi.sql
 npx wrangler deploy
 ```
 部署完成后访问 `https://<你的Worker域名>/api/health`，确认返回 `"version": "v4.0"`、`"schemaVersion": 10`、`"schemaReady": true`。

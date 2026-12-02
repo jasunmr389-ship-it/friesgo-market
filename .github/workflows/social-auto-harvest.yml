@@ -36,7 +36,7 @@ jobs:
 
       - name: Run V4.0 Automated Social Harvester
         env:
-          FRIESGO_API_BASE: ${{ secrets.FRIESGO_API_BASE }}
+          FRIESGO_API_BASE: ${{ secrets.FRIESGO_API_BASE || secrets.OPS_API_URL }}
           OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
           FRIESGO_OPS_ENV: ${{ vars.FRIESGO_OPS_ENV || 'production' }}
           PUBLIC_SITE_URL: "https://jasunmr389-ship-it.github.io/friesgo-market"
