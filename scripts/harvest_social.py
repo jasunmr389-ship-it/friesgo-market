@@ -73,48 +73,60 @@ COUNTRY_META = {
     "Tanzania": ("坦桑尼亚", "sw", "255"),
 }
 
-# Multilingual industrial YouTube discovery seeds grouped by language
+# Multilingual industrial YouTube discovery seeds grouped by language (focused 2-3 word real B2B queries)
 YT_LANG_SEEDS = {
     "ar": [
-        ("صمامات صناعية مضخات مياه مصنع", "valve_pipe", "Saudi Arabia"),
-        ("مولدات كهرباء ديزل طاقة شمسية صناعية", "solar_gen", "Egypt"),
-        ("هياكل فولاذية مستودعات كابلات كهربائية", "steel_fastener", "Iraq"),
+        ("مولد كهرباء ديزل سعر", "solar_gen", "Saudi Arabia"),
+        ("مضخات مياه صناعية", "pump_hydraulic", "Egypt"),
+        ("انابيب HDPE مصنع", "valve_pipe", "Iraq"),
+        ("طاقة شمسية صناعية سعر", "solar_gen", "Saudi Arabia"),
     ],
     "vi": [
-        ("van công nghiệp máy bơm nước nhà máy", "valve_pipe", "Vietnam"),
-        ("kết cấu thép nhà xưởng máy phát điện", "steel_fastener", "Vietnam"),
+        ("máy phát điện công nghiệp báo giá", "solar_gen", "Vietnam"),
+        ("máy bơm nước công nghiệp", "pump_hydraulic", "Vietnam"),
+        ("van công nghiệp inox", "valve_pipe", "Vietnam"),
     ],
     "th": [
-        ("ปั๊มน้ำอุตสาหกรรม วาล์วโรงงาน โซลาร์เซลล์", "pump_hydraulic", "Thailand"),
+        ("เครื่องปั่นไฟ ดีเซล ราคา", "solar_gen", "Thailand"),
+        ("ปั๊มน้ำอุตสาหกรรม ราคา", "pump_hydraulic", "Thailand"),
     ],
     "my": [
-        ("ဒီဇယ်မီးစက် ဆိုလာ ရေစုပ်စက် စက်ရုံ", "solar_gen", "Myanmar"),
+        ("ဒီဇယ်မီးစက် ဈေးနှုန်း", "solar_gen", "Myanmar"),
+        ("ဆိုလာ ရေစုပ်စက်", "pump_hydraulic", "Myanmar"),
     ],
     "id": [
-        ("pompa air industri valve pabrik genset diesel", "pump_hydraulic", "Indonesia"),
+        ("genset diesel harga", "solar_gen", "Indonesia"),
+        ("pompa air industri", "pump_hydraulic", "Indonesia"),
     ],
     "ms": [
-        ("pam air industri injap kilang kabel elektrik", "valve_pipe", "Malaysia"),
+        ("generator diesel kilang", "solar_gen", "Malaysia"),
+        ("pam air industri", "pump_hydraulic", "Malaysia"),
     ],
     "km": [
-        ("ម៉ាស៊ីនបូមទឹកឧស្សាហកម្ម សូឡា ម៉ាស៊ីនភ្លើង", "solar_gen", "Cambodia"),
+        ("ម៉ាស៊ីនភ្លើង ម៉ាស៊ូត", "solar_gen", "Cambodia"),
     ],
     "ru": [
-        ("промышленная запорная арматура насосы котлы завод", "valve_pipe", "Kazakhstan"),
-        ("металлоконструкции ангар трансформатор кабель", "cable_power", "Uzbekistan"),
+        ("дизельный генератор цена", "solar_gen", "Kazakhstan"),
+        ("промышленные насосы завод", "pump_hydraulic", "Uzbekistan"),
+        ("трубы ПНД производство", "valve_pipe", "Kazakhstan"),
     ],
     "tr": [
-        ("endüstriyel vana pompa fabrika jeneratör", "valve_pipe", "Turkey (Türkiye)"),
+        ("dizel jeneratör fiyat", "solar_gen", "Turkey (Türkiye)"),
+        ("endüstriyel vana imalat", "valve_pipe", "Turkey (Türkiye)"),
     ],
     "es": [
-        ("válvulas industriales bombas agua estructura metálica fábrica", "valve_pipe", "Mexico"),
+        ("generador diesel industrial precio", "solar_gen", "Mexico"),
+        ("bomba de agua industrial precio", "pump_hydraulic", "Chile"),
     ],
     "pt": [
-        ("válvulas industriais bombas água estrutura metálica fábrica", "valve_pipe", "Brazil"),
+        ("gerador diesel industrial preço", "solar_gen", "Brazil"),
+        ("bomba industrial água preço", "pump_hydraulic", "Brazil"),
     ],
     "en": [
-        ("industrial valve water pump factory supplier China", "valve_pipe", "United Arab Emirates"),
-        ("diesel generator solar power transformer supplier Nigeria Philippines", "solar_gen", "Nigeria"),
+        ("diesel generator price china factory", "solar_gen", "Nigeria"),
+        ("industrial water pump factory china", "pump_hydraulic", "United Arab Emirates"),
+        ("gate valve factory china supplier", "valve_pipe", "Philippines"),
+        ("solar inverter battery wholesale china", "solar_gen", "Nigeria"),
     ],
 }
 
@@ -360,7 +372,8 @@ def default_native_reply(lang, author_name, prod_cat):
 def rule_score_comment(raw_item):
     """Deterministic L0 pre-filter & fallback scorer when Gemini API is unavailable."""
     text = str(raw_item.get("commentText") or "").strip()
-    if len(text) < 4:
+    meaningful_chars = re.sub(r"[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0900-\u09FF\u0E00-\u0E7F\u1000-\u109F\u1780-\u17FF\u4E00-\u9FFF]+", "", text)
+    if len(text) < 4 or len(meaningful_chars) < 4:
         return None
     if SPAM_OR_COMPETITOR_RE.search(text):
         return {
@@ -511,23 +524,25 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
     if not active_langs:
         active_langs = {"ar", "vi", "th", "my", "ru", "es", "en"}
 
-    # Rotate 4 seeds per run to stay well within free 10,000 units/day quota
+    # Rotate 8 seeds per run (8*100 + ~40*1 = ~840 units/run, well within 10,000 free units/day)
     all_seeds = []
     for lang in sorted(active_langs):
         for q, cat, c_hint in YT_LANG_SEEDS.get(lang, []):
             all_seeds.append((lang, q, cat, c_hint))
     hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
-    selected_seeds = [all_seeds[(hour_slot * 4 + k) % len(all_seeds)] for k in range(min(4, len(all_seeds)))] if all_seeds else []
+    seed_count = min(8, len(all_seeds))
+    selected_seeds = [all_seeds[(hour_slot * 8 + k) % len(all_seeds)] for k in range(seed_count)] if all_seeds else []
 
-    published_after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Industrial B2B supplier videos keep receiving fresh buyer inquiries for 1-2 years; commentThreads order=time fetches freshest comments!
+    published_after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=730)).strftime("%Y-%m-%dT%H:%M:%SZ")
     video_queue = []
 
-    # 1. Watchlist direct video URLs
+    # 1. Watchlist direct video URLs AND YouTube channel URLs (/@handle or /channel/UC...)
     for wl in watchlists:
         if str(wl.get("platform") or "").lower() != "youtube":
             continue
         url = str(wl.get("profile_url") or "")
-        m_v = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", url)
+        m_v = re.search(r"(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})", url)
         if m_v and m_v.group(1) not in seen_videos:
             seen_videos.add(m_v.group(1))
             video_queue.append({
@@ -540,6 +555,52 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
                 "watchlistHandle": wl.get("handle_or_name") or "",
                 "tier": wl.get("tier") or "T1",
             })
+            continue
+        # Resolve channel ID from /channel/UC... or /@handle
+        channel_id = ""
+        m_cid = re.search(r"/channel/(UC[A-Za-z0-9_-]{16,})", url)
+        if m_cid:
+            channel_id = m_cid.group(1)
+        else:
+            m_hdl = re.search(r"/@([A-Za-z0-9._-]+)", url)
+            if m_hdl:
+                try:
+                    cqs = urllib.parse.urlencode({"part": "id", "forHandle": m_hdl.group(1), "key": api_key})
+                    _, ch_data = http_json(f"https://www.googleapis.com/youtube/v3/channels?{cqs}", timeout=15)
+                    ch_items = ch_data.get("items") or []
+                    if ch_items:
+                        channel_id = str(ch_items[0].get("id") or "").strip()
+                except Exception as e:
+                    print(f"[WARN] YouTube handle resolve failed ({m_hdl.group(1)}): {e}")
+        if channel_id:
+            try:
+                vqs = urllib.parse.urlencode({
+                    "part": "snippet",
+                    "channelId": channel_id,
+                    "type": "video",
+                    "order": "date",
+                    "maxResults": 5,
+                    "key": api_key,
+                })
+                _, vdata = http_json(f"https://www.googleapis.com/youtube/v3/search?{vqs}", timeout=15)
+                for it in vdata.get("items") or []:
+                    vid = ((it.get("id") or {}).get("videoId") or "").strip()
+                    if not vid or vid in seen_videos:
+                        continue
+                    seen_videos.add(vid)
+                    snip = it.get("snippet") or {}
+                    video_queue.append({
+                        "videoId": vid,
+                        "postTitle": html.unescape(str(snip.get("title") or wl.get("handle_or_name") or "")),
+                        "countryHint": wl.get("country_hint") or "",
+                        "langHint": "",
+                        "productCategory": wl.get("product_category") or "chemical_env",
+                        "sourceMode": "competitor_watchlist",
+                        "watchlistHandle": wl.get("handle_or_name") or "",
+                        "tier": wl.get("tier") or "T1",
+                    })
+            except Exception as e:
+                print(f"[WARN] YouTube channel video list failed ({channel_id}): {e}")
 
     # 2. Keyword video discovery
     for lang, query, prod_cat, c_hint in selected_seeds:
@@ -548,7 +609,7 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
                 "part": "snippet",
                 "type": "video",
                 "order": "relevance",
-                "maxResults": 3,
+                "maxResults": 5,
                 "publishedAfter": published_after,
                 "q": query,
                 "key": api_key,
@@ -573,7 +634,9 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
         except Exception as e:
             print(f"[WARN] YouTube search failed ({lang}): {e}")
 
-    # 3. Pull comments for queued videos
+    print(f"[INFO] YouTube queued {len(video_queue)} videos from {len(selected_seeds)} multilingual seeds")
+
+    # 3. Pull freshest comments for queued videos
     for v in video_queue:
         if len(raw_items) >= max_comments:
             break
@@ -581,7 +644,7 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
             qs = urllib.parse.urlencode({
                 "part": "snippet",
                 "videoId": v["videoId"],
-                "maxResults": 25,
+                "maxResults": 30,
                 "order": "time",
                 "textFormat": "plainText",
                 "key": api_key,
@@ -613,7 +676,9 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
                 if len(raw_items) >= max_comments:
                     break
         except Exception as e:
-            print(f"[WARN] YouTube comments fetch failed ({v['videoId']}): {e}")
+            # Many YouTube videos have commentsDisabled (HTTP 403); log briefly and continue
+            if "403" not in str(e):
+                print(f"[WARN] YouTube comments fetch failed ({v['videoId']}): {e}")
 
     return raw_items
 
@@ -845,10 +910,10 @@ def run_harvest(args):
     # 4. AI intent classification & Chinese translation (reuses GEMINI_API_KEY)
     candidates = enrich_with_gemini_batch(candidates)
 
-    # Keep all A & B leads, plus up to 15 C leads for audit/tuning visibility
+    # Only persist real A & B buyer inquiries into D1 (never pollute team lead pool with C-grade emoji/noise)
     keep_ab = [c for c in candidates if c.get("intentGrade") in ("A", "B")]
-    keep_c = [c for c in candidates if c.get("intentGrade") == "C"][:15]
-    final_leads = keep_ab + keep_c
+    filtered_c_count = sum(1 for c in candidates if c.get("intentGrade") == "C")
+    final_leads = keep_ab
 
     run_meta = {
         "triggerSource": args.trigger or "cron",
@@ -874,7 +939,7 @@ def run_harvest(args):
                 timeout=30,
             )
             new_s_leads = ingest_result.get("newSTierLeads") or []
-            print(f"[OK] Ingested into D1: {ingest_result.get('counts')}")
+            print(f"[OK] Ingested into D1: {ingest_result.get('counts')} (filtered C-noise={filtered_c_count})")
         except Exception as e:
             print(f"[ERROR] Failed to ingest leads to {api_base}: {e}")
             raise SystemExit(1)
@@ -890,7 +955,7 @@ def run_harvest(args):
         "kept": len(final_leads),
         "gradeA": sum(1 for x in final_leads if x["intentGrade"] == "A"),
         "gradeB": sum(1 for x in final_leads if x["intentGrade"] == "B"),
-        "gradeC": sum(1 for x in final_leads if x["intentGrade"] == "C"),
+        "gradeC": filtered_c_count,
         "estApifyUsd": est_usd,
         "budgetFused": budget_fused,
         "sTierNotified": notified,
