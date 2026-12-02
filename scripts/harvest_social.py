@@ -81,7 +81,7 @@ YT_LANG_SEEDS = {
         ("اسعار انابيب HDPE", "valve_pipe", "Saudi Arabia"),
         ("مصنع مواسير HDPE", "valve_pipe", "Iraq"),
         ("ماكينة لحام HDPE", "valve_pipe", "Saudi Arabia"),
-        ("اسعار صمامات المياه", "valve_pipe", "Egypt"),
+        ("صمامات صناعية محابس", "valve_pipe", "Egypt"),
         ("اسعار مضخات المياه", "pump_hydraulic", "Egypt"),
     ],
     "vi": [
@@ -271,7 +271,12 @@ TIKTOK_HASHTAG_SEEDS = [
 ]
 
 VIDEO_NOISE_RE = re.compile(
-    r"\b(?:asmr|satisfying|3d\s*animation|animation|cartoon|minecraft|lego|prank|funny|meme|tiktok\s*compilation)\b",
+    r"(?:"
+    r"\b(?:asmr|satisfying|3d\s*animation|animation|cartoon|minecraft|lego|prank|funny|meme|tiktok\s*compilation|"
+    r"washing\s*machine|dishwasher|toilet|flush\s*valve|faucet|shower|kitchen\s*sink|aquarium|fish\s*tank|"
+    r"car\s*engine|engine\s*valve|intake\s*valve|exhaust\s*valve|motorcycle|tire\s*valve|heart\s*valve|aortic)\b|"
+    r"غسالة|غسالات|سيفون|حمام|محرك\s*سيارة|máy\s*giặt|mesin\s*cuci|เครื่องซักผ้า|стиральн|lavadora|çamaşır|洗衣机|马桶|心脏瓣膜"
+    r")",
     re.I,
 )
 
@@ -772,7 +777,7 @@ def enrich_with_gemini_batch(candidates):
             "Strict B2B Grading Rules:\n"
             "- A (80-100): Real commercial/industrial/engineering buyer explicitly asking price/quote/wholesale/agent/delivery (especially for valves or PE/HDPE pipes/fittings/fusion machines), OR expressing pain/replacement need, OR leaving phone/WhatsApp/email.\n"
             "- B (45-79): Technical spec question (DN/PN/SDR/PE100/material), spare parts inquiry, OR small consumer/home-use price question (downgrade home-use/1-2HP retail shoppers to B).\n"
-            "- C (0-44): Political/general chatter, joke, compliment, competitor self-promo, or irrelevant to buying industrial equipment.\n"
+            "- C (0-44): Consumer home-appliance/automotive/medical repair (washing machine valve, toilet flush, kitchen faucet, car engine valve, heart valve), political/general chatter, joke, compliment, competitor self-promo, or irrelevant to buying industrial equipment.\n"
             "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
             f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
         )
