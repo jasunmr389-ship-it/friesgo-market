@@ -261,6 +261,15 @@ TIKTOK_KEYWORD_SEEDS = [
     ("ท่อ HDPE ราคา", "th", "valve_pipe", "Thailand"),
 ]
 
+# Viral B2B TikTok hashtags where Valve & PE/HDPE Pipe factories and contractors actually tag product demos
+TIKTOK_HASHTAG_SEEDS = [
+    (["hdpepipe", "pepipe"], "en", "valve_pipe", "Saudi Arabia"),
+    (["industrialvalve", "gatevalve"], "en", "valve_pipe", "United Arab Emirates"),
+    (["butterflyvalve", "ballvalve"], "en", "valve_pipe", "Nigeria"),
+    (["buttfusion", "hdpewelding"], "en", "valve_pipe", "Saudi Arabia"),
+    (["pipahdpe", "onghdpe"], "id", "valve_pipe", "Indonesia"),
+]
+
 VIDEO_NOISE_RE = re.compile(
     r"\b(?:asmr|satisfying|3d\s*animation|animation|cartoon|minecraft|lego|prank|funny|meme|tiktok\s*compilation)\b",
     re.I,
@@ -923,21 +932,22 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
             except Exception as e:
                 print(f"[WARN] YouTube channel video list failed ({channel_id}): {e}")
 
-    # 2. Keyword video discovery: mix 730d relevance + 365d viewCount (maxResults=15 costs same 100 units as 6!)
-    # High-traffic evergreen product/welding/valve videos get fresh buyer comments DAILY; comment age stays strictly <= 7 days!
-    published_after_2y = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=730)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 2. Keyword video discovery: mix evergreen top-ranked relevance (no upload cutoff -> captures #1 videos buyers click & comment on TODAY)
+    # + 365d viewCount (trending recent videos). Comment freshness stays STRICTLY <= max_age_days (7 days)!
     for s_idx, (lang, query, prod_cat, c_hint) in enumerate(selected_seeds):
         try:
             use_views = (s_idx % 2 == 1)
-            qs = urllib.parse.urlencode({
+            params = {
                 "part": "snippet",
                 "type": "video",
                 "order": "viewCount" if use_views else "relevance",
                 "maxResults": 15,
-                "publishedAfter": published_after if use_views else published_after_2y,
                 "q": query,
                 "key": api_key,
-            })
+            }
+            if use_views:
+                params["publishedAfter"] = published_after
+            qs = urllib.parse.urlencode(params)
             _, data = http_json(f"https://www.googleapis.com/youtube/v3/search?{qs}", timeout=18)
             for it in data.get("items") or []:
                 vid = ((it.get("id") or {}).get("videoId") or "").strip()
@@ -992,7 +1002,7 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
                 -int(v.get("commentCount") or 0),
             )
         )
-        video_queue = active_queue[:55]
+        video_queue = active_queue[:65]
 
     print(
         f"[INFO] YouTube queued {len(video_queue)} active commented videos (filtered from {raw_v_cnt} found across {len(selected_seeds)} seeds; "
@@ -1144,29 +1154,36 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
         and (remaining_usd - est_usd) >= 0.30
         and (hour_slot in (0, 2) or trigger_source == "workflow_dispatch")
     )
-    if should_run_tt_kw and TIKTOK_KEYWORD_SEEDS:
-        seed_idx = (datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)) % len(TIKTOK_KEYWORD_SEEDS)
-        candidate_tt_seeds = [TIKTOK_KEYWORD_SEEDS[seed_idx]]
-        backup_idx = 0 if seed_idx != 0 else 1
-        if backup_idx < len(TIKTOK_KEYWORD_SEEDS):
-            candidate_tt_seeds.append(TIKTOK_KEYWORD_SEEDS[backup_idx])
-        for tt_query, tt_lang, tt_cat, tt_country in candidate_tt_seeds:
+    if should_run_tt_kw and (TIKTOK_HASHTAG_SEEDS or TIKTOK_KEYWORD_SEEDS):
+        day_slot = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)
+        candidate_tt_runs = []
+        if TIKTOK_HASHTAG_SEEDS:
+            tags, tt_lang, tt_cat, tt_country = TIKTOK_HASHTAG_SEEDS[day_slot % len(TIKTOK_HASHTAG_SEEDS)]
+            candidate_tt_runs.append(("hashtag", tags, "#" + "/#".join(tags), tt_lang, tt_cat, tt_country))
+        if TIKTOK_KEYWORD_SEEDS:
+            kw, tt_lang, tt_cat, tt_country = TIKTOK_KEYWORD_SEEDS[day_slot % len(TIKTOK_KEYWORD_SEEDS)]
+            candidate_tt_runs.append(("keyword", [kw], kw, tt_lang, tt_cat, tt_country))
+        for tt_mode, tt_terms, tt_query, tt_lang, tt_cat, tt_country in candidate_tt_runs:
             if (remaining_usd - est_usd) < 0.30:
                 break
             try:
-                # Step A: find 10 recent TikTok videos posted within max_age_days (guarantees 100% of comments are <= max_age_days!)
+                # Step A: find recent TikTok videos posted within max_age_days (guarantees 100% of comments are <= max_age_days!)
                 ep_search = f"https://api.apify.com/v2/acts/clockworks~tiktok-scraper/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+                search_payload = {
+                    "resultsPerPage": 8,
+                    "oldestPostDateUnified": f"{max_age_days} days",
+                    "shouldDownloadVideos": False,
+                    "shouldDownloadCovers": False,
+                }
+                if tt_mode == "hashtag":
+                    search_payload["hashtags"] = tt_terms
+                else:
+                    search_payload["searchQueries"] = tt_terms
+                    search_payload["searchSection"] = "/video"
                 _, vids = http_json(
                     ep_search,
                     method="POST",
-                    payload={
-                        "searchQueries": [tt_query],
-                        "resultsPerPage": 10,
-                        "searchSection": "/video",
-                        "oldestPostDateUnified": f"{max_age_days} days",
-                        "shouldDownloadVideos": False,
-                        "shouldDownloadCovers": False,
-                    },
+                    payload=search_payload,
                     timeout=85,
                 )
                 video_meta = {}
@@ -1185,7 +1202,7 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                     for _, vurl, vtitle in ranked_vids[:3]:
                         video_meta[vurl.lower()] = {"url": vurl, "title": vtitle}
                 if not video_meta:
-                    print(f"[INFO] Apify TikTok keyword '{tt_query}' returned 0 commented videos in last {max_age_days}d; checking backup Valve/PE seed if available")
+                    print(f"[INFO] Apify TikTok {tt_mode} '{tt_query}' returned 0 commented videos in last {max_age_days}d; checking backup Valve/PE seed if available")
                     continue
                 ep_cm = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['tiktok']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
                 _, crows = http_json(
