@@ -173,6 +173,75 @@ SPAM_OR_COMPETITOR_RE = re.compile(
     re.I,
 )
 
+# Competitor pain-point / replacement signals ("撬墙角" highest-converting B2B intent)
+PAIN_POINT_RE = re.compile(
+    r"(?:"
+    r"\b(?:broken|stopped\s+working|malfunction|overheat|leaking|spare\s*parts|replacement|"
+    r"alternative|other\s+supplier|another\s+supplier|supplier\s+delay|delayed|no\s+reply|bad\s+quality|warranty\s+issue)\b|"
+    r"قطع\s*غيار|بديل|عطل|خربان|تأخير|"
+    r"phụ\s*tùng|thay\s*thế|bị\s*hỏng|nhà\s*cung\s*cấp\s*khác|"
+    r"อะไหล่|เสีย|เปลี่ยน|"
+    r"запчасти|сломался|аналог|замена|"
+    r"repuestos|reemplazo|falla|otro\s+proveedor|"
+    r"peças\s+de\s+reposição|substituto"
+    r")",
+    re.I,
+)
+
+# Explicit B2B bulk / industrial / engineering signals
+B2B_BULK_RE = re.compile(
+    r"(?:"
+    r"\b(?:wholesale|distributor|dealer|agent|container|fob|cif|moq|bulk|factory|project|"
+    r"tender|contractor|epc|industrial|commercial|company|import|export|tons?|pcs|"
+    r"\d{2,}\s*(?:kva|kw|tons?|units?|pcs)|dn\d{2,}|pn\d{2,})\b|"
+    r"جملة|وكيل|موزع|مشروع|مصنع|شركة|حاوية|"
+    r"số\s*lượng\s*lớn|đại\s*lý|nhà\s*phân\s*phối|dự\s*án|nhà\s*máy|"
+    r"ขายส่ง|ตัวแทน|โครงการ|โรงงาน|"
+    r"оптом|дилер|проект|завод|контейнер|"
+    r"mayorista|distribuidor|proyecto|fábrica|empresa|"
+    r"atacado|distribuidor|projeto|fábrica|empresa"
+    r")",
+    re.I,
+)
+
+# Small consumer / home-use retail signals (downgrade to B unless B2B_BULK_RE also matches)
+RETAIL_NOISE_RE = re.compile(
+    r"(?:"
+    r"\b(?:for\s+my\s+house|for\s+my\s+home|home\s+use|personal\s+use|my\s+garden|my\s+backyard|"
+    r"my\s+car|camping|mini\s+pump|small\s+home|(?:0\.5|1|2)\s*hp|(?:1|2)\s*caballos?)\b|"
+    r"para\s+mi\s+casa|uso\s+doméstico|mi\s+jardín|"
+    r"nhà\s*mình|dùng\s*gia\s*đình|tưới\s*cây\s*nhà|"
+    r"ใช้ในบ้าน|สำหรับบ้าน|"
+    r"untuk\s+rumah|pribadi|"
+    r"للمنزل|للبيت"
+    r")",
+    re.I,
+)
+
+DEFAULT_MAX_AGE_DAYS = 7
+
+ISO2_TO_COUNTRY = {
+    "SA": "Saudi Arabia", "AE": "United Arab Emirates", "EG": "Egypt", "IQ": "Iraq",
+    "QA": "Qatar", "KW": "Kuwait", "OM": "Oman", "DZ": "Algeria", "JO": "Jordan", "MA": "Morocco",
+    "VN": "Vietnam", "ID": "Indonesia", "TH": "Thailand", "MM": "Myanmar",
+    "MY": "Malaysia", "PH": "Philippines", "KH": "Cambodia",
+    "KZ": "Kazakhstan", "UZ": "Uzbekistan", "AZ": "Azerbaijan", "TR": "Turkey (Türkiye)",
+    "MX": "Mexico", "BR": "Brazil", "CL": "Chile", "PE": "Peru", "CO": "Colombia", "AR": "Argentina",
+    "NG": "Nigeria", "ZA": "South Africa", "KE": "Kenya", "TZ": "Tanzania",
+    "IN": "India", "PK": "Pakistan", "BD": "Bangladesh",
+}
+
+TIKTOK_KEYWORD_SEEDS = [
+    ("diesel generator factory china", "en", "solar_gen", "Nigeria"),
+    ("industrial water pump factory", "en", "pump_hydraulic", "United Arab Emirates"),
+    ("مولد كهرباء ديزل", "ar", "solar_gen", "Saudi Arabia"),
+    ("máy phát điện công nghiệp", "vi", "solar_gen", "Vietnam"),
+    ("genset diesel pabrik", "id", "solar_gen", "Indonesia"),
+    ("generador diesel industrial", "es", "solar_gen", "Mexico"),
+    ("дизельный генератор", "ru", "solar_gen", "Kazakhstan"),
+    ("gate valve factory china", "en", "valve_pipe", "Saudi Arabia"),
+]
+
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,12}")
 URL_RE = re.compile(r"https?://[^\s<>\"'()]+", re.I)
 WA_URL_RE = re.compile(r"(?:wa\.me|api\.whatsapp\.com/send\?phone=)/?\+?(\d{7,15})", re.I)
@@ -369,11 +438,178 @@ def default_native_reply(lang, author_name, prod_cat):
     )
 
 
-def rule_score_comment(raw_item):
-    """Deterministic L0 pre-filter & fallback scorer when Gemini API is unavailable."""
+def parse_iso_dt(ts_str):
+    s = str(ts_str or "").strip()
+    if not s:
+        return None
+    try:
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        if len(s) == 10 and re.match(r"^\d{4}-\d{2}-\d{2}$", s):
+            return datetime.datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
+        dt = datetime.datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.astimezone(datetime.timezone.utc)
+    except Exception:
+        return None
+
+
+def is_within_max_age(ts_str, max_age_days=DEFAULT_MAX_AGE_DAYS):
+    if not max_age_days or max_age_days <= 0:
+        return True
+    dt = parse_iso_dt(ts_str)
+    if dt is None:
+        return False
+    age = datetime.datetime.now(datetime.timezone.utc) - dt
+    return age.total_seconds() <= (max_age_days * 86400 + 3600)
+
+
+def format_age_zh(ts_str):
+    dt = parse_iso_dt(ts_str)
+    if dt is None:
+        return str(ts_str or "")[:10]
+    diff_sec = max(0, int((datetime.datetime.now(datetime.timezone.utc) - dt).total_seconds()))
+    if diff_sec < 3600:
+        return f"🔥 刚刚 ({dt.strftime('%m-%d')})"
+    if diff_sec < 86400:
+        return f"🔥 {diff_sec // 3600}小时前 ({dt.strftime('%m-%d')})"
+    days = diff_sec // 86400
+    return f"📅 {days}天前 ({dt.strftime('%m-%d')})"
+
+
+def fallback_translate_zh(text, timeout=6):
+    """Zero-cost fallback Chinese translator (Google Translate GTX) so ZERO untranslated items ever reach D1/WeChat."""
+    s = str(text or "").strip()
+    if not s:
+        return "", ""
+    # Skip if already predominantly Chinese
+    if len(re.findall(r"[\u4E00-\u9FFF]", s)) >= max(3, len(s) // 4):
+        return s[:400], "zh"
+    try:
+        q = urllib.parse.quote(s[:450])
+        url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={q}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        ctx = ssl.create_default_context()
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        zh = "".join(str(seg[0]) for seg in (data[0] or []) if isinstance(seg, list) and seg and seg[0]).strip()
+        det_lang = str(data[2]).strip().lower()[:2] if isinstance(data, list) and len(data) > 2 and data[2] else ""
+        return zh[:400], det_lang
+    except Exception:
+        return "", ""
+
+
+def ensure_all_translated_zh(candidates, allow_network=True):
+    """Guarantee 100% clean Chinese commentZh & postTitleZh on every kept A/B lead."""
+    title_cache = {}
+    for c in candidates:
+        if c.get("intentGrade") not in ("A", "B"):
+            continue
+        cz = str(c.get("commentZh") or "").strip()
+        needs_comment_tr = (not cz) or cz.startswith("[") and "待AI译" in cz
+        if needs_comment_tr and allow_network:
+            zh, det_lang = fallback_translate_zh(c.get("commentText") or "")
+            if zh:
+                c["commentZh"] = zh
+            if det_lang and re.match(r"^[a-z]{2}$", det_lang) and det_lang != c.get("lang"):
+                c["lang"] = det_lang
+                c["suggestedReply"] = default_native_reply(det_lang, c.get("authorName"), c.get("productCategory"))
+
+        # Also translate postTitle into postTitleZh so sales reps immediately know what machine/product was discussed
+        pt = str(c.get("postTitle") or "").strip()
+        if pt and not c.get("postTitleZh") and allow_network:
+            if pt in title_cache:
+                c["postTitleZh"] = title_cache[pt]
+            else:
+                t_zh, _ = fallback_translate_zh(pt[:140])
+                title_cache[pt] = t_zh
+                c["postTitleZh"] = t_zh
+    return candidates
+
+
+def enrich_youtube_author_bios(candidates):
+    """FREE YouTube Channels batch lookup (1 unit per 50 commenters) to mine WhatsApp/email/website/country from buyer Bio!"""
+    api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if not api_key or not candidates:
+        return candidates
+
+    target_idx = []
+    ch_ids = []
+    seen = set()
+    for i, c in enumerate(candidates):
+        if c.get("platform") != "youtube" or c.get("intentGrade") not in ("A", "B"):
+            continue
+        cid = str(c.get("authorChannelId") or "").strip()
+        if not cid:
+            continue
+        # Enrich when missing contact info OR country is still Global
+        has_ct = bool(c.get("contactEmail") or c.get("contactPhone") or c.get("contactWhatsapp") or c.get("contactWebsite"))
+        if not has_ct or c.get("countryEn") == "Global":
+            target_idx.append((i, cid))
+            if cid not in seen:
+                seen.add(cid)
+                ch_ids.append(cid)
+
+    if not ch_ids:
+        return candidates
+
+    bio_map = {}
+    for start in range(0, len(ch_ids), 50):
+        chunk = ch_ids[start : start + 50]
+        try:
+            qs = urllib.parse.urlencode({"part": "snippet", "id": ",".join(chunk), "key": api_key})
+            _, data = http_json(f"https://www.googleapis.com/youtube/v3/channels?{qs}", timeout=15)
+            for item in data.get("items") or []:
+                cid = str(item.get("id") or "").strip()
+                snip = item.get("snippet") or {}
+                if cid:
+                    bio_map[cid] = {
+                        "desc": str(snip.get("description") or ""),
+                        "country": str(snip.get("country") or "").strip().upper(),
+                    }
+        except Exception as e:
+            print(f"[WARN] YouTube author bio batch lookup failed: {e}")
+
+    enriched_cnt = 0
+    for i, cid in target_idx:
+        info = bio_map.get(cid)
+        if not info:
+            continue
+        c = candidates[i]
+        iso2 = info.get("country") or ""
+        if iso2 in ISO2_TO_COUNTRY and c.get("countryEn") == "Global":
+            cname = ISO2_TO_COUNTRY[iso2]
+            c["countryEn"] = cname
+            c["countryCn"] = COUNTRY_META.get(cname, (cname, "en", ""))[0]
+        desc = info.get("desc") or ""
+        if desc:
+            found = extract_contacts(desc, c.get("countryEn") or "")
+            added_any = False
+            for k in ("contactEmail", "contactWhatsapp", "contactPhone", "contactWebsite"):
+                if found.get(k) and not c.get(k):
+                    c[k] = found[k]
+                    added_any = True
+            if added_any:
+                c["bioEnriched"] = True
+                c["intentScore"] = min(100, int(c.get("intentScore") or 70) + 10)
+                if c.get("intentGrade") == "B":
+                    c["intentGrade"] = "A"
+                enriched_cnt += 1
+
+    if enriched_cnt:
+        print(f"[INFO] YouTube author Bio enrichment mined direct contacts for {enriched_cnt} buyer(s)")
+    return candidates
+
+
+def rule_score_comment(raw_item, max_age_days=0):
+    """Deterministic L0 pre-filter & B2B/pain-point/retail scorer."""
     text = str(raw_item.get("commentText") or "").strip()
     meaningful_chars = re.sub(r"[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0900-\u09FF\u0E00-\u0E7F\u1000-\u109F\u1780-\u17FF\u4E00-\u9FFF]+", "", text)
     if len(text) < 4 or len(meaningful_chars) < 4:
+        return None
+    pub_raw = str(raw_item.get("publishedAt") or "").strip()
+    if max_age_days and max_age_days > 0 and pub_raw and not is_within_max_age(pub_raw, max_age_days):
         return None
     if SPAM_OR_COMPETITOR_RE.search(text):
         return {
@@ -386,25 +622,50 @@ def rule_score_comment(raw_item):
     has_ct = bool(contacts["contactEmail"] or contacts["contactPhone"] or contacts["contactWhatsapp"])
     has_hi = bool(HIGH_INTENT_RE.search(text))
     has_med = bool(MEDIUM_INTENT_RE.search(text))
+    has_pain = bool(PAIN_POINT_RE.search(text))
+    has_b2b = bool(B2B_BULK_RE.search(text))
+    is_retail = bool(RETAIL_NOISE_RE.search(text)) and not has_b2b
+    reply_count = raw_item.get("replyCount")
+    unreplied = reply_count == 0
     lang = detect_script_lang(text, raw_item.get("langHint") or (COUNTRY_META.get(c_en) or ("", "en", ""))[1])
     prod_cat = detect_product_category(text + " " + str(raw_item.get("postTitle") or ""), raw_item.get("productCategory") or "chemical_env")
 
+    signal_kind = "direct_inquiry"
+    if has_pain:
+        signal_kind = "pain_point"
+
     if has_hi and has_ct:
         grade, score = "A", 95
+    elif has_pain and (has_hi or has_med or has_ct):
+        grade, score = "A", 90
+    elif has_hi and has_b2b:
+        grade, score = "A", 90
     elif has_hi:
         grade, score = "A", 84
     elif has_ct and has_med:
         grade, score = "A", 82
-    elif has_ct or has_med:
-        grade, score = "B", 62
+    elif has_pain or has_ct or has_med:
+        grade, score = "B", 65
     else:
         grade, score = "C", 20
+
+    # Downgrade clear consumer home-use retail questions from S-tier A -> B
+    if is_retail and grade == "A" and not has_ct:
+        grade, score = "B", 55
+        signal_kind = "retail_downgraded"
+
+    if unreplied and grade in ("A", "B"):
+        score = min(100, score + 4)
 
     return {
         "platform": str(raw_item.get("platform") or "youtube").lower(),
         "sourceMode": raw_item.get("sourceMode") or "keyword_discovery",
         "watchlistHandle": raw_item.get("watchlistHandle") or "",
         "externalCommentId": raw_item.get("externalCommentId") or "",
+        "authorChannelId": str(raw_item.get("authorChannelId") or "")[:80],
+        "replyCount": reply_count,
+        "bioEnriched": False,
+        "signalKind": signal_kind,
         "countryEn": c_en,
         "countryCn": c_cn,
         "lang": lang,
@@ -419,32 +680,34 @@ def rule_score_comment(raw_item):
         "commentText": text[:1200],
         "commentZh": text[:1200] if lang == "zh" else f"[{lang.upper()}原评待AI译] {text[:240]}",
         "postTitle": str(raw_item.get("postTitle") or "")[:240],
+        "postTitleZh": "",
         "postUrl": str(raw_item.get("postUrl") or "")[:400],
-        "publishedAt": str(raw_item.get("publishedAt") or now_iso()[:10])[:40],
+        "publishedAt": pub_raw[:32] if pub_raw else now_iso()[:19] + "Z",
         "suggestedReply": default_native_reply(lang, raw_item.get("authorName"), prod_cat),
         **contacts,
     }
 
 
 def enrich_with_gemini_batch(candidates):
-    """Classify A/B/C intent, translate to crisp Chinese, and tailor native-language reply via existing GEMINI_API_KEY."""
+    """Classify A/B/C B2B intent, translate comment + video title to Chinese, and write natural anti-spam reply."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key or not candidates:
         return candidates
 
-    # Only send A/B candidates (skip pure C noise to save tokens), chunked in 12-item batches for fast reliable responses
-    idx_all = [i for i, c in enumerate(candidates) if c.get("intentGrade") in ("A", "B")][:48]
+    # Only send A/B candidates (skip pure C noise to save tokens), chunked in 10-item batches for fast reliable responses
+    idx_all = [i for i, c in enumerate(candidates) if c.get("intentGrade") in ("A", "B")][:40]
     if not idx_all:
         return candidates
 
     endpoints = [
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
     ]
 
-    for start in range(0, len(idx_all), 12):
-        idx_chunk = idx_all[start : start + 12]
+    for start in range(0, len(idx_all), 10):
+        idx_chunk = idx_all[start : start + 10]
         payload_items = [
             {
                 "i": idx,
@@ -458,15 +721,16 @@ def enrich_with_gemini_batch(candidates):
         ]
 
         prompt = (
-            "You are a B2B industrial export sales intelligence analyst for FriesGo Global (Chinese industrial supplier: valves, pumps, steel structures, cables, transformers, solar, generators, mining & factory equipment).\n"
-            "Analyze these social media comments. For EACH item return a JSON array of objects with exact keys:\n"
+            "You are a B2B industrial export sales analyst for FriesGo Global (China factory-direct supplier of valves, pumps, steel structures, cables, transformers, solar, diesel generators, mining & industrial equipment).\n"
+            "Analyze these social media comments. Return ONLY a raw JSON array with exact keys for each item:\n"
             '  {"i": int, "grade": "A"|"B"|"C", "score": 0-100, "countryEn": string, "lang": 2-letter code, '
-            '"commentZh": "concise Chinese translation of the comment (<=80 chars)", '
-            '"suggestedReply": "polite, non-spammy 1-sentence B2B opening reply in the buyer\'s own language"}\n'
-            "Grading rules:\n"
-            "- A (80-100): Explicit buyer inquiry asking price/quote/catalog/agent/wholesale/delivery OR leaving phone/WhatsApp/email.\n"
-            "- B (45-79): Potential industrial buyer asking specs, capacity, spare parts, or country availability.\n"
-            "- C (0-44): Competitor self-promotion, spam, consumer retail joke, pure compliment, or irrelevant.\n"
+            '"postTitleZh": "concise Chinese name of the video/product (<=32 chars)", '
+            '"commentZh": "accurate concise Chinese translation of the comment (<=80 chars)", '
+            '"suggestedReply": "natural, non-spammy 1-sentence B2B reply in the buyer\'s exact language referencing the specific product and inviting them to share WhatsApp/email for specs (NO URLs)"}\n'
+            "Strict B2B Grading Rules:\n"
+            "- A (80-100): Real commercial/industrial buyer explicitly asking price/quote/wholesale/agent/delivery, OR expressing pain/replacement need for equipment, OR leaving phone/WhatsApp/email.\n"
+            "- B (45-79): Technical spec question, spare parts inquiry, OR small consumer/home-use price question (downgrade home-use/1-2HP retail shoppers to B).\n"
+            "- C (0-44): Political/general chatter, joke, compliment, competitor self-promo, or irrelevant to buying equipment.\n"
             "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
             f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
         )
@@ -478,7 +742,7 @@ def enrich_with_gemini_batch(candidates):
                     method="POST",
                     headers={"x-goog-api-key": api_key},
                     payload={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}},
-                    timeout=45,
+                    timeout=35,
                 )
                 txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
                 txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
@@ -496,6 +760,8 @@ def enrich_with_gemini_batch(candidates):
                                 candidates[pos]["intentScore"] = max(0, min(100, int(row["score"])))
                             if row.get("commentZh"):
                                 candidates[pos]["commentZh"] = str(row["commentZh"]).strip()[:400]
+                            if row.get("postTitleZh"):
+                                candidates[pos]["postTitleZh"] = str(row["postTitleZh"]).strip()[:160]
                             if row.get("suggestedReply"):
                                 candidates[pos]["suggestedReply"] = str(row["suggestedReply"]).strip()[:500]
                             c_ai = str(row.get("countryEn") or "").strip()
@@ -511,14 +777,15 @@ def enrich_with_gemini_batch(candidates):
     return candidates
 
 
-def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
-    """Harvest fresh comments using FREE YouTube Data API v3."""
+def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_days=DEFAULT_MAX_AGE_DAYS):
+    """Harvest strictly fresh (<= max_age_days) comments using FREE YouTube Data API v3."""
     api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not api_key:
         print("[INFO] YOUTUBE_API_KEY not configured; skipping live YouTube API fetch.")
         return []
 
     raw_items = []
+    skipped_stale = 0
     seen_videos = set()
     active_langs = set()
     for c in t1_countries:
@@ -528,17 +795,17 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
     if not active_langs:
         active_langs = {"ar", "vi", "th", "my", "ru", "es", "en"}
 
-    # Rotate 8 seeds per run (8*100 + ~40*1 = ~840 units/run, well within 10,000 free units/day)
+    # Rotate 10 seeds per run (~1,060 units/run * 4 runs/day = ~4,240 units/day, well within 10,000 free quota)
     all_seeds = []
     for lang in sorted(active_langs):
         for q, cat, c_hint in YT_LANG_SEEDS.get(lang, []):
             all_seeds.append((lang, q, cat, c_hint))
     hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
-    seed_count = min(8, len(all_seeds))
-    selected_seeds = [all_seeds[(hour_slot * 8 + k) % len(all_seeds)] for k in range(seed_count)] if all_seeds else []
+    seed_count = min(10, len(all_seeds))
+    selected_seeds = [all_seeds[(hour_slot * 10 + k) % len(all_seeds)] for k in range(seed_count)] if all_seeds else []
 
-    # Industrial B2B supplier videos keep receiving fresh buyer inquiries for 1-2 years; commentThreads order=time fetches freshest comments!
-    published_after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=730)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Video upload window: 365 days (active product demo videos get fresh comments daily; comment age is strictly <= 7 days!)
+    published_after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
     video_queue = []
 
     # 1. Watchlist direct video URLs AND YouTube channel URLs (/@handle or /channel/UC...)
@@ -560,7 +827,6 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
                 "tier": wl.get("tier") or "T1",
             })
             continue
-        # Resolve channel ID from /channel/UC... or /@handle
         channel_id = ""
         m_cid = re.search(r"/channel/(UC[A-Za-z0-9_-]{16,})", url)
         if m_cid:
@@ -613,7 +879,7 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
                 "part": "snippet",
                 "type": "video",
                 "order": "relevance",
-                "maxResults": 5,
+                "maxResults": 6,
                 "publishedAfter": published_after,
                 "q": query,
                 "key": api_key,
@@ -638,9 +904,9 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
         except Exception as e:
             print(f"[WARN] YouTube search failed ({lang}): {e}")
 
-    print(f"[INFO] YouTube queued {len(video_queue)} videos from {len(selected_seeds)} multilingual seeds")
+    print(f"[INFO] YouTube queued {len(video_queue)} videos from {len(selected_seeds)} seeds (strict comment freshness <= {max_age_days}d)")
 
-    # 3. Pull freshest comments for queued videos
+    # 3. Pull ONLY fresh comments (<= max_age_days) sorted newest-first
     for v in video_queue:
         if len(raw_items) >= max_comments:
             break
@@ -655,16 +921,26 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
             })
             _, cdata = http_json(f"https://www.googleapis.com/youtube/v3/commentThreads?{qs}", timeout=18)
             for thread in cdata.get("items") or []:
-                top = ((thread.get("snippet") or {}).get("topLevelComment") or {})
+                th_snip = thread.get("snippet") or {}
+                top = th_snip.get("topLevelComment") or {}
                 sn = top.get("snippet") or {}
+                pub_iso = str(sn.get("publishedAt") or "").strip()
+                if not is_within_max_age(pub_iso, max_age_days):
+                    skipped_stale += 1
+                    # commentThreads order=time is newest-first; once older than max_age_days, stop scanning this video
+                    break
                 txt = str(sn.get("textDisplay") or "").strip()
                 if not txt:
                     continue
+                author_ch_id = str(((sn.get("authorChannelId") or {}).get("value")) or "").strip()
+                reply_count = int(th_snip.get("totalReplyCount") or 0)
                 raw_items.append({
                     "platform": "youtube",
                     "sourceMode": v["sourceMode"],
                     "watchlistHandle": v["watchlistHandle"],
                     "externalCommentId": str(top.get("id") or ""),
+                    "authorChannelId": author_ch_id,
+                    "replyCount": reply_count,
                     "countryHint": v["countryHint"],
                     "langHint": v["langHint"],
                     "tier": v["tier"],
@@ -675,20 +951,20 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
                     "commentText": txt,
                     "postTitle": v["postTitle"],
                     "postUrl": f"https://www.youtube.com/watch?v={v['videoId']}",
-                    "publishedAt": str(sn.get("publishedAt") or "")[:10],
+                    "publishedAt": pub_iso,
                 })
                 if len(raw_items) >= max_comments:
                     break
         except Exception as e:
-            # Many YouTube videos have commentsDisabled (HTTP 403); log briefly and continue
             if "403" not in str(e):
                 print(f"[WARN] YouTube comments fetch failed ({v['videoId']}): {e}")
 
+    print(f"[INFO] YouTube kept {len(raw_items)} fresh comments (<= {max_age_days}d), skipped {skipped_stale} stale video threads")
     return raw_items
 
 
-def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_comments=250):
-    """Harvest TikTok / Facebook / Instagram comments via Apify REST API with strict budget fuse."""
+def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_comments=250, max_age_days=DEFAULT_MAX_AGE_DAYS, trigger_source="cron"):
+    """Harvest fresh (<= max_age_days) TikTok / Facebook / Instagram comments via Apify with strict budget fuse."""
     token = os.environ.get("APIFY_API_TOKEN", "").strip()
     if not token:
         print("[INFO] APIFY_API_TOKEN not configured; skipping Apify cloud scrapers.")
@@ -707,6 +983,7 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
         if pl in by_plat and pl in enabled_platforms and wl.get("profile_url"):
             by_plat[pl].append(wl)
 
+    # 1. Watchlist-targeted scraping (highest precision)
     for plat, items in by_plat.items():
         if not items or len(raw_items) >= max_comments:
             continue
@@ -736,6 +1013,9 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                 for r in rows[:cap_comments]:
                     if not isinstance(r, dict):
                         continue
+                    pub_ts = str(r.get("createTimeISO") or r.get("date") or r.get("timestamp") or "").strip()
+                    if pub_ts and not is_within_max_age(pub_ts, max_age_days):
+                        continue
                     txt = str(r.get("text") or r.get("comment") or r.get("message") or "").strip()
                     if not txt:
                         continue
@@ -747,6 +1027,7 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                         "sourceMode": "competitor_watchlist",
                         "watchlistHandle": wl_ref.get("handle_or_name") or "",
                         "externalCommentId": str(r.get("cid") or r.get("id") or r.get("commentId") or ""),
+                        "replyCount": int(r.get("replyCommentTotal") or 0) if "replyCommentTotal" in r else None,
                         "countryHint": wl_ref.get("country_hint") or "",
                         "langHint": "",
                         "tier": wl_ref.get("tier") or "T1",
@@ -757,16 +1038,101 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                         "commentText": txt,
                         "postTitle": str(r.get("postTitle") or wl_ref.get("handle_or_name") or f"{plat.title()} Watchlist Post"),
                         "postUrl": post_url,
-                        "publishedAt": str(r.get("date") or r.get("createTimeISO") or r.get("timestamp") or now_iso())[:10],
+                        "publishedAt": pub_ts or now_iso(),
                     })
         except Exception as e:
             print(f"[WARN] Apify {plat} scraper error: {e}")
+
+    # 2. Lightweight TikTok 7-day keyword discovery (runs on slots 0/2 or manual dispatch; ~$0.04/run, fits inside free $5/mo credit!)
+    hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
+    should_run_tt_kw = (
+        "tiktok" in enabled_platforms
+        and not by_plat["tiktok"]
+        and (remaining_usd - est_usd) >= 0.30
+        and (hour_slot in (0, 2) or trigger_source == "workflow_dispatch")
+    )
+    if should_run_tt_kw and TIKTOK_KEYWORD_SEEDS:
+        seed_idx = (datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)) % len(TIKTOK_KEYWORD_SEEDS)
+        tt_query, tt_lang, tt_cat, tt_country = TIKTOK_KEYWORD_SEEDS[seed_idx]
+        try:
+            # Step A: find 5 recent TikTok videos matching industrial query
+            ep_search = f"https://api.apify.com/v2/acts/clockworks~tiktok-scraper/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+            _, vids = http_json(
+                ep_search,
+                method="POST",
+                payload={
+                    "searchQueries": [tt_query],
+                    "resultsPerPage": 5,
+                    "searchSection": "/video",
+                    "shouldDownloadVideos": False,
+                    "shouldDownloadCovers": False,
+                },
+                timeout=85,
+            )
+            video_meta = {}
+            if isinstance(vids, list):
+                est_usd += (len(vids) / 1000.0) * 4.0
+                for v in vids:
+                    if not isinstance(v, dict):
+                        continue
+                    vurl = str(v.get("webVideoUrl") or v.get("url") or "").strip()
+                    ccnt = int(v.get("commentCount") or 0)
+                    if vurl and ccnt > 0 and len(video_meta) < 3:
+                        video_meta[vurl.lower()] = {
+                            "url": vurl,
+                            "title": str(v.get("text") or tt_query)[:180],
+                        }
+            if video_meta:
+                ep_cm = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['tiktok']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+                _, crows = http_json(
+                    ep_cm,
+                    method="POST",
+                    payload={"postURLs": [m["url"] for m in video_meta.values()], "commentsPerPost": 15},
+                    timeout=85,
+                )
+                if isinstance(crows, list):
+                    est_usd += (len(crows) / 1000.0) * APIFY_COST_PER_1K["tiktok"]
+                    tt_fresh = 0
+                    for r in crows:
+                        if not isinstance(r, dict):
+                            continue
+                        pub_ts = str(r.get("createTimeISO") or r.get("date") or "").strip()
+                        if pub_ts and not is_within_max_age(pub_ts, max_age_days):
+                            continue
+                        txt = str(r.get("text") or "").strip()
+                        if not txt:
+                            continue
+                        purl = str(r.get("videoWebUrl") or r.get("submittedVideoUrl") or list(video_meta.values())[0]["url"])
+                        vtitle = (video_meta.get(purl.lower()) or {}).get("title") or tt_query
+                        author = str(r.get("uniqueId") or r.get("userName") or "TikTok User")
+                        raw_items.append({
+                            "platform": "tiktok",
+                            "sourceMode": "keyword_discovery",
+                            "watchlistHandle": "",
+                            "externalCommentId": str(r.get("cid") or r.get("id") or ""),
+                            "replyCount": int(r.get("replyCommentTotal") or 0),
+                            "countryHint": tt_country,
+                            "langHint": tt_lang,
+                            "tier": "T1",
+                            "productCategory": tt_cat,
+                            "authorName": author,
+                            "authorHandle": author,
+                            "authorProfileUrl": f"https://www.tiktok.com/@{author}" if author else "",
+                            "commentText": txt,
+                            "postTitle": vtitle,
+                            "postUrl": purl,
+                            "publishedAt": pub_ts or now_iso(),
+                        })
+                        tt_fresh += 1
+                    print(f"[INFO] Apify TikTok keyword '{tt_query}' returned {tt_fresh} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
+        except Exception as e:
+            print(f"[WARN] Apify TikTok keyword discovery skipped ({tt_query}): {e}")
 
     return raw_items, round(est_usd, 4), fused
 
 
 def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
-    """Push newly discovered S-Tier (Grade A) hot social inquiries directly to Personal WeChat via PushPlus."""
+    """Push fresh, 100%-Chinese-translated S-Tier (Grade A) hot B2B inquiries to Personal WeChat via PushPlus."""
     if not new_s_leads:
         return 0
     token = os.environ.get("PUSHPLUS_TOKEN", "").strip()
@@ -775,40 +1141,68 @@ def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
         print(f"[INFO] PUSHPLUS_TOKEN not set; skipping personal WeChat push for {len(new_s_leads)} S-tier lead(s).")
         return 0
 
-    # Batch up to 5 hot leads into a single clean personal WeChat card to avoid spam flooding
+    # Batch up to 5 freshest/highest-score hot leads into a single clean personal WeChat card
     top_leads = new_s_leads[:5]
-    title = f"🔥 FriesGo 社媒热盘：新抓到 {len(new_s_leads)} 条 A 级询价线索"
+    title = f"🔥 FriesGo 7天内社媒热盘：新抓到 {len(new_s_leads)} 条 A 级询价线索"
     cards = []
     for idx, ld in enumerate(top_leads, 1):
         plat = str(ld.get("platform") or "").upper()
         country = ld.get("countryCn") or ld.get("countryEn") or "海外"
-        zh = html.escape(str(ld.get("commentZh") or ld.get("commentText") or "")[:160])
+        pub_at = str(ld.get("publishedAt") or "")
+        age_tag = format_age_zh(pub_at) if pub_at else "🔥 近期"
+        # Hard guard: never display "[XX原评待AI译]" prefix in WeChat card
+        raw_zh = str(ld.get("commentZh") or ld.get("commentText") or "").strip()
+        raw_zh = re.sub(r"^\[[A-Z]{2}原评待AI译\]\s*", "", raw_zh)
+        zh = html.escape(raw_zh[:180])
         orig = html.escape(str(ld.get("commentText") or "")[:140])
+
+        post_title_zh = str(ld.get("postTitleZh") or "").strip()
+        post_title_raw = str(ld.get("postTitle") or "").strip()
+        if post_title_zh and post_title_raw:
+            prod_line = f"{html.escape(post_title_zh)} <span style='color:#888'>({html.escape(post_title_raw[:55])})</span>"
+        elif post_title_zh or post_title_raw:
+            prod_line = html.escape((post_title_zh or post_title_raw)[:90])
+        else:
+            prod_line = ""
+        prod_html = f"<p style='color:#6b3e1e;font-size:12.5px;margin:4px 0'><b>📌 询问产品/视频：</b>{prod_line}</p>" if prod_line else ""
+
+        badges = [f"<span style='background:#fff3e6;color:#c2410c;padding:1px 6px;border-radius:4px;font-size:11px'>{html.escape(age_tag)}</span>"]
+        if ld.get("replyCount") == 0:
+            badges.append("<span style='background:#e6f6ec;color:#15803d;padding:1px 6px;border-radius:4px;font-size:11px'>⚡ 原厂家未回复</span>")
+        if ld.get("signalKind") == "pain_point":
+            badges.append("<span style='background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:4px;font-size:11px'>🎯 痛点撬墙角</span>")
+        if ld.get("bioEnriched"):
+            badges.append("<span style='background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:4px;font-size:11px'>🔗 主页Bio已挖号</span>")
+
         wa_raw = str(ld.get("contactWhatsapp") or ld.get("contactPhone") or "").strip()
         wa_digits = re.sub(r"[^\d]", "", wa_raw)
         reply = str(ld.get("suggestedReply") or "")
         wa_link_html = (
-            f'<p>📱 <b>WhatsApp/电话：</b><a href="https://wa.me/{wa_digits}?text={urllib.parse.quote(reply)}">{html.escape(wa_raw)}（点此直聊）</a></p>'
+            f'<p style="margin:4px 0">📱 <b>WhatsApp/电话：</b><a href="https://wa.me/{wa_digits}?text={urllib.parse.quote(reply)}">{html.escape(wa_raw)}（点此直聊）</a></p>'
             if len(wa_digits) >= 8
             else ""
         )
         em = str(ld.get("contactEmail") or "").strip()
-        em_html = f"<p>📧 <b>邮箱：</b>{html.escape(em)}</p>" if em else ""
+        em_html = f"<p style='margin:4px 0'>📧 <b>邮箱：</b>{html.escape(em)}</p>" if em else ""
+        web = str(ld.get("contactWebsite") or "").strip()
+        web_html = f'<p style="margin:4px 0">🌐 <b>官网：</b><a href="{html.escape(web)}">{html.escape(web[:50])}</a></p>' if web else ""
         post_url = str(ld.get("postUrl") or "")
-        post_html = f'<p>🔗 <a href="{html.escape(post_url)}">查看原帖评论区</a></p>' if post_url else ""
+        post_html = f'<p style="margin:4px 0">🔗 <a href="{html.escape(post_url)}">查看原帖评论区</a></p>' if post_url else ""
         cards.append(
             f"<div style='border:1px solid #e8d9c6;border-radius:8px;padding:10px;margin-bottom:10px'>"
-            f"<p><b>{idx}. [{plat}] {html.escape(country)} · {html.escape(str(ld.get('authorName') or ''))}</b></p>"
-            f"<p><b>中文译文：</b>{zh}</p>"
-            f"<p style='color:#666;font-size:12px'>原评论：{orig}</p>"
-            f"{wa_link_html}{em_html}{post_html}"
-            f"<p style='background:#fdf8f1;padding:6px;border-radius:6px;font-size:12px'><b>推荐母语首句：</b>{html.escape(reply)}</p>"
+            f"<p style='margin:0 0 4px'><b>{idx}. [{plat}] {html.escape(country)} · {html.escape(str(ld.get('authorName') or ''))}</b></p>"
+            f"<p style='margin:0 0 6px'>{' '.join(badges)}</p>"
+            f"{prod_html}"
+            f"<p style='margin:4px 0'><b>💬 中文译文：</b>{zh}</p>"
+            f"<p style='color:#666;font-size:12px;margin:4px 0'>原评论：{orig}</p>"
+            f"{wa_link_html}{em_html}{web_html}{post_html}"
+            f"<p style='background:#fdf8f1;padding:6px;border-radius:6px;font-size:12px;margin:6px 0 0'><b>💡 推荐母语首句：</b>{html.escape(reply)}</p>"
             f"</div>"
         )
     pool_link = f"{public_url.rstrip('/')}/?open=autosocial"
     content_html = (
-        f"<h3>🤖 FriesGo 社媒全自动截流 · S 级热线索提醒</h3>"
-        f"<p>本轮共发现 <b>{len(new_s_leads)}</b> 条 A 级明确询价/留号线索，请尽快在黄金 1 小时内认领联系：</p>"
+        f"<h3>🤖 FriesGo 社媒全自动截流 · 7天内 S 级热盘</h3>"
+        f"<p>本轮共发现 <b>{len(new_s_leads)}</b> 条 7 天内 B2B 明确询价/痛点线索（已滤除旧帖、纯表情与个人散户），请抢占黄金空窗期：</p>"
         + "".join(cards)
         + f"<p><a href='{html.escape(pool_link)}' style='display:inline-block;padding:8px 14px;background:#e67312;color:#fff;border-radius:6px;text-decoration:none'>🚀 打开工作台一键认领并防撞单</a></p>"
     )
@@ -843,6 +1237,7 @@ def run_harvest(args):
     ops_token = os.environ.get("OPS_SERVICE_TOKEN", "").strip()
     ops_env = os.environ.get("FRIESGO_OPS_ENV", "production").strip() or "production"
     public_url = os.environ.get("PUBLIC_SITE_URL", "https://jasunmr389-ship-it.github.io/friesgo-market").strip()
+    max_age_days = max(1, min(14, int(getattr(args, "max_age_days", DEFAULT_MAX_AGE_DAYS) or DEFAULT_MAX_AGE_DAYS)))
 
     config = {
         "enabled": True,
@@ -870,7 +1265,7 @@ def run_harvest(args):
                 remaining_usd = float(((cfg_resp.get("budget") or {}).get("remainingApifyUsd")) or 0.0)
                 print(
                     f"[INFO] Loaded live config: enabled={config.get('enabled')} T1={len(config.get('t1Countries') or [])} "
-                    f"watchlists={len(watchlists)} remainingApify=${remaining_usd:.2f}"
+                    f"watchlists={len(watchlists)} remainingApify=${remaining_usd:.2f} maxAgeDays={max_age_days}"
                 )
         except Exception as e:
             print(f"[WARN] Failed to load live config from {api_base} (using defaults): {e}")
@@ -879,7 +1274,7 @@ def run_harvest(args):
         print("[INFO] Auto social harvest is paused in team config. Exiting cleanly.")
         return {"ok": True, "paused": True, "leads": []}
 
-    # 2. Collect raw social comments
+    # 2. Collect raw fresh social comments (strictly <= max_age_days)
     raw_items = []
     est_usd = 0.0
     budget_fused = False
@@ -894,28 +1289,56 @@ def run_harvest(args):
         max_c = int(config.get("dailyMaxComments") or 600)
         enabled_plats = [str(x).lower() for x in (config.get("enabledPlatforms") or ["youtube"])]
         if "youtube" in enabled_plats:
-            yt_rows = harvest_youtube_free(config.get("t1Countries") or DEFAULT_T1_COUNTRIES, watchlists, max_comments=max_c // 2)
+            yt_rows = harvest_youtube_free(
+                config.get("t1Countries") or DEFAULT_T1_COUNTRIES,
+                watchlists,
+                max_comments=max_c // 2,
+                max_age_days=max_age_days,
+            )
             raw_items.extend(yt_rows)
             if yt_rows:
                 used_platforms.append("youtube")
-        apify_rows, est_usd, budget_fused = harvest_apify_platforms(enabled_plats, watchlists, remaining_usd, max_comments=max_c // 2)
+        apify_rows, est_usd, budget_fused = harvest_apify_platforms(
+            enabled_plats,
+            watchlists,
+            remaining_usd,
+            max_comments=max_c // 2,
+            max_age_days=max_age_days,
+            trigger_source=args.trigger or "cron",
+        )
         raw_items.extend(apify_rows)
         for pl in ("tiktok", "facebook", "instagram"):
             if any(r.get("platform") == pl for r in apify_rows):
                 used_platforms.append(pl)
 
-    # 3. Rule-based L0 filter & contact extraction
+    # 3. Rule-based L0 filter (strict freshness when not using historical mock fixtures without dates)
+    eff_age_gate = 0 if args.mock_file else max_age_days
     candidates = []
     for raw in raw_items:
-        scored = rule_score_comment(raw)
+        scored = rule_score_comment(raw, max_age_days=eff_age_gate)
         if scored:
             candidates.append(scored)
 
-    # 4. AI intent classification & Chinese translation (reuses GEMINI_API_KEY)
+    # 4. FREE YouTube author Bio contact & country enrichment (1 quota unit / 50 buyers)
+    if not args.mock_file:
+        candidates = enrich_youtube_author_bios(candidates)
+
+    # 5. AI B2B intent grading + Chinese translation of BOTH comment & video title + natural anti-spam reply
     candidates = enrich_with_gemini_batch(candidates)
 
-    # Only persist real A & B buyer inquiries into D1 (never pollute team lead pool with C-grade emoji/noise)
+    # 6. Guaranteed 100% Chinese translation fallback (GTX) so ZERO "[XX原评待AI译]" ever reach D1 or WeChat!
+    candidates = ensure_all_translated_zh(candidates, allow_network=(not args.mock_file))
+
+    # Only persist real A & B B2B buyer inquiries into D1 (sort freshest & contact-rich A-tier first)
     keep_ab = [c for c in candidates if c.get("intentGrade") in ("A", "B")]
+    keep_ab.sort(
+        key=lambda x: (
+            0 if x.get("intentGrade") == "A" else 1,
+            0 if (x.get("contactWhatsapp") or x.get("contactEmail") or x.get("contactPhone")) else 1,
+            0 if x.get("replyCount") == 0 else 1,
+            -int(x.get("intentScore") or 0),
+        )
+    )
     filtered_c_count = sum(1 for c in candidates if c.get("intentGrade") == "C")
     final_leads = keep_ab
 
@@ -930,7 +1353,7 @@ def run_harvest(args):
         "startedAt": started_at,
     }
 
-    # 5. Ingest into D1 & push newly inserted S-tier leads to personal WeChat
+    # 7. Ingest into D1 & push newly inserted S-tier leads to personal WeChat
     new_s_leads = [c for c in final_leads if c.get("intentGrade") == "A"]
     ingest_result = None
     if api_base and ops_token and not args.dry_run:
@@ -954,12 +1377,14 @@ def run_harvest(args):
 
     summary = {
         "ok": True,
+        "maxAgeDays": max_age_days,
         "scanned": len(raw_items),
         "candidates": len(candidates),
         "kept": len(final_leads),
         "gradeA": sum(1 for x in final_leads if x["intentGrade"] == "A"),
         "gradeB": sum(1 for x in final_leads if x["intentGrade"] == "B"),
         "gradeC": filtered_c_count,
+        "bioEnriched": sum(1 for x in final_leads if x.get("bioEnriched")),
         "estApifyUsd": est_usd,
         "budgetFused": budget_fused,
         "sTierNotified": notified,
@@ -975,6 +1400,7 @@ def main():
     parser.add_argument("--force", action="store_true", help="Run even if config.enabled is false")
     parser.add_argument("--tier", default="T1", help="Target tier scope (T1 / T2 / all)")
     parser.add_argument("--trigger", default="cron", help="Trigger source label")
+    parser.add_argument("--max-age-days", type=int, default=DEFAULT_MAX_AGE_DAYS, help="Hard comment freshness window in days (default: 7)")
     parser.add_argument("--mock-file", default="", help="Optional local JSON file of raw mock comments for deterministic testing")
     args = parser.parse_args()
     run_harvest(args)

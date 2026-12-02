@@ -32,7 +32,7 @@ export const DEFAULT_T2_COUNTRIES = [
   "Poland", "Romania", "Serbia", "Germany", "Italy", "Spain", "United Kingdom", "United States",
 ];
 
-const VALID_PLATFORMS = new Set(["youtube", "tiktok", "facebook", "instagram", "linkedin"]);
+const VALID_PLATFORMS = new Set(["youtube", "tiktok", "facebook", "instagram", "linkedin", "reddit"]);
 const VALID_GRADES = new Set(["A", "B", "C"]);
 const VALID_FEEDBACK = new Set(["", "valid", "noise_competitor", "noise_retail", "noise_invalid"]);
 const VALID_TIERS = new Set(["T1", "T2", "T3"]);
@@ -382,10 +382,16 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
           commentText,
           commentZh,
           postTitle,
+          postTitleZh: safeStr(raw.postTitleZh || raw.post_title_zh, 240),
           postUrl,
+          publishedAt,
+          replyCount: raw.replyCount === undefined || raw.replyCount === null ? null : Number(raw.replyCount),
+          bioEnriched: Boolean(raw.bioEnriched),
+          signalKind: safeStr(raw.signalKind || "", 40),
           contactPhone: phone,
           contactWhatsapp: wa,
           contactEmail: email,
+          contactWebsite: website,
           suggestedReply,
         });
       } else if (grade === "B") {
@@ -568,11 +574,11 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
                 author_name, author_handle, author_profile_url, comment_text, comment_zh,
                 post_title, post_url, published_at, contact_phone, contact_whatsapp, contact_email,
                 contact_website, has_contact, suggested_reply, feedback_status, claimed_company_id,
-                first_seen_at, last_seen_at, seen_count
+                first_seen_at, last_seen_at, seen_count, raw_json
          FROM social_harvest_leads
          WHERE ${whereSql}
          ORDER BY CASE intent_grade WHEN 'A' THEN 1 WHEN 'B' THEN 2 ELSE 3 END ASC,
-                  has_contact DESC, intent_score DESC, first_seen_at DESC
+                  has_contact DESC, published_at DESC, intent_score DESC, first_seen_at DESC
          LIMIT ? OFFSET ?`
       )
       .bind(...binds, limit, offset)

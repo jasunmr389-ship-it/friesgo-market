@@ -10,6 +10,7 @@
     facebook: "📘 Facebook",
     instagram: "📸 Instagram",
     linkedin: "👔 LinkedIn",
+    reddit: "🟠 Reddit",
   };
 
   var GRADE_LABELS = {
@@ -78,7 +79,21 @@
     summary: null,
   };
 
+  function formatRelativeAge(tsStr) {
+    if (!tsStr) return "";
+    var ms = Date.parse(tsStr);
+    if (!Number.isFinite(ms)) return String(tsStr).slice(0, 10);
+    var diffH = Math.max(0, Math.floor((Date.now() - ms) / 3600000));
+    if (diffH < 1) return "🔥 刚刚";
+    if (diffH < 24) return "🔥 " + diffH + "小时前";
+    var diffD = Math.floor(diffH / 24);
+    if (diffD <= 7) return "📅 " + diffD + "天前 (" + String(tsStr).slice(5, 10) + ")";
+    return String(tsStr).slice(0, 10);
+  }
+
   function renderLeadCard(ld) {
+    var meta = {};
+    try { meta = ld.raw_json ? JSON.parse(ld.raw_json) : {}; } catch (e) { meta = {}; }
     var gradeBg = ld.intent_grade === "A" ? "background:var(--orange);color:#fff" : "background:var(--surface2)";
     var waHtml = "";
     var rawPhone = ld.contact_whatsapp || ld.contact_phone || "";
@@ -110,18 +125,26 @@
             '<button type="button" class="pill" data-sh-fb="' + esc(ld.lead_uid) + '" data-fb-val="noise_competitor" style="min-height:24px;padding:1px 8px;font-size:11.5px">👎 同行</button>' +
             '<button type="button" class="pill" data-sh-fb="' + esc(ld.lead_uid) + '" data-fb-val="noise_retail" style="min-height:24px;padding:1px 8px;font-size:11.5px">👎 零售</button>');
 
+    var postTitleZh = meta.postTitleZh || "";
+    var postDisplay = postTitleZh
+      ? esc(postTitleZh) + (ld.post_title ? ' <span style="opacity:.7">(' + esc(ld.post_title.slice(0, 80)) + ")</span>" : "")
+      : esc(ld.post_title || "");
+
     return (
       '<div class="radar-card" style="padding:11px">' +
       '  <div class="radar-card-head" style="margin-bottom:4px">' +
       '    <span class="action-tag" style="margin-left:0;' + gradeBg + '">' + esc(GRADE_LABELS[ld.intent_grade] || ld.intent_grade) + " (" + esc(ld.intent_score) + ")</span>" +
       '    <span class="fta-tag" style="margin-left:0">' + esc(PLAT_LABELS[ld.platform] || ld.platform) + "</span>" +
       '    <span class="meta-pill" style="padding:1px 7px">' + esc(ld.country_cn || ld.country_en) + " · " + esc(String(ld.lang || "en").toUpperCase()) + "</span>" +
+      (meta.replyCount === 0 ? '<span class="action-tag" style="margin-left:0;background:var(--good);color:#fff">⚡ 原厂家未回复</span>' : "") +
+      (meta.signalKind === "pain_point" ? '<span class="action-tag" style="margin-left:0;background:var(--danger);color:#fff">🎯 痛点撬墙角</span>' : "") +
+      (meta.bioEnriched ? '<span class="meta-pill" style="padding:1px 7px;color:var(--good)">🔗 主页Bio已挖号</span>' : "") +
       (ld.watchlist_handle ? '<span class="meta-pill" style="padding:1px 7px">👁️ 竞品：' + esc(ld.watchlist_handle) + "</span>" : "") +
-      '    <span class="src-ok">' + esc(ld.published_at || String(ld.first_seen_at || "").slice(0, 10)) + "</span>" +
+      '    <span class="src-ok">' + esc(formatRelativeAge(ld.published_at || ld.first_seen_at)) + "</span>" +
       "  </div>" +
+      (postDisplay ? '<div style="font-size:12.5px;color:var(--brown);font-weight:700;margin-bottom:4px">📌 询问产品/视频：' + postDisplay + "</div>" : "") +
       '  <div style="font-weight:800;font-size:14px;margin-bottom:4px">' + esc(ld.comment_zh || ld.comment_text) + "</div>" +
       '  <div style="font-size:12px;color:var(--muted);margin-bottom:5px;word-break:break-word"><b>原评论（' + esc(ld.author_name || "买家") + '）：</b>' + esc(ld.comment_text) + "</div>" +
-      (ld.post_title ? '<div style="font-size:12px;color:var(--muted);margin-bottom:5px"><b>来源帖子/视频：</b>' + esc(ld.post_title) + "</div>" : "") +
       '  <div style="font-size:12.5px;color:var(--ink);margin-bottom:6px">' +
       (rawPhone ? "<b>📱 WhatsApp/电话：</b>" + esc(rawPhone) + " ｜ " : "") +
       (ld.contact_email ? '<b>📧 邮箱：</b><a href="mailto:' + esc(ld.contact_email) + '">' + esc(ld.contact_email) + "</a> ｜ " : "") +
@@ -289,7 +312,7 @@
       '    <option value="">A+B 有效线索</option><option value="A">🔥 仅 A 级热询盘</option><option value="B">⚡ 仅 B 级潜在</option><option value="C">🔇 C 级噪音审计</option>' +
       "  </select>" +
       '  <select id="shFltPlat" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
-      '    <option value="">全部平台</option><option value="youtube">▶️ YouTube</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option><option value="linkedin">👔 LinkedIn</option>' +
+      '    <option value="">全部平台</option><option value="youtube">▶️ YouTube</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option><option value="reddit">🟠 Reddit</option><option value="linkedin">👔 LinkedIn</option>' +
       "  </select>" +
       '  <input id="shFltQ" type="text" value="' + esc(state.q) + '" placeholder="搜中文译文、原评论、手机号、产品或国家…" style="flex:1;min-width:170px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="shFltContact"' + (state.hasContact ? " checked" : "") + "> 仅看有电话/WhatsApp/邮箱</label>" +

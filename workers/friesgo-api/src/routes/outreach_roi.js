@@ -635,8 +635,9 @@ export async function handleOutreachRoiRoutes(request, env, cors, url) {
         const isA = r.intent_grade === "A" ? 1 : 0;
         const hasC = Number(r.has_contact) === 1 ? 1 : 0;
         const isClaimed = r.claimed_company_id ? 1 : 0;
-        const isUseful = r.feedback_status === "useful" ? 1 : 0;
-        const isNoise = r.feedback_status === "noise" ? 1 : 0;
+        const fbRaw = safeStr(r.feedback_status, 32).toLowerCase();
+        const isUseful = fbRaw === "valid" || fbRaw === "useful" ? 1 : 0;
+        const isNoise = fbRaw === "noise" || fbRaw.startsWith("noise_") ? 1 : 0;
 
         totals.socialLeads++;
         totals.gradeALeads += isA;

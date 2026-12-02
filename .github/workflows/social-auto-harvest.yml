@@ -10,6 +10,10 @@ on:
         description: "Target country tier (T1 / T2 / all)"
         required: false
         default: "T1"
+      max_age_days:
+        description: "Maximum comment age in days (strict freshness gate, default 7)"
+        required: false
+        default: "7"
       dry_run:
         description: "Dry run (do not write to D1 or send PushPlus alerts)"
         required: false
@@ -46,7 +50,7 @@ jobs:
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
         run: |
-          ARGS="--tier ${{ inputs.tier || 'T1' }} --trigger ${{ github.event_name }}"
+          ARGS="--tier ${{ inputs.tier || 'T1' }} --trigger ${{ github.event_name }} --max-age-days ${{ inputs.max_age_days || '7' }}"
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS="$ARGS --dry-run"
           fi
