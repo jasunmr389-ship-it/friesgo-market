@@ -73,60 +73,69 @@ COUNTRY_META = {
     "Tanzania": ("坦桑尼亚", "sw", "255"),
 }
 
-# Multilingual industrial YouTube discovery seeds grouped by language (focused 2-3 word real B2B queries)
+# Multilingual industrial YouTube discovery seeds grouped by language
+# Priority #1: Industrial Valves (gate/butterfly/ball/check) + PE/HDPE Pipes & Fittings (8/10 slots per run)
 YT_LANG_SEEDS = {
     "ar": [
-        ("مولد كهرباء ديزل سعر", "solar_gen", "Saudi Arabia"),
+        ("انابيب HDPE مصنع سعر", "valve_pipe", "Saudi Arabia"),
+        ("صمامات صناعية محابس مياه", "valve_pipe", "Saudi Arabia"),
+        ("مواسير بولي ايثيلين لحام HDPE", "valve_pipe", "Iraq"),
         ("مضخات مياه صناعية", "pump_hydraulic", "Egypt"),
-        ("انابيب HDPE مصنع", "valve_pipe", "Iraq"),
-        ("طاقة شمسية صناعية سعر", "solar_gen", "Saudi Arabia"),
     ],
     "vi": [
-        ("máy phát điện công nghiệp báo giá", "solar_gen", "Vietnam"),
+        ("ống nhựa HDPE báo giá", "valve_pipe", "Vietnam"),
+        ("van công nghiệp inox van cổng", "valve_pipe", "Vietnam"),
+        ("máy hàn ống HDPE phụ kiện", "valve_pipe", "Vietnam"),
         ("máy bơm nước công nghiệp", "pump_hydraulic", "Vietnam"),
-        ("van công nghiệp inox", "valve_pipe", "Vietnam"),
     ],
     "th": [
-        ("เครื่องปั่นไฟ ดีเซล ราคา", "solar_gen", "Thailand"),
+        ("ท่อ HDPE ราคา โรงงาน", "valve_pipe", "Thailand"),
+        ("วาล์วอุตสาหกรรม เกทวาล์ว บัตเตอร์ฟลายวาล์ว", "valve_pipe", "Thailand"),
         ("ปั๊มน้ำอุตสาหกรรม ราคา", "pump_hydraulic", "Thailand"),
     ],
     "my": [
+        ("HDPE ပိုက် ဈေးနှုန်း", "valve_pipe", "Myanmar"),
+        ("စက်မှုဘား valve ရေပိုက်", "valve_pipe", "Myanmar"),
         ("ဒီဇယ်မီးစက် ဈေးနှုန်း", "solar_gen", "Myanmar"),
-        ("ဆိုလာ ရေစုပ်စက်", "pump_hydraulic", "Myanmar"),
     ],
     "id": [
-        ("genset diesel harga", "solar_gen", "Indonesia"),
+        ("pipa HDPE harga pabrik", "valve_pipe", "Indonesia"),
+        ("valve industri gate valve harga", "valve_pipe", "Indonesia"),
+        ("mesin las pipa HDPE fitting", "valve_pipe", "Indonesia"),
         ("pompa air industri", "pump_hydraulic", "Indonesia"),
     ],
     "ms": [
-        ("generator diesel kilang", "solar_gen", "Malaysia"),
-        ("pam air industri", "pump_hydraulic", "Malaysia"),
+        ("paip HDPE kilang harga", "valve_pipe", "Malaysia"),
+        ("injap industri gate valve", "valve_pipe", "Malaysia"),
     ],
     "km": [
-        ("ម៉ាស៊ីនភ្លើង ម៉ាស៊ូត", "solar_gen", "Cambodia"),
+        ("ទុយោ HDPE តម្លៃ", "valve_pipe", "Cambodia"),
     ],
     "ru": [
-        ("дизельный генератор цена", "solar_gen", "Kazakhstan"),
+        ("трубы ПНД производство цена", "valve_pipe", "Kazakhstan"),
+        ("задвижки затворы промышленные арматура", "valve_pipe", "Kazakhstan"),
+        ("фитинги ПНД сварка труб", "valve_pipe", "Uzbekistan"),
         ("промышленные насосы завод", "pump_hydraulic", "Uzbekistan"),
-        ("трубы ПНД производство", "valve_pipe", "Kazakhstan"),
     ],
     "tr": [
-        ("dizel jeneratör fiyat", "solar_gen", "Turkey (Türkiye)"),
-        ("endüstriyel vana imalat", "valve_pipe", "Turkey (Türkiye)"),
+        ("HDPE boru fiyat fabrika", "valve_pipe", "Turkey (Türkiye)"),
+        ("endüstriyel vana kelebek vana", "valve_pipe", "Turkey (Türkiye)"),
     ],
     "es": [
-        ("generador diesel industrial precio", "solar_gen", "Mexico"),
-        ("bomba de agua industrial precio", "pump_hydraulic", "Chile"),
+        ("tubería HDPE precio fábrica", "valve_pipe", "Mexico"),
+        ("válvulas industriales precio", "valve_pipe", "Chile"),
+        ("termofusión tubería HDPE", "valve_pipe", "Mexico"),
     ],
     "pt": [
-        ("gerador diesel industrial preço", "solar_gen", "Brazil"),
-        ("bomba industrial água preço", "pump_hydraulic", "Brazil"),
+        ("tubo PEAD HDPE preço fábrica", "valve_pipe", "Brazil"),
+        ("válvulas industriais gaveta borboleta", "valve_pipe", "Brazil"),
     ],
     "en": [
-        ("diesel generator price china factory", "solar_gen", "Nigeria"),
+        ("HDPE pipe factory china price", "valve_pipe", "United Arab Emirates"),
+        ("gate valve butterfly valve factory china", "valve_pipe", "Saudi Arabia"),
+        ("PE100 pipe fittings electrofusion china", "valve_pipe", "Philippines"),
+        ("ball valve check valve supplier china", "valve_pipe", "Nigeria"),
         ("industrial water pump factory china", "pump_hydraulic", "United Arab Emirates"),
-        ("gate valve factory china supplier", "valve_pipe", "Philippines"),
-        ("solar inverter battery wholesale china", "solar_gen", "Nigeria"),
     ],
 }
 
@@ -232,14 +241,16 @@ ISO2_TO_COUNTRY = {
 }
 
 TIKTOK_KEYWORD_SEEDS = [
-    ("diesel generator factory china", "en", "solar_gen", "Nigeria"),
-    ("industrial water pump factory", "en", "pump_hydraulic", "United Arab Emirates"),
-    ("مولد كهرباء ديزل", "ar", "solar_gen", "Saudi Arabia"),
-    ("máy phát điện công nghiệp", "vi", "solar_gen", "Vietnam"),
-    ("genset diesel pabrik", "id", "solar_gen", "Indonesia"),
-    ("generador diesel industrial", "es", "solar_gen", "Mexico"),
-    ("дизельный генератор", "ru", "solar_gen", "Kazakhstan"),
-    ("gate valve factory china", "en", "valve_pipe", "Saudi Arabia"),
+    ("HDPE pipe factory china", "en", "valve_pipe", "Saudi Arabia"),
+    ("gate valve butterfly valve factory", "en", "valve_pipe", "United Arab Emirates"),
+    ("انابيب HDPE مصنع", "ar", "valve_pipe", "Saudi Arabia"),
+    ("صمامات صناعية محابس", "ar", "valve_pipe", "Iraq"),
+    ("ống nhựa HDPE công nghiệp", "vi", "valve_pipe", "Vietnam"),
+    ("van công nghiệp inox", "vi", "valve_pipe", "Vietnam"),
+    ("pipa HDPE pabrik", "id", "valve_pipe", "Indonesia"),
+    ("трубы ПНД завод", "ru", "valve_pipe", "Kazakhstan"),
+    ("tubería HDPE industrial", "es", "valve_pipe", "Mexico"),
+    ("ท่อ HDPE โรงงาน", "th", "valve_pipe", "Thailand"),
 ]
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,12}")
@@ -280,7 +291,17 @@ COUNTRY_MENTION_PATTERNS = [
 ]
 
 CATEGORY_PATTERNS = [
-    ("valve_pipe", r"valve|flange|pipe|fitting|صمام|مواسير|van\s*công\s*nghiệp|วาล์ว|ဘား|арматур|клапан|vana|válvula"),
+    (
+        "valve_pipe",
+        r"valve|flange|pipe|fitting|hdpe|pe100|pe80|\bpe\s*pipe|pead|ppr|butt\s*fusion|electrofusion|termofusi[oó]n|"
+        r"صمام|محبس|محابس|مواسير|انابيب|أنابيب|بولي\s*ايثيلين|"
+        r"van\s*công\s*nghiệp|van\s*cổng|van\s*bướm|van\s*bi|ống\s*nhựa|ống\s*hdpe|máy\s*hàn\s*ống|"
+        r"วาล์ว|ท่อ\s*hdpe|ท่อ\s*pe|เกทวาล์ว|บัตเตอร์ฟลาย|"
+        r"ဘား|ပိုက်|pipa|paip|injap|ទុយោ|"
+        r"арматур|клапан|задвижк|затвор|труб|пнд|фитинг|"
+        r"vana|boru|kelebek|válvul|valvul|tuber[ií]a|tubo|"
+        r"阀门|闸阀|蝶阀|球阀|止回阀|管道|pe管|hdpe管|热熔|电熔",
+    ),
     ("pump_hydraulic", r"pump|hydraulic|slurry|مضخ|máy\s*bơm|ปั๊มน้ำ|ရေစုပ်စက်|pompa|насос|bomba"),
     ("steel_fastener", r"steel|warehouse|bolt|fastener|هيكل\s*فولاذي|مستودع|kết\s*cấu\s*thép|โครงสร้างเหล็ก|သံမဏိ|металлоконстр|çelik|acero"),
     ("cable_power", r"cable|transformer|switchgear|substation|كابل|محول|cáp\s*điện|biến\s*áp|สายไฟ|หม้อแปลง|ကေဘယ်|kabel|кабел|трансформатор|trafo"),
@@ -720,16 +741,16 @@ def enrich_with_gemini_batch(candidates):
         ]
 
         prompt = (
-            "You are a B2B industrial export sales analyst for FriesGo Global (China factory-direct supplier of valves, pumps, steel structures, cables, transformers, solar, diesel generators, mining & industrial equipment).\n"
+            "You are a B2B industrial export sales analyst for FriesGo Global (China factory-direct supplier whose #1 flagship focus is Industrial Valves — gate/butterfly/ball/check valves, flanges — and PE/HDPE/PE100 Pipes, Fittings & Butt/Electrofusion Welding Machines, plus industrial pumps & equipment).\n"
             "Analyze these social media comments. Return ONLY a raw JSON array with exact keys for each item:\n"
             '  {"i": int, "grade": "A"|"B"|"C", "score": 0-100, "countryEn": string, "lang": 2-letter code, '
             '"postTitleZh": "concise Chinese name of the video/product (<=32 chars)", '
             '"commentZh": "accurate concise Chinese translation of the comment (<=80 chars)", '
-            '"suggestedReply": "natural, non-spammy 1-sentence B2B reply in the buyer\'s exact language referencing the specific product and inviting them to share WhatsApp/email for specs (NO URLs)"}\n'
+            '"suggestedReply": "natural, non-spammy 1-sentence B2B reply in the buyer\'s exact language referencing the specific valve/PE-pipe/equipment product and inviting them to share WhatsApp/email for specs (NO URLs)"}\n'
             "Strict B2B Grading Rules:\n"
-            "- A (80-100): Real commercial/industrial buyer explicitly asking price/quote/wholesale/agent/delivery, OR expressing pain/replacement need for equipment, OR leaving phone/WhatsApp/email.\n"
-            "- B (45-79): Technical spec question, spare parts inquiry, OR small consumer/home-use price question (downgrade home-use/1-2HP retail shoppers to B).\n"
-            "- C (0-44): Political/general chatter, joke, compliment, competitor self-promo, or irrelevant to buying equipment.\n"
+            "- A (80-100): Real commercial/industrial/engineering buyer explicitly asking price/quote/wholesale/agent/delivery (especially for valves or PE/HDPE pipes/fittings/fusion machines), OR expressing pain/replacement need, OR leaving phone/WhatsApp/email.\n"
+            "- B (45-79): Technical spec question (DN/PN/SDR/PE100/material), spare parts inquiry, OR small consumer/home-use price question (downgrade home-use/1-2HP retail shoppers to B).\n"
+            "- C (0-44): Political/general chatter, joke, compliment, competitor self-promo, or irrelevant to buying industrial equipment.\n"
             "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
             f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
         )
@@ -794,14 +815,32 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
     if not active_langs:
         active_langs = {"ar", "vi", "th", "my", "ru", "es", "en"}
 
-    # Rotate 10 seeds per run (~1,060 units/run * 4 runs/day = ~4,240 units/day, well within 10,000 free quota)
-    all_seeds = []
+    # Allocate 8 of 10 seeds per run strictly to PRIORITY #1 (Valves & PE/HDPE Pipes), round-robin across languages
+    priority_by_lang = []
+    other_seeds = []
     for lang in sorted(active_langs):
+        lang_pri = []
         for q, cat, c_hint in YT_LANG_SEEDS.get(lang, []):
-            all_seeds.append((lang, q, cat, c_hint))
+            if cat == "valve_pipe":
+                lang_pri.append((lang, q, cat, c_hint))
+            else:
+                other_seeds.append((lang, q, cat, c_hint))
+        if lang_pri:
+            priority_by_lang.append(lang_pri)
+    priority_seeds = []
+    max_depth = max((len(x) for x in priority_by_lang), default=0)
+    for depth in range(max_depth):
+        for grp in priority_by_lang:
+            if depth < len(grp):
+                priority_seeds.append(grp[depth])
+
     hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
-    seed_count = min(10, len(all_seeds))
-    selected_seeds = [all_seeds[(hour_slot * 10 + k) % len(all_seeds)] for k in range(seed_count)] if all_seeds else []
+    day_num = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday
+    slot_idx = day_num * 4 + hour_slot
+    pri_cnt = min(8, len(priority_seeds))
+    oth_cnt = min(2, len(other_seeds))
+    selected_seeds = [priority_seeds[(slot_idx * 8 + k) % len(priority_seeds)] for k in range(pri_cnt)] if priority_seeds else []
+    selected_seeds += [other_seeds[(slot_idx * 2 + k) % len(other_seeds)] for k in range(oth_cnt)] if other_seeds else []
 
     # Video upload window: 365 days (active product demo videos get fresh comments daily; comment age is strictly <= 7 days!)
     published_after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1054,37 +1093,45 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
     )
     if should_run_tt_kw and TIKTOK_KEYWORD_SEEDS:
         seed_idx = (datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)) % len(TIKTOK_KEYWORD_SEEDS)
-        tt_query, tt_lang, tt_cat, tt_country = TIKTOK_KEYWORD_SEEDS[seed_idx]
-        try:
-            # Step A: find 5 recent TikTok videos matching industrial query
-            ep_search = f"https://api.apify.com/v2/acts/clockworks~tiktok-scraper/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
-            _, vids = http_json(
-                ep_search,
-                method="POST",
-                payload={
-                    "searchQueries": [tt_query],
-                    "resultsPerPage": 5,
-                    "searchSection": "/video",
-                    "oldestPostDateUnified": "14 days",
-                    "shouldDownloadVideos": False,
-                    "shouldDownloadCovers": False,
-                },
-                timeout=85,
-            )
-            video_meta = {}
-            if isinstance(vids, list):
-                est_usd += (len(vids) / 1000.0) * 4.0
-                for v in vids:
-                    if not isinstance(v, dict):
-                        continue
-                    vurl = str(v.get("webVideoUrl") or v.get("url") or "").strip()
-                    ccnt = int(v.get("commentCount") or 0)
-                    if vurl and ccnt > 0 and len(video_meta) < 3:
-                        video_meta[vurl.lower()] = {
-                            "url": vurl,
-                            "title": str(v.get("text") or tt_query)[:180],
-                        }
-            if video_meta:
+        candidate_tt_seeds = [TIKTOK_KEYWORD_SEEDS[seed_idx]]
+        backup_idx = 0 if seed_idx != 0 else 1
+        if backup_idx < len(TIKTOK_KEYWORD_SEEDS):
+            candidate_tt_seeds.append(TIKTOK_KEYWORD_SEEDS[backup_idx])
+        for tt_query, tt_lang, tt_cat, tt_country in candidate_tt_seeds:
+            if (remaining_usd - est_usd) < 0.30:
+                break
+            try:
+                # Step A: find 5 recent TikTok videos matching Valve / PE-pipe query
+                ep_search = f"https://api.apify.com/v2/acts/clockworks~tiktok-scraper/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+                _, vids = http_json(
+                    ep_search,
+                    method="POST",
+                    payload={
+                        "searchQueries": [tt_query],
+                        "resultsPerPage": 5,
+                        "searchSection": "/video",
+                        "oldestPostDateUnified": "14 days",
+                        "shouldDownloadVideos": False,
+                        "shouldDownloadCovers": False,
+                    },
+                    timeout=85,
+                )
+                video_meta = {}
+                if isinstance(vids, list):
+                    est_usd += (len(vids) / 1000.0) * 4.0
+                    for v in vids:
+                        if not isinstance(v, dict):
+                            continue
+                        vurl = str(v.get("webVideoUrl") or v.get("url") or "").strip()
+                        ccnt = int(v.get("commentCount") or 0)
+                        if vurl and ccnt > 0 and len(video_meta) < 3:
+                            video_meta[vurl.lower()] = {
+                                "url": vurl,
+                                "title": str(v.get("text") or tt_query)[:180],
+                            }
+                if not video_meta:
+                    print(f"[INFO] Apify TikTok keyword '{tt_query}' returned 0 commented videos in last 14d; checking backup Valve/PE seed if available")
+                    continue
                 ep_cm = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['tiktok']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
                 _, crows = http_json(
                     ep_cm,
@@ -1127,8 +1174,9 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                         })
                         tt_fresh += 1
                     print(f"[INFO] Apify TikTok keyword '{tt_query}' returned {tt_fresh} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
-        except Exception as e:
-            print(f"[WARN] Apify TikTok keyword discovery skipped ({tt_query}): {e}")
+                break
+            except Exception as e:
+                print(f"[WARN] Apify TikTok keyword discovery skipped ({tt_query}): {e}")
 
     return raw_items, round(est_usd, 4), fused
 
@@ -1143,8 +1191,16 @@ def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
         print(f"[INFO] PUSHPLUS_TOKEN not set; skipping personal WeChat push for {len(new_s_leads)} S-tier lead(s).")
         return 0
 
-    # Batch up to 5 freshest/highest-score hot leads into a single clean personal WeChat card
-    top_leads = new_s_leads[:5]
+    # Batch up to 5 freshest/highest-score hot leads (Valves & PE/HDPE Pipes prioritized first) into a single clean personal WeChat card
+    sorted_s = sorted(
+        new_s_leads,
+        key=lambda ld: (
+            0 if ld.get("productCategory") == "valve_pipe" else 1,
+            0 if (ld.get("contactWhatsapp") or ld.get("contactEmail") or ld.get("contactPhone")) else 1,
+            0 if ld.get("replyCount") == 0 else 1,
+        ),
+    )
+    top_leads = sorted_s[:5]
     title = f"🔥 FriesGo 7天内社媒热盘：新抓到 {len(new_s_leads)} 条 A 级询价线索"
     cards = []
     for idx, ld in enumerate(top_leads, 1):
@@ -1169,6 +1225,8 @@ def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
         prod_html = f"<p style='color:#6b3e1e;font-size:12.5px;margin:4px 0'><b>📌 询问产品/视频：</b>{prod_line}</p>" if prod_line else ""
 
         badges = [f"<span style='background:#fff3e6;color:#c2410c;padding:1px 6px;border-radius:4px;font-size:11px'>{html.escape(age_tag)}</span>"]
+        if ld.get("productCategory") == "valve_pipe":
+            badges.append("<span style='background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:4px;font-size:11px'>🔧 阀门/PE管道优先</span>")
         if ld.get("replyCount") == 0:
             badges.append("<span style='background:#e6f6ec;color:#15803d;padding:1px 6px;border-radius:4px;font-size:11px'>⚡ 原厂家未回复</span>")
         if ld.get("signalKind") == "pain_point":
@@ -1331,11 +1389,12 @@ def run_harvest(args):
     # 6. Guaranteed 100% Chinese translation fallback (GTX) so ZERO "[XX原评待AI译]" ever reach D1 or WeChat!
     candidates = ensure_all_translated_zh(candidates, allow_network=(not args.mock_file))
 
-    # Only persist real A & B B2B buyer inquiries into D1 (sort freshest & contact-rich A-tier first)
+    # Only persist real A & B B2B buyer inquiries into D1 (prioritize Valves & PE/HDPE Pipes, contact-rich & unreplied A-tier first)
     keep_ab = [c for c in candidates if c.get("intentGrade") in ("A", "B")]
     keep_ab.sort(
         key=lambda x: (
             0 if x.get("intentGrade") == "A" else 1,
+            0 if x.get("productCategory") == "valve_pipe" else 1,
             0 if (x.get("contactWhatsapp") or x.get("contactEmail") or x.get("contactPhone")) else 1,
             0 if x.get("replyCount") == 0 else 1,
             -int(x.get("intentScore") or 0),
