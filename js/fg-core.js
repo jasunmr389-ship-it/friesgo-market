@@ -1231,6 +1231,10 @@
         }
       }
     }
+    var cat = (typeof window !== "undefined" && window.FG_I18N_CATALOG) || (typeof globalThis !== "undefined" && globalThis.FG_I18N_CATALOG);
+    if (cat && typeof cat.localizeProduct === "function") {
+      return cat.localizeProduct(base, lang);
+    }
     return base;
   }
 

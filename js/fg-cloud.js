@@ -1060,10 +1060,12 @@
   }
 
   // ===== Authenticated Paid Google Maps Proxy & Quota =====
-  function searchGmaps(textQuery, pageSize, pageToken) {
+  function searchGmaps(textQuery, pageSize, pageToken, languageCode) {
+    var payload = { textQuery: textQuery, pageSize: pageSize || 20, pageToken: pageToken || "" };
+    if (languageCode) payload.languageCode = String(languageCode).trim().slice(0, 16);
     return apiFetch("/api/gmaps/search", {
       method: "POST",
-      body: { textQuery: textQuery, pageSize: pageSize || 20, pageToken: pageToken || "" },
+      body: payload,
     });
   }
 

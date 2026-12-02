@@ -73,16 +73,22 @@ jobs:
           echo "CHROME_PATH=$CHROME_BIN" >> "$GITHUB_ENV"
           "$CHROME_BIN" --version
 
-      - name: Syntax check core, V3 frontend, shared OPS, and Worker JS bundles
+      - name: Syntax check core, V3/V4 frontend, shared OPS, and Worker JS bundles
         run: |
           node -c js/fg-core.js
+          node -c js/fg-country-router.js
+          node -c js/fg-i18n-catalog.js
           node -c js/fg-channels.js
           node -c js/fg-store.js
           node -c js/fg-cloud.js
           node -c js/fg-cloud-ui.js
           node -c js/fg-v3-client.js
           node -c js/fg-v3-ui.js
+          node -c js/fg-auto-social.js
           node -c js/fg-intel-ui.js
+          node -c js/fg-rfq-i18n.js
+          node -c js/fg-enrichment-ui.js
+          node -c js/fg-roi-and-outreach-ui.js
           for f in workers/shared/*.js workers/friesgo-api/src/*.js workers/friesgo-api/src/routes/*.js workers/friesgo-cron-dispatcher/src/*.js; do
             if [ -f "$f" ]; then node -c "$f"; fi
           done
@@ -101,6 +107,18 @@ jobs:
 
       - name: Run V3.2 Permanent Intel Warehouse, Buyer Aggregation & Country Channel Gate
         run: node tests/v32-intel-warehouse-verify.js
+
+      - name: Run V4.0 Phase 1 146-Country x 25-Language Engine, Dual-Track Search & Local RSS Gate
+        run: node tests/v4-phase1-multilang-verify.js
+
+      - name: Run V4.0 Phase 2 Auto Social Harvest, Budget Fuse & Personal WeChat Push Gate
+        run: node tests/v4-phase2-autosocial-verify.js
+
+      - name: Run V4.0 Phase 3 Contact Waterfall, MX Verify, 12-Lang RTL RFQ & Return Radar Gate
+        run: node tests/v4-phase3-enrichment-rfq-verify.js
+
+      - name: Run V4.0 Phase 4 Secondary-Domain Outreach, Webhook Tracking & Multi-Channel ROI Gate
+        run: node tests/v4-phase4-roi-outreach-verify.js
 
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js

@@ -959,6 +959,9 @@ Best regards,
             <option value="60000">周边 60 km（大都会工业带）</option>
           </select>
         </label>
+        <label style="font-size:12px;font-weight:700;color:var(--brown);display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);cursor:pointer" title="勾选后自动把行业词翻译为目标国当地母语（支持25语种：阿语/越语/泰语/缅语/西语/俄语等）并向 Google Places 传入 languageCode，深挖仅登记本土招牌的实体工厂与批发商">
+          <input id="msUseLocalLang" type="checkbox"> 🗣️ 用当地母语搜本土商户/招牌
+        </label>
       </div>
 
       <div id="gmapsCfgBox" hidden style="margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:10px;background:var(--surface2)">
@@ -1426,13 +1429,28 @@ Best regards,
                 <option value="en">英文（全球通用）</option>
                 <option value="vi">越南语（Vietnam）</option>
                 <option value="id">印尼语（Indonesia）</option>
-                <option value="ar">阿拉伯语（沙特/阿联酋/中东）</option>
+                <option value="ar">阿拉伯语（沙特/埃及/伊拉克/中东）</option>
                 <option value="es">西班牙语（墨西哥/智利/拉美）</option>
-                <option value="pt">葡萄牙语（巴西）</option>
+                <option value="pt">葡萄牙语（巴西/葡萄牙/安哥拉）</option>
                 <option value="th">泰语（Thailand）</option>
                 <option value="fr">法语（法国/北非/西非）</option>
                 <option value="de">德语（德国/奥地利/瑞士）</option>
                 <option value="ru">俄语（中亚/俄语区）</option>
+                <option value="my">缅甸语（Myanmar）</option>
+                <option value="ms">马来语（Malaysia/Brunei）</option>
+                <option value="km">高棉语（Cambodia）</option>
+                <option value="lo">老挝语（Laos）</option>
+                <option value="tr">土耳其语（Turkey）</option>
+                <option value="it">意大利语（Italy）</option>
+                <option value="pl">波兰语（Poland）</option>
+                <option value="nl">荷兰语（Netherlands/Belgium）</option>
+                <option value="ro">罗马尼亚语（Romania/Moldova）</option>
+                <option value="ja">日语（Japan）</option>
+                <option value="ko">韩语（South Korea）</option>
+                <option value="bn">孟加拉语（Bangladesh）</option>
+                <option value="ur">乌尔都语（Pakistan）</option>
+                <option value="sw">斯瓦希里语（Kenya/Tanzania/Uganda）</option>
+                <option value="zh">中文（海外中资EPC/华语）</option>
               </select>
             </div>
             <div style="grid-column:1/-1">
@@ -2751,6 +2769,8 @@ Best regards,
 <script src="data/trade_data.js"></script>
 <script src="data/policy_sources.js"></script>
 <script src="js/fg-core.js"></script>
+<script src="js/fg-country-router.js"></script>
+<script src="js/fg-i18n-catalog.js"></script>
 <script src="js/fg-channels.js"></script>
 <script src="js/fg-store.js"></script>
 <script src="js/fg-cloud.js"></script>
@@ -4830,6 +4850,12 @@ var COUNTRY_DIAL = {
   "Japan":"81","South Korea":"82","China":"86","Hong Kong SAR":"852","Taiwan (Other Asia nes)":"886",
   "Kazakhstan":"7","Russia":"7","Uzbekistan":"998","Kyrgyz Republic":"996","Azerbaijan":"994","Georgia":"995","Mongolia":"976","Cambodia":"855","Myanmar":"95","Laos":"856"
 };
+if(window.FG_COUNTRY_ROUTER && window.FG_COUNTRY_ROUTER.COUNTRIES){
+  Object.keys(window.FG_COUNTRY_ROUTER.COUNTRIES).forEach(function(k){
+    var info = window.FG_COUNTRY_ROUTER.COUNTRIES[k];
+    if(info && info.dial && !COUNTRY_DIAL[k]) COUNTRY_DIAL[k] = info.dial;
+  });
+}
 
 var _countryEnCache = Object.create(null);
 function resolveCountryEn(c){
@@ -4997,16 +5023,23 @@ function buildLeadUrls(countryEn, product){
   var searchCountry = String(countryEn || "").replace(/\s*\([^)]*\)/g, "").trim();
   if(searchCountry === "Hong Kong SAR") searchCountry = "Hong Kong";
 
-  var meta = COUNTRY_META[countryEn] || {tld:"", localDist:"distributor OR supplier OR importer", hub:searchCountry+" industrial area"};
-  var cleanTld = (meta.tld || "").replace(/^\.+/, "");
-  var gl = COUNTRY_GL[countryEn] || "";
+  var routerInfo = (window.FG_COUNTRY_ROUTER && typeof window.FG_COUNTRY_ROUTER.getCountry === "function")
+    ? window.FG_COUNTRY_ROUTER.getCountry(countryEn)
+    : null;
+  var meta = COUNTRY_META[countryEn] || {
+    tld: (routerInfo && routerInfo.tld) ? ("." + routerInfo.tld) : "",
+    localDist: "distributor OR supplier OR importer",
+    hub: (routerInfo && routerInfo.hub) || (searchCountry + " industrial area")
+  };
+  var cleanTld = (meta.tld || (routerInfo && routerInfo.tld) || "").replace(/^\.+/, "");
+  var gl = COUNTRY_GL[countryEn] || (routerInfo && routerInfo.gl) || "";
   var glParam = gl ? ("&gl=" + gl) : "";
 
-  // 1. Local TLD + Product AND Distributor (strictly AND, never OR! Avoid site:com for US)
+  // 1. International English Track: Local TLD + English Product AND English Distributor (avoids English-AND-Native mismatch!)
   var geoFilter = (cleanTld && cleanTld !== "com")
     ? ("site:" + cleanTld + ' "' + searchCountry + '" ')
     : ('"' + searchCountry + '" ');
-  var distClause = "(" + (meta.localDist ? (meta.localDist + " OR ") : "") + "distributor OR supplier OR wholesaler)";
+  var distClause = "(distributor OR supplier OR wholesaler OR importer)";
   var qLocal = encodeURIComponent(geoFilter + prodExpr + " " + distClause + " -job -careers -alibaba -made-in-china -amazon -ebay");
 
   // 2. Google Maps: MUST include clean primary product (no OR!) + explicit country name so US VPN IP never hijacks map!
@@ -5028,7 +5061,7 @@ function buildLeadUrls(countryEn, product){
   // 6. Competitor Authorized Distributors / Stockists in Target Country
   var qDist = encodeURIComponent('("our distributors" OR "authorized distributor" OR "stockist" OR "dealer") ' + prodExpr + ' "' + searchCountry + '" -alibaba -made-in-china');
 
-  return [
+  var links = [
     {label:"🌐 本地域名+找当地经销商" + (cleanTld && cleanTld !== "com" ? " (." + cleanTld + ")" : ""), url:"https://www.google.com/search?q="+qLocal+glParam},
     {label:"🗺️ Google Maps 工业区扫街", url:"https://www.google.com/maps/search/?api=1&query="+qMaps},
     {label:"🚢 ImportYeti 查美国海关提单（仅美国进口）", url:"https://www.importyeti.com/search?q="+qYeti},
@@ -5036,9 +5069,21 @@ function buildLeadUrls(countryEn, product){
     {label:"👔 LinkedIn 找该国采购负责人", url:"https://www.google.com/search?q="+qLiIn+glParam},
     {label:"🎯 竞品官网当地经销商截流", url:"https://www.google.com/search?q="+qDist+glParam}
   ];
+
+  // V4.0 Dual-Track Native Language Deep Search (25 languages x 12 industrial categories)
+  if(window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildDualTrackQueries === "function"){
+    var dual = window.FG_I18N_CATALOG.buildDualTrackQueries(countryEn, prodRaw);
+    if(dual && Array.isArray(dual.links) && dual.links.length){
+      dual.links.forEach(function(item){ links.push(item); });
+    }
+  }
+  return links;
 }
 
 function guessLang(c){
+  if(window.FG_COUNTRY_ROUTER && typeof window.FG_COUNTRY_ROUTER.getLang === "function"){
+    return window.FG_COUNTRY_ROUTER.getLang(c);
+  }
   var map = {
     "Vietnam":"vi","Indonesia":"id","Thailand":"th",
     "Saudi Arabia":"ar","United Arab Emirates":"en","Egypt":"ar","Qatar":"ar","Kuwait":"ar","Iraq":"ar","Algeria":"ar","Jordan":"ar","Bahrain":"ar","Morocco":"fr",
@@ -7649,8 +7694,9 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
       var k = opt.value;
       var willFallback = false;
       if(lang !== "en"){
-        if(EXTRA_CADENCE[k]) willFallback = !EXTRA_CADENCE[k][lang];
-        else willFallback = !(TEMPLATES[lang] && TEMPLATES[lang][k]);
+        var hasCatalogTpl = !!(window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.getEmailTemplate === "function" && window.FG_I18N_CATALOG.getEmailTemplate(lang, k));
+        if(EXTRA_CADENCE[k]) willFallback = !(EXTRA_CADENCE[k][lang] || hasCatalogTpl);
+        else willFallback = !((TEMPLATES[lang] && TEMPLATES[lang][k]) || hasCatalogTpl);
       }
       opt.textContent = base + (willFallback ? "（暂用英文版）" : "");
     });
@@ -7678,11 +7724,16 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
     }
 
     var usedFallback = false, tpl = null;
+    var catTpl = (window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.getEmailTemplate === "function")
+      ? window.FG_I18N_CATALOG.getEmailTemplate(lang, type)
+      : null;
     if(EXTRA_CADENCE[type]){
       if(EXTRA_CADENCE[type][lang]) tpl = EXTRA_CADENCE[type][lang];
+      else if(catTpl) tpl = catTpl;
       else { tpl = EXTRA_CADENCE[type].en; if(lang !== "en") usedFallback = true; }
     } else {
       if(TEMPLATES[lang] && TEMPLATES[lang][type]) tpl = TEMPLATES[lang][type];
+      else if(catTpl) tpl = catTpl;
       else { tpl = TEMPLATES.en[type] || TEMPLATES.en.first; if(lang !== "en") usedFallback = true; }
     }
     var fbEl = document.getElementById("emFallbackNote");
@@ -7708,6 +7759,9 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
       de: "• Produktkatalog, Spezifikationen und Angebot passend zu Ihrer Anfrage",
       ru: "• Каталог продукции, спецификации и расчёт цены по вашему запросу"
     };
+    var catDefaultHook = (window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.getDefaultHook === "function")
+      ? window.FG_I18N_CATALOG.getDefaultHook(lang)
+      : "";
     var cClean = window.FG_GEO ? window.FG_GEO.cleanCountryForPitch(c) : c;
     var baseProdEn = window.FG_GEO ? window.FG_GEO.ensureEnglishProd(document.getElementById("emProduct").value) : (document.getElementById("emProduct").value.trim() || "industrial equipment");
     var prodLocalized = (window.FG_CORE && typeof window.FG_CORE.localizeProductForLang === "function")
@@ -7721,7 +7775,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
       prod: prodLocalized,
       edge: rawEdge,
       edgeParen: rawEdge ? (" (" + rawEdge + ")") : "",
-      hooks: checkedHooks.length ? checkedHooks.join("\n") : (defaultNeutralHook[lang] || defaultNeutralHook.en),
+      hooks: checkedHooks.length ? checkedHooks.join("\n") : (defaultNeutralHook[lang] || catDefaultHook || defaultNeutralHook.en),
       coFollowEn: (ftaOk && coChecked) ? ("\n• Preferential Certificate of Origin (Form E / RCEP / FTA) subject to final HS code verification for " + cClean) : "",
       coFollowEs: (ftaOk && coChecked) ? ("\n• Certificado de Origen preferencial (según verificación del código HS para " + cClean + ")") : "",
       coFollowVi: (ftaOk && coChecked) ? ("\n• Hỗ trợ C/O ưu đãi (Form E / RCEP) theo mã HS thực tế về " + cClean) : "",
@@ -7755,7 +7809,10 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         vi: "Xin chúc mừng " + compVal + " vừa trúng thầu gói dự án \"" + projShort + "\"" + amtNote + ".",
         id: "Selamat kepada " + compVal + " atas pemenangan kontrak proyek \"" + projShort + "\"" + amtNote + "."
       };
-      var awLine = awMap[lang] || awMap.en;
+      var catAward = (window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.getAwardCongrats === "function")
+        ? window.FG_I18N_CATALOG.getAwardCongrats(lang, compVal, projShort, amtNote)
+        : "";
+      var awLine = awMap[lang] || catAward || awMap.en;
       if(type === "first"){
         var nlIdx = body.indexOf("\n\n");
         body = nlIdx > 0 ? (body.slice(0, nlIdx + 2) + awLine + "\n\n" + body.slice(nlIdx + 2)) : (awLine + "\n\n" + body);
@@ -7792,7 +7849,10 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         id: "Catatan: Jika pengadaan ini di luar lingkup Bapak/Ibu, cukup balas \"tidak\" agar kami tidak menindaklanjuti.",
         th: "ป.ล. หากสินค้ากลุ่มนี้ไม่ได้อยู่ในความรับผิดชอบของท่าน สามารถตอบกลับว่า \"ไม่\" เพื่อยุติการติดตามได้ครับ"
       };
-      body = body + "\n\n" + (optMap[lang] || optMap.en);
+      var catOpt = (window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.getSoftOptOut === "function")
+        ? window.FG_I18N_CATALOG.getSoftOptOut(lang)
+        : "";
+      body = body + "\n\n" + (optMap[lang] || catOpt || optMap.en);
     }
 
     var tmBar = document.getElementById("emTradeTimingBar");
@@ -12256,6 +12316,12 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         : (rk.suspect ? (' <span class="mx-warn" style="font-size:11px">'+esc(rk.suspectLabel)+'</span>') : '');
       var distHtml = (r._distKm != null && r._distKm !== "") ? (' · 距中心约 ' + esc(r._distKm) + 'km') : '';
       var qGoogle = encodeURIComponent('"' + r.company + '" ' + (r.city || window.FG_GEO.cleanCountryForPitch(r.country) || '') + (isZone ? ' companies directory factories' : ' (website OR email OR contact)'));
+      var osmWaBtn = (!isG && !isZone && r.phone && window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function")
+        ? (function(){
+            var wi = window.FG_I18N_CATALOG.buildWhatsAppDirectLink(r.phone, r.country, { company: r.company, product: ((document.getElementById("msKeyword")||{}).value || "industrial equipment") });
+            return (wi && wi.ok) ? ('<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="'+esc(wi.waUrl)+'" title="'+esc("母语直聊 WhatsApp（"+wi.langNameCn+" · "+wi.formatted+"）")+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">💬 WA</a> ') : "";
+          })()
+        : "";
       var actCell = isG
         ? ((safeWebHref
             ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeWebHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">打开官网</a> '
@@ -12265,7 +12331,8 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         : (isZone
           ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜园区企业</a> '
             + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">看地图</a>' : ''))
-          : ('<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜官网</a> '
+          : (osmWaBtn
+            + '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜官网</a> '
             + '<button class="pill" type="button" data-map-dd="'+idx+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">背调</button> '
             + '<button class="pill primary" type="button" data-map-crm="'+idx+'" style="min-height:26px;padding:2px 8px;font-size:11.5px">存入客户</button>'));
 
@@ -12298,6 +12365,12 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       if(r.address) metaLines.push('<div><b>地址：</b>'+esc(r.address.slice(0,72))+'</div>');
       if(isZone) metaLines.push('<div class="src-ok" style="white-space:normal">此项为地理园区/片区标记，不计入企业数且禁止直接建档；可点「搜园区企业」查找入驻工厂。</div>');
 
+      var cardOsmWa = (!isG && !isZone && r.phone && window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function")
+        ? (function(){
+            var wi = window.FG_I18N_CATALOG.buildWhatsAppDirectLink(r.phone, r.country, { company: r.company, product: ((document.getElementById("msKeyword")||{}).value || "industrial equipment") });
+            return (wi && wi.ok) ? ('<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="'+esc(wi.waUrl)+'">💬 母语 WhatsApp</a>') : "";
+          })()
+        : "";
       var cardActs = isG
         ? ((safeWebHref
             ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeWebHref)+'">🌐 打开官网</a>'
@@ -12309,7 +12382,8 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         : (isZone
           ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 搜园区企业</a>'
             + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'">🗺️ 看地图</a>' : ''))
-          : ('<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 搜官网</a>'
+          : (cardOsmWa
+            + '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 搜官网</a>'
             + '<button class="pill" type="button" data-map-dd="'+idx+'">🛡️ 背调</button>'
             + '<button class="pill primary" type="button" data-map-crm="'+idx+'">＋ 存客户</button>'));
 
@@ -12960,8 +13034,22 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       return;
     }
 
-    var textQuery = appendPage ? gmapsLastQuery : (kw + " " + city + " " + country).trim();
+    var useLocalLang = !!((document.getElementById("msUseLocalLang") || {}).checked);
+    var gmapsLangCode = "";
+    var textQuery;
+    if(appendPage){
+      textQuery = gmapsLastQuery;
+      gmapsLangCode = window._gmapsLastLangCode || "";
+    } else if(useLocalLang && window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildMapsLocalQuery === "function"){
+      var locQ = window.FG_I18N_CATALOG.buildMapsLocalQuery(country, city, kw, true);
+      textQuery = locQ.textQuery;
+      gmapsLangCode = locQ.languageCode || "";
+      if(locQ.usedLocal) showToast("已启用当地母语检索（" + locQ.langNameCn + "）：" + locQ.localizedKw);
+    } else {
+      textQuery = (kw + " " + city + " " + country).trim();
+    }
     gmapsLastQuery = textQuery;
+    window._gmapsLastLangCode = gmapsLangCode;
     var mySeq = ++gmapsReqSeq;
     gmapsInFlight = true;
     var t0 = Date.now();
@@ -12980,22 +13068,25 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     if(btnOsmMore) btnOsmMore.hidden = true;
     osmLastState = null;
     if(btnCancelOsm) btnCancelOsm.hidden = false;
-    st.textContent = "正在调用 Google Places 接口检索「" + textQuery + "」…";
+    st.textContent = "正在调用 Google Places 接口检索「" + textQuery + "」" + (gmapsLangCode ? ("（母语 languageCode=" + gmapsLangCode + "）") : "") + "…";
 
     var sig = gmapsAbortCtrl ? gmapsAbortCtrl.signal : undefined;
     var reqPromise;
     if(useCloudAuthProxy){
-      reqPromise = window.FG_CLOUD.searchGmaps(textQuery, 20, appendPage ? gmapsNextToken : "");
+      reqPromise = window.FG_CLOUD.searchGmaps(textQuery, 20, appendPage ? gmapsNextToken : "", gmapsLangCode);
     } else if(proxyUrl){
       var hdr = {"Content-Type":"application/json"};
       if(proxyPass) hdr["X-Team-Pass"] = proxyPass;
+      var proxyBody = {textQuery:textQuery, pageSize:20, pageToken: appendPage ? gmapsNextToken : ""};
+      if(gmapsLangCode) proxyBody.languageCode = gmapsLangCode;
       reqPromise = fetch(proxyUrl, {
         method:"POST", headers:hdr, signal:sig,
-        body: JSON.stringify({textQuery:textQuery, pageSize:20, pageToken: appendPage ? gmapsNextToken : ""})
+        body: JSON.stringify(proxyBody)
       }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, status:r.status, data:j}; }); });
     } else {
       var body = {textQuery:textQuery, pageSize:20};
       if(appendPage && gmapsNextToken) body.pageToken = gmapsNextToken;
+      if(gmapsLangCode) body.languageCode = gmapsLangCode;
       var mask = "places.id,places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.googleMapsUri,places.primaryTypeDisplayName,nextPageToken";
       reqPromise = fetch("https://places.googleapis.com/v1/places:searchText", {
         method:"POST", signal:sig,
@@ -13128,6 +13219,10 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     if(lang==="pt") return "Olá "+comp+", somos a FriesGo Global (fornecedora direta da China de "+customProd+"). Podemos enviar nosso catálogo técnico e cotação FOB/CIF?";
     if(lang==="ar") return "مرحباً "+comp+"، نحن FriesGo Global (مورد "+customProd+" مباشرة من الصين). هل يمكننا إرسال الكتالوج الفني وعرض السعر FOB/CIF؟";
     if(lang==="th") return "สวัสดีครับ "+comp+" เราคือ FriesGo Global ผู้ส่งออก "+customProd+" ตรงจากจีน (ออก Form E ได้) ขออนุญาตส่งแคตตาล็อกและราคา FOB/CIF นะครับ?";
+    if(window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function"){
+      var built = window.FG_I18N_CATALOG.buildWhatsAppDirectLink("", cEn, { company: comp, product: customProd, lang: lang });
+      if(built && built.msg) return built.msg;
+    }
     return "Hello "+comp+", this is FriesGo Global (factory-direct industrial supplier in China: "+customProd+"). May I share our 1-page spec sheet & FOB/CIF quote?";
   }
 
@@ -13978,6 +14073,9 @@ if(window.FG_STORE){
 <script src="js/fg-cloud-ui.js"></script>
 <script src="js/fg-v3-client.js"></script>
 <script src="js/fg-v3-ui.js"></script>
+<script src="js/fg-auto-social.js"></script>
 <script src="js/fg-intel-ui.js"></script>
+<script src="js/fg-enrichment-ui.js"></script>
+<script src="js/fg-roi-and-outreach-ui.js"></script>
 </body>
 </html>

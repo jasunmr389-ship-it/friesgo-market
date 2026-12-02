@@ -4,7 +4,9 @@
 
 import { checkSystemMaintenanceGate, EXPECTED_SCHEMA_VERSION, handleAuthRoutes, probeSchemaHealth } from "./auth.js";
 import { handleAdminRoutes } from "./routes/admin.js";
+import { handleAutoSocialRoutes } from "./routes/auto_social.js";
 import { handleCompanyRoutes } from "./routes/companies.js";
+import { handleEnrichmentRoutes } from "./routes/enrichment.js";
 import { handleEventRoutes } from "./routes/events.js";
 import { handleFeedbackRoutes } from "./routes/feedback.js";
 import { handleGmapsRoutes } from "./routes/gmaps.js";
@@ -12,6 +14,7 @@ import { handleIntelWarehouseRoutes } from "./routes/intel_warehouse.js";
 import { handleLockRoutes } from "./routes/locks.js";
 import { handleMigrateRoutes } from "./routes/migrate.js";
 import { handleOpsInternalRoutes } from "./routes/ops_internal.js";
+import { handleOutreachRoiRoutes } from "./routes/outreach_roi.js";
 import { handlePublicIntakeRoutes } from "./routes/public_intake.js";
 import { handleV3WorkspaceRoutes } from "./routes/v3_workspace.js";
 import { buildCorsHeaders, isOriginAllowed, json, nowIso } from "./utils.js";
@@ -49,6 +52,11 @@ export default {
     // Internal Intel Warehouse daily auto-ingest route (protected by X-OPS-Service-Token)
     if (url.pathname === "/api/internal/intel/ingest") {
       return handleIntelWarehouseRoutes(request, env, cors, url);
+    }
+
+    // Internal V4.0 Auto Social Harvest routes (protected by X-OPS-Service-Token)
+    if (url.pathname.startsWith("/api/internal/social-harvest/")) {
+      return handleAutoSocialRoutes(request, env, cors, url);
     }
 
     // Public health endpoint (exposes zero secrets/private data; actively verifies DB schema & maintenance gate)
@@ -93,13 +101,15 @@ export default {
           ok: ready,
           service: "friesgo-api",
           version:
-            schemaProbe.schemaVersion >= 7 && v3Enabled
-              ? "v3.2"
-              : schemaProbe.schemaVersion >= 6 && v3Enabled
-                ? "v3.1"
-                : schemaProbe.schemaVersion >= 4 && v3Enabled
-                  ? "v3.0-slice1"
-                  : "v2.1-m2a",
+            schemaProbe.schemaVersion >= 8 && v3Enabled
+              ? "v4.0"
+              : schemaProbe.schemaVersion >= 7 && v3Enabled
+                ? "v3.2"
+                : schemaProbe.schemaVersion >= 6 && v3Enabled
+                  ? "v3.1"
+                  : schemaProbe.schemaVersion >= 4 && v3Enabled
+                    ? "v3.0-slice1"
+                    : "v2.1-m2a",
           v3Slice1Enabled: v3Enabled,
           v31AiAssistEnabled,
           opsDbBound: Boolean(env && env.OPS_DB),
@@ -163,6 +173,9 @@ export default {
         ...(v3Enabled ? [handlePublicIntakeRoutes] : []),
         handleAuthRoutes,
         handleIntelWarehouseRoutes,
+        handleAutoSocialRoutes,
+        handleEnrichmentRoutes,
+        handleOutreachRoiRoutes,
         ...(v3Enabled ? [handleV3WorkspaceRoutes] : []),
         handleAdminRoutes,
         handleCompanyRoutes,

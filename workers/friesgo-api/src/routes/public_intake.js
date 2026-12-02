@@ -725,10 +725,128 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
         for (const s of stmts) await s.run();
       }
 
+      // V4.0 Phase 3: Mark linked lead_ref visit as submitted_rfq & fire non-blocking S-tier personal WeChat PushPlus alert
+      const leadTrackRef = String(body.lead_ref || body.leadRef || "").trim().slice(0, 80);
+      if (leadTrackRef) {
+        try {
+          await env.DB
+            .prepare("UPDATE rfq_visit_events SET submitted_rfq = 1, last_seen_at = ? WHERE org_id = 'org_friesgo_main' AND lead_ref = ?")
+            .bind(now, leadTrackRef)
+            .run();
+        } catch {
+          // Optional if 0009 not yet applied
+        }
+      }
+      const ppToken = String((env && env.PUSHPLUS_TOKEN) || "").trim();
+      if (ppToken) {
+        const escPp = (s) =>
+          String(s == null ? "" : s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        const ppFetch = typeof env._mockPushFetch === "function" ? env._mockPushFetch : fetch;
+        const ppTopic = String((env && env.PUSHPLUS_TOPIC) || "").trim();
+        const ppBody = {
+          token: ppToken,
+          title: `🔥 FriesGo 新询盘：${countryEn} · ${productLine}`,
+          content: `<h3>📥 海外买家刚在报价页提交了正式询盘 (S级)</h3><p><b>编号：</b>${escPp(inquiryNo)}</p><p><b>目的国：</b>${escPp(countryEn)}</p><p><b>联系方式（${escPp(contactChannel)}）：</b>${escPp(contactValue)}</p><p><b>需求：</b>${escPp(demandSummary)}</p>`,
+          template: "html",
+        };
+        if (ppTopic) ppBody.topic = ppTopic;
+        try {
+          await ppFetch(String((env && env.PUSHPLUS_API_URL) || "https://www.pushplus.plus/send"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(ppBody),
+          });
+        } catch {
+          // Never block or fail buyer RFQ response due to notification failure
+        }
+      }
+
       return json({ ...safeResp, replayed: false }, 201, cors);
     } catch (err) {
       await releasePublicIdem(env.DB, "public_rfq", idemKey, lease.leaseToken);
       throw err;
+    }
+  }
+
+  // 5. POST /api/public/rfq-visit (V4.0 Phase 3: Bot-filtered real-human quote page dwell / WhatsApp click signal)
+  if (path === "/api/public/rfq-visit" && method === "POST") {
+    const ua = String(request.headers.get("User-Agent") || "");
+    const BOT_SCANNER_RE = /(?:Proofpoint|Mimecast|Barracuda|SafeLinks|Microsoft\s+Office|Outlook-iOS-Android|MailScanner|SpamAssassin|Googlebot|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|curl\/|Wget\/|python-requests|Scrapy|Go-http-client|Java\/|AHC\/|Apache-HttpClient)/i;
+    if (BOT_SCANNER_RE.test(ua)) {
+      return json({ ok: true, ignored: true, reason: "bot_or_mail_scanner" }, 202, cors);
+    }
+
+    const body = await parseJsonBody(request, 8192);
+    const leadRef = String(body.leadRef || body.lead_ref || "").trim().slice(0, 80);
+    if (!leadRef || !/^[a-zA-Z0-9_.:-]{2,80}$/.test(leadRef)) {
+      return json({ ok: false, code: "INVALID_LEAD_REF", error: "缺少有效线索标识 leadRef" }, 400, cors);
+    }
+    const eventType = String(body.eventType || body.event_type || "dwell_10s").trim();
+    if (!["dwell_10s", "click_whatsapp", "focus_form"].includes(eventType)) {
+      return json({ ok: false, code: "INVALID_EVENT_TYPE", error: "不支持的回流事件类型" }, 400, cors);
+    }
+    const dwellMs = Math.max(0, Math.min(3600000, parseInt(body.dwellMs ?? body.dwell_ms ?? 0, 10) || 0));
+    const interacted = Boolean(body.interacted);
+    // Strict anti-false-positive gate: dwell_10s requires >= 10s real visible dwell!
+    if (eventType === "dwell_10s" && dwellMs < 10000) {
+      return json({ ok: true, ignored: true, reason: "dwell_below_10s_threshold" }, 202, cors);
+    }
+    if (eventType === "focus_form" && !interacted) {
+      return json({ ok: true, ignored: true, reason: "no_human_interaction" }, 202, cors);
+    }
+
+    const repId = String(body.repId || body.rep_id || "").trim().slice(0, 64);
+    const lang = String(body.lang || "en").trim().toLowerCase().slice(0, 16) || "en";
+    const prodHint = String(body.prodHint || body.prod_hint || "").trim().slice(0, 80);
+    const countryHint = String(body.countryHint || body.country_hint || "").trim().slice(0, 80);
+    const uaBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ua));
+    const uaHash = Array.from(new Uint8Array(uaBuf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+    const now = nowIso();
+    const clickedWa = eventType === "click_whatsapp" ? 1 : 0;
+
+    try {
+      const existing = await env.DB
+        .prepare("SELECT id, max_dwell_ms, visit_count, clicked_whatsapp, last_seen_at FROM rfq_visit_events WHERE org_id = 'org_friesgo_main' AND lead_ref = ?")
+        .bind(leadRef)
+        .first();
+      if (existing) {
+        // Count as a separate repeat visit if > 5 minutes since last_seen_at
+        const lastMs = Date.parse(existing.last_seen_at || "") || 0;
+        const incVisit = Date.now() - lastMs > 5 * 60 * 1000 ? 1 : 0;
+        const nextCount = Number(existing.visit_count || 1) + incVisit;
+        const nextDwell = Math.max(Number(existing.max_dwell_ms || 0), dwellMs);
+        const nextWa = Math.max(Number(existing.clicked_whatsapp || 0), clickedWa);
+        await env.DB
+          .prepare(
+            `UPDATE rfq_visit_events
+             SET event_type = ?, max_dwell_ms = ?, visit_count = ?, clicked_whatsapp = ?,
+                 lang = CASE WHEN ? != '' THEN ? ELSE lang END,
+                 prod_hint = CASE WHEN ? != '' THEN ? ELSE prod_hint END,
+                 country_hint = CASE WHEN ? != '' THEN ? ELSE country_hint END,
+                 last_seen_at = ?
+             WHERE id = ?`
+          )
+          .bind(eventType, nextDwell, nextCount, nextWa, lang, lang, prodHint, prodHint, countryHint, countryHint, now, existing.id)
+          .run();
+        return json({ ok: true, recorded: true, leadRef, visitCount: nextCount, maxDwellMs: nextDwell, clickedWhatsapp: Boolean(nextWa) }, 200, cors);
+      }
+      const id = randomId("rfqv");
+      await env.DB
+        .prepare(
+          `INSERT INTO rfq_visit_events (
+            id, org_id, lead_ref, rep_id, lang, prod_hint, country_hint, event_type,
+            max_dwell_ms, visit_count, clicked_whatsapp, submitted_rfq, ua_hash, first_seen_at, last_seen_at
+          ) VALUES (?, 'org_friesgo_main', ?, ?, ?, ?, ?, ?, ?, 1, ?, 0, ?, ?, ?)`
+        )
+        .bind(id, leadRef, repId, lang, prodHint, countryHint, eventType, dwellMs, clickedWa, uaHash, now, now)
+        .run();
+      return json({ ok: true, recorded: true, leadRef, visitCount: 1, maxDwellMs: dwellMs, clickedWhatsapp: Boolean(clickedWa) }, 201, cors);
+    } catch {
+      return json({ ok: true, recorded: false, reason: "schema_not_ready" }, 202, cors);
     }
   }
 

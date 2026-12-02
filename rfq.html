@@ -67,8 +67,23 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       <img src="apple-touch-icon.png?v=2" alt="FriesGo Global" onerror="this.style.display='none'">
       <span><span id="exporterBrand">FriesGo Global</span> · <span data-i18n="hdrSub">Industrial Export Inquiry</span></span>
     </a>
-    <div style="display:flex;gap:8px;align-items:center">
-      <button type="button" class="pill" id="btnLangToggle">中文 / EN</button>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:100%">
+      <a id="rfqWaDirectBtn" class="pill" target="_blank" rel="noopener noreferrer" style="background:var(--good-bg);border-color:var(--good);color:var(--good);font-size:12.5px;min-height:36px;padding:5px 11px" hidden>💬 Chat on WhatsApp</a>
+      <select id="rfqLangSelect" aria-label="Language" style="width:auto;min-height:36px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:700">
+        <option value="en">English (EN)</option>
+        <option value="zh">中文 (ZH)</option>
+        <option value="ar">العربية (AR)</option>
+        <option value="es">Español (ES)</option>
+        <option value="pt">Português (PT)</option>
+        <option value="ru">Русский (RU)</option>
+        <option value="fr">Français (FR)</option>
+        <option value="vi">Tiếng Việt (VI)</option>
+        <option value="th">ภาษาไทย (TH)</option>
+        <option value="id">Indonesia (ID)</option>
+        <option value="my">မြန်မာ (MY)</option>
+        <option value="tr">Türkçe (TR)</option>
+      </select>
+      <button type="button" class="pill" id="btnLangToggle" style="min-height:36px;padding:5px 11px;font-size:12.5px">中文 / EN</button>
     </div>
   </header>
 
@@ -189,6 +204,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
   </footer>
 </div>
 
+<script src="js/fg-rfq-i18n.js"></script>
 <script>
 (function () {
   "use strict";
@@ -203,6 +219,12 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
   var srcParam = (qs.get("src") || "website").trim();
   var sigParam = (qs.get("sig") || "").trim();
   var taskParam = (qs.get("task") || "").trim();
+  var langParam = (qs.get("lang") || "").trim().toLowerCase().slice(0, 2);
+  var leadParam = (qs.get("lead") || "").trim().slice(0, 80);
+  var repParam = (qs.get("rep") || "").trim().slice(0, 64);
+  var countryParam = (qs.get("country") || "").trim().slice(0, 80);
+  var prodParam = (qs.get("prod") || "").trim().slice(0, 60);
+  var waParam = (qs.get("wa") || "").replace(/[^\d]/g, "").slice(0, 15);
 
   var DEFAULT_CATS = [
     { category_key: "valves", title_en: "Valves", title_cn: "工业阀门", verified_certs: [], supply_status: "needs_confirmation", moq_note: "" },
@@ -496,17 +518,35 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     });
   }
 
+  if (window.FG_RFQ_EXTRA_I18N && typeof window.FG_RFQ_EXTRA_I18N === "object") {
+    Object.keys(window.FG_RFQ_EXTRA_I18N).forEach(function (k) {
+      if (!I18N[k]) I18N[k] = window.FG_RFQ_EXTRA_I18N[k];
+    });
+  }
+
   function applyLang() {
-    var d = I18N[lang];
-    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    var d = I18N[lang] || I18N.en;
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+    document.documentElement.dir = d.rtl ? "rtl" : "ltr";
     document.querySelectorAll("[data-i18n]").forEach(function (el) {
       var k = el.getAttribute("data-i18n");
-      if (d[k]) el.textContent = d[k];
+      var val = d[k] || (I18N.en && I18N.en[k]);
+      if (val) el.textContent = val;
     });
     document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
       var k = el.getAttribute("data-i18n-placeholder");
-      if (d[k]) el.setAttribute("placeholder", d[k]);
+      var val = d[k] || (I18N.en && I18N.en[k]);
+      if (val) el.setAttribute("placeholder", val);
     });
+    var sel = document.getElementById("rfqLangSelect");
+    if (sel && sel.value !== lang) sel.value = I18N[lang] ? lang : "en";
+    var waBtn = document.getElementById("rfqWaDirectBtn");
+    if (waBtn && waParam.length >= 8) {
+      waBtn.textContent = d.waBtn || (lang === "zh" ? "💬 WhatsApp 直聊" : "💬 Chat on WhatsApp");
+      var waMsg = "Hello FriesGo Global, I am viewing your RFQ page" + (countryParam ? (" (" + countryParam + ")") : "") + (prodParam ? (" for " + prodParam) : "") + ".";
+      waBtn.href = "https://wa.me/" + waParam + "?text=" + encodeURIComponent(waMsg);
+      waBtn.hidden = false;
+    }
     refreshLocalGuardBanner();
     renderCategoryChips();
   }
@@ -545,16 +585,27 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
 
   function restoreDraft() {
     try {
+      if (langParam && I18N[langParam]) lang = langParam;
       var raw = sessionStorage.getItem(DRAFT_KEY);
       if (!raw) {
+        if (countryParam && !document.getElementById("rfqCountry").value) {
+          document.getElementById("rfqCountry").value = countryParam;
+        }
+        if (prodParam) {
+          var selP = document.getElementById("rfqProductLine");
+          if (Array.from(selP.options).some(function (o) { return o.value === prodParam; })) {
+            selP.value = prodParam;
+          }
+        }
         currentIdemKey = newIdemKey();
         currentPayloadSig = computePayloadSig();
         return;
       }
       var d = JSON.parse(raw);
-      if (d.lang === "zh" || d.lang === "en") lang = d.lang;
+      if (!langParam && d.lang && I18N[d.lang]) lang = d.lang;
       if (typeof d.demand === "string") document.getElementById("rfqDemand").value = d.demand;
       if (typeof d.country === "string") document.getElementById("rfqCountry").value = d.country;
+      else if (countryParam) document.getElementById("rfqCountry").value = countryParam;
       if (typeof d.productLine === "string") document.getElementById("rfqProductLine").value = d.productLine;
       if (typeof d.channel === "string") document.getElementById("rfqChannel").value = d.channel;
       if (typeof d.contactVal === "string") document.getElementById("rfqContactVal").value = d.contactVal;
@@ -607,6 +658,18 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     applyLang();
     saveDraft(); // Preserve exact draft & idemKey across language switch!
   });
+
+  var langSelEl = document.getElementById("rfqLangSelect");
+  if (langSelEl) {
+    langSelEl.addEventListener("change", function () {
+      var nextL = langSelEl.value;
+      if (I18N[nextL]) {
+        lang = nextL;
+        applyLang();
+        saveDraft();
+      }
+    });
+  }
 
   document.getElementById("btnMarkSpecsUnknown").addEventListener("click", function () {
     document.getElementById("rfqQty").value = "unknown";
@@ -686,6 +749,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       targetTimeline: document.getElementById("rfqTimeline").value.trim() || "unknown",
       specs: stdVal ? { standard_or_spec: stdVal } : {},
       ref: refParam,
+      lead_ref: leadParam,
       sourcePlatform: srcParam,
       sourceSignalId: sigParam,
       sourceTaskId: taskParam,
@@ -735,10 +799,69 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     }
   });
 
-  // Expose read-only diagnostic getter for automated verification of N07/N09/N10
+  // V4.0 Phase 3: Bot-filtered real-human visit beacon (strictly obeys N09: 0 requests when apiTarget invalid or no ?lead=)
+  function startHumanVisitTracker() {
+    if (!leadParam) return;
+    var apiInfo = resolveApiTarget();
+    if (!apiInfo.ok) return;
+    var openedAt = Date.now();
+    var interacted = false;
+    var dwellSent = false;
+
+    function trySendDwell() {
+      if (dwellSent) return;
+      if (document.visibilityState === "visible" && interacted && (Date.now() - openedAt >= 10000)) {
+        dwellSent = true;
+        fireBeacon("dwell_10s");
+      }
+    }
+
+    function markInteracted() {
+      interacted = true;
+      trySendDwell();
+    }
+    ["scroll", "pointerdown", "keydown", "mousemove", "touchstart"].forEach(function (evName) {
+      window.addEventListener(evName, markInteracted, { passive: true, once: true });
+    });
+
+    function fireBeacon(eventType) {
+      var body = JSON.stringify({
+        leadRef: leadParam,
+        repId: repParam,
+        lang: lang,
+        prodHint: prodParam || document.getElementById("rfqProductLine").value,
+        countryHint: countryParam || document.getElementById("rfqCountry").value.trim(),
+        eventType: eventType,
+        dwellMs: Date.now() - openedAt,
+        interacted: interacted
+      });
+      try {
+        fetch(apiInfo.url + "/api/public/rfq-visit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: body,
+          keepalive: true
+        }).catch(function () {});
+      } catch (_) {}
+    }
+
+    var waBtn = document.getElementById("rfqWaDirectBtn");
+    if (waBtn) {
+      waBtn.addEventListener("click", function () {
+        interacted = true;
+        fireBeacon("click_whatsapp");
+      });
+    }
+
+    setTimeout(trySendDwell, 10500);
+  }
+
+  // Expose read-only diagnostic getter for automated verification of N07/N09/N10/V4.3
   window.__FG_RFQ_DEBUG__ = function () {
     return {
       lang: lang,
+      dir: document.documentElement.dir || "ltr",
+      leadRef: leadParam,
       idemKey: currentIdemKey,
       apiTarget: resolveApiTarget()
     };
@@ -747,6 +870,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
   restoreDraft();
   applyLang();
   loadPublicCatalog();
+  startHumanVisitTracker();
 })();
 </script>
 </body>

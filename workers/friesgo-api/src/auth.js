@@ -316,7 +316,35 @@ export async function probeSchemaHealth(db, env = null) {
       }
     }
 
-    const expectedVersion = v7Detected ? 7 : v6Detected ? 6 : v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
+    const v8Detected =
+      tableSet.has("social_harvest_leads") ||
+      tableSet.has("social_harvest_config") ||
+      tableSet.has("social_harvest_watchlists") ||
+      tableSet.has("social_harvest_runs");
+    const missingV8 = [];
+    if (v8Detected && v7Detected && v6Detected && v5Detected && v4Present) {
+      for (const t of ["social_harvest_leads", "social_harvest_config", "social_harvest_watchlists", "social_harvest_runs"]) {
+        if (!tableSet.has(t)) missingV8.push(t);
+      }
+    }
+
+    const v9Detected =
+      tableSet.has("contact_enrich_cache") ||
+      tableSet.has("rfq_visit_events");
+    const missingV9 = [];
+    if (v9Detected && v8Detected && v7Detected && v6Detected && v5Detected && v4Present) {
+      for (const t of ["contact_enrich_cache", "rfq_visit_events"]) {
+        if (!tableSet.has(t)) missingV9.push(t);
+      }
+    }
+
+    const v10Detected = tableSet.has("outreach_sends");
+    const missingV10 = [];
+    if (v10Detected && v9Detected && v8Detected && v7Detected && v6Detected && v5Detected && v4Present) {
+      if (!tableSet.has("outreach_sends")) missingV10.push("outreach_sends");
+    }
+
+    const expectedVersion = v10Detected ? 10 : v9Detected ? 9 : v8Detected ? 8 : v7Detected ? 7 : v6Detected ? 6 : v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
     let detectedVersion = 1;
     if (!missingV2.length) {
       detectedVersion = 2;
@@ -328,7 +356,16 @@ export async function probeSchemaHealth(db, env = null) {
             detectedVersion = 5;
             if (v6Detected && !missingV6.length) {
               detectedVersion = 6;
-              if (v7Detected && !missingV7.length) detectedVersion = 7;
+              if (v7Detected && !missingV7.length) {
+                detectedVersion = 7;
+                if (v8Detected && !missingV8.length) {
+                  detectedVersion = 8;
+                  if (v9Detected && !missingV9.length) {
+                    detectedVersion = 9;
+                    if (v10Detected && !missingV10.length) detectedVersion = 10;
+                  }
+                }
+              }
             }
           }
         }
@@ -342,6 +379,9 @@ export async function probeSchemaHealth(db, env = null) {
       ...(v5Detected ? missingV5 : []),
       ...(v6Detected ? missingV6 : []),
       ...(v7Detected ? missingV7 : []),
+      ...(v8Detected ? missingV8 : []),
+      ...(v9Detected ? missingV9 : []),
+      ...(v10Detected ? missingV10 : []),
     ];
     return {
       schemaVersion: detectedVersion,

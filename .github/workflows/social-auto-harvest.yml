@@ -1,0 +1,53 @@
+name: FriesGo Global V4.0 Auto Social Harvest
+
+on:
+  schedule:
+    # Run every 6 hours (00:15, 06:15, 12:15, 18:15 UTC = 08:15, 14:15, 20:15, 02:15 Beijing Time)
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "Target country tier (T1 / T2 / all)"
+        required: false
+        default: "T1"
+      dry_run:
+        description: "Dry run (do not write to D1 or send PushPlus alerts)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  harvest-social:
+    name: Harvest YouTube / TikTok / FB / IG Inquiries & Push S-Tier Leads
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run V4.0 Automated Social Harvester
+        env:
+          FRIESGO_API_BASE: ${{ secrets.FRIESGO_API_BASE }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          FRIESGO_OPS_ENV: ${{ vars.FRIESGO_OPS_ENV || 'production' }}
+          PUBLIC_SITE_URL: "https://jasunmr389-ship-it.github.io/friesgo-market"
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
+        run: |
+          ARGS="--tier ${{ inputs.tier || 'T1' }} --trigger ${{ github.event_name }}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python3 scripts/harvest_social.py $ARGS

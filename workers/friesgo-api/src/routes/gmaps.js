@@ -149,6 +149,10 @@ export async function handleGmapsRoutes(request, env, cors, url) {
   const pageSize = Math.min(20, Math.max(5, parseInt(body.pageSize || 20, 10) || 20));
   const payload = { textQuery, pageSize };
   if (body.pageToken) payload.pageToken = String(body.pageToken).slice(0, 512);
+  const rawLang = String(body.languageCode || "").trim().slice(0, 16);
+  if (rawLang && /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,4})?$/.test(rawLang)) {
+    payload.languageCode = rawLang;
+  }
 
   await writeAuditLog(
     env.DB,
@@ -156,7 +160,7 @@ export async function handleGmapsRoutes(request, env, cors, url) {
     "GMAPS_SEARCH",
     "gmaps_quota",
     `team:${ym}`,
-    `query=${textQuery.slice(0, 80)}; emp=${empRes.used}/${empRes.cap}; team=${teamRes.used}/${teamRes.cap}`
+    `query=${textQuery.slice(0, 80)}; lang=${payload.languageCode || "default"}; emp=${empRes.used}/${empRes.cap}; team=${teamRes.used}/${teamRes.cap}`
   );
 
   // Allow test mock hook in unit tests without hitting real Google network

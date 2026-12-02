@@ -432,37 +432,37 @@ _COUNTRY_PATTERNS = [
 # Industrial sector keywords -> FriesGo recommended bundle (specific verticals BEFORE generic factory/infra)
 PRODUCT_RULES = [
     (
-        r"district\s+heating|heating\s+network|thermal\s+plant|boiler|heat\s+exchanger|cogeneration|chp\b|热力|供热|供暖|锅炉|换热|保温管",
+        r"district\s+heating|heating\s+network|thermal\s+plant|boiler|heat\s+exchanger|cogeneration|chp\b|теплосеть|котельн|теплоснабж|غلايات|热力|供热|供暖|锅炉|换热|保温管",
         "热力保温管、高温供热阀门、换热站循环泵 & 锅炉配套",
         "pre-insulated district heating pipes, thermal valves, circulation pumps & boiler accessories",
     ),
     (
-        r"mining|nickel|copper|lithium|smelter|mineral|oil|gas|refinery|petrochemical|矿山|冶炼|油气",
+        r"mining|nickel|copper|lithium|smelter|mineral|oil|gas|refinery|petrochemical|minería|mineração|تعدين|تكرير|نفط|غاز|pertambangan|горно|рудник|maden|矿山|冶炼|油气",
         "矿用渣浆泵、高压油气阀门、耐磨管件 & 矿用电缆",
         "mining slurry pumps, high-pressure valves, wear-resistant pipes & mining cables",
     ),
     (
-        r"power|energy|solar|photovoltaic|wind|grid|substation|electric|transmission|battery|generator|electricity|transformer|switchgear|electrification|solaire|电力|电站|电厂|光伏|电网|储能",
+        r"power|energy|solar|photovoltaic|wind|grid|substation|electric|transmission|battery|generator|electricity|transformer|switchgear|electrification|solaire|طاقة|كهرباء|محطة\s*كهرباء|điện\s*mặt\s*trời|nhà\s*máy\s*điện|ไฟฟ้า|โซลาร์|listrik|pembangkit|လျှပ်စစ်|ဆိုလာ|energía|eléctric|энергетик|электростанц|enerji|santral|电力|电站|电厂|光伏|电网|储能",
         "电力电缆、配电变压器、开关柜 & 柴油发电机组",
         "power cables, distribution transformers, switchgear & backup diesel generators",
     ),
     (
-        r"water|sanitation|sewage|desalination|pipeline|pipe|flood|drainage|dam|irrigation|hydropower|borehole|reservoir|pump|valve|eau|pompe|agua|bomba|供水|水务|排水|灌溉",
+        r"water|sanitation|sewage|desalination|pipeline|pipe|flood|drainage|dam|irrigation|hydropower|borehole|reservoir|pump|valve|eau|pompe|agua|bomba|مياه|تحلية|صرف\s*صحي|مضخات|صمامات|cấp\s*nước|xử\s*lý\s*nước|น้ำประปา|บำบัดน้ำ|air\s*bersih|водоснабж|очистн|su\s*arıtma|供水|水务|排水|灌溉",
         "工业阀门、离心/排涝水泵、管道法兰 & 控制柜",
         "industrial waterworks valves, heavy-duty pumps, pipe fittings & control panels",
     ),
     (
-        r"agricult|farm|food|grain|livestock|cold storage|fisheries|rural|drought|tractor|农业|农机|冷链|粮仓",
+        r"agricult|farm|food|grain|livestock|cold storage|fisheries|rural|drought|tractor|زراعة|تبريد|nông\s*nghiệp|kho\s*lạnh|เกษตร|ห้องเย็น|pertanian|сельхоз|农业|农机|冷链|粮仓",
         "农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具",
         "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
     ),
     (
-        r"steel|warehouse|factory|industrial park|manufacturing|roof|structural|cyclone|typhoon|hurricane|earthquake|reconstruction|shelter|acero|钢结构|厂房|工厂|工业园|建材",
+        r"steel|warehouse|factory|industrial park|manufacturing|roof|structural|cyclone|typhoon|hurricane|earthquake|reconstruction|shelter|acero|مصنع|مدينة\s*صناعية|منطقة\s*صناعية|nhà\s*máy|khu\s*công\s*nghiệp|โรงงาน|นิคมอุตสาหกรรม|pabrik|kawasan\s*industri|စက်ရုံ|စက်မှုဇုန်|fábrica|parque\s*industrial|planta\s*industrial|завод|индустриальн|fabrika|organize\s*sanayi|usine|zone\s*industrielle|钢结构|厂房|工厂|工业园|建材",
         "钢结构厂房、彩钢瓦、高强紧固件 & 厂房机电",
         "prefabricated steel structures, structural fasteners & factory MEP equipment",
     ),
     (
-        r"port|transport|road|rail|bridge|airport|logistics|highway|infrastructure|corridor|urban|civil works|travaux|港口|铁路|基建|物流",
+        r"port|transport|road|rail|bridge|airport|logistics|highway|infrastructure|corridor|urban|civil works|travaux|بنية\s*تحتية|ميناء|مقاولات|مناقصة|hạ\s*tầng|đấu\s*thầu|โครงสร้างพื้นฐาน|ประกวดราคา|infrastruktur|tender|တင်ဒါ|licitación|infraestructura|тендер|ihale|港口|铁路|基建|物流",
         "基建钢结构、施工机电、工业泵阀、照明电缆 & 五金工具",
         "steel structures, construction hardware, industrial pumps/valves & power cables",
     ),
@@ -1417,7 +1417,7 @@ def _is_domestic_china_news(title, src, c_en, reg):
 
 
 def _news_dedup_key(title):
-    s = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", " ", title.lower()).strip()
+    s = re.sub(r"[\s.,;:!?\-—–|/\\()\[\]{}\"'`~@#$%^&*+=<>«»“”‘’·•،؛؟、。！？【】《》]+", " ", title.lower()).strip()
     toks = [w for w in s.split() if w not in ("the", "a", "an", "in", "of", "to", "for", "and", "on", "with", "at", "by")]
     return " ".join(toks[:9]) or title.lower()
 
@@ -1445,7 +1445,8 @@ def _verify_ai_entity(cand, item):
 
 
 def fetch_news_rss():
-    """Fetch fresh project financing, factory expansion & Chinese EPC wins via Google News RSS."""
+    """Fetch fresh project financing, factory expansion, Chinese EPC wins & V4.0 localized multilingual local-media industrial signals via Google News RSS."""
+    # Tuple format: (label, rss_url, default_country_en_or_empty, default_lang, max_items_per_feed)
     queries = [
         (
             "国际开发项目立项",
@@ -1454,6 +1455,9 @@ def fetch_news_rss():
                 '("IFC" OR "ADB" OR "AfDB" OR "IDB" OR "EBRD") ("loan" OR "financing") ("factory" OR "power" OR "water" OR "steel" OR "industrial" OR "mining") when:14d'
             )
             + "&hl=en-US&gl=US&ceid=US:en",
+            "",
+            "en",
+            8,
         ),
         (
             "新建厂房/扩产",
@@ -1462,6 +1466,9 @@ def fetch_news_rss():
                 '("breaks ground" OR "new factory" OR "industrial park" OR "plant expansion") (Vietnam OR Indonesia OR Mexico OR "Saudi Arabia" OR Brazil OR Thailand OR India OR Chile OR Egypt OR Nigeria OR "South Africa") when:14d'
             )
             + "&hl=en-US&gl=US&ceid=US:en",
+            "",
+            "en",
+            8,
         ),
         (
             "中资总包项目",
@@ -1470,6 +1477,9 @@ def fetch_news_rss():
                 '("中标" OR "签约" OR "开工") ("钢结构" OR "电站" OR "工业园" OR "矿山" OR "水务" OR "厂房") ("越南" OR "印尼" OR "沙特" OR "阿联酋" OR "墨西哥" OR "巴西" OR "尼日利亚" OR "智利" OR "埃及" OR "泰国") when:21d'
             )
             + "&hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+            "",
+            "zh",
+            8,
         ),
         (
             "EBRD热力与基建",
@@ -1478,6 +1488,9 @@ def fetch_news_rss():
                 'site:ebrd.com ("district heating" OR "heating" OR "power" OR "water" OR "solar" OR "pipeline" OR "industrial") when:21d'
             )
             + "&hl=en-US&gl=US&ceid=US:en",
+            "",
+            "en",
+            8,
         ),
         (
             "ADB亚行基建",
@@ -1486,6 +1499,109 @@ def fetch_news_rss():
                 'site:adb.org ("loan" OR "project" OR "financing") ("power" OR "water" OR "heating" OR "energy" OR "infrastructure") when:21d'
             )
             + "&hl=en-US&gl=US&ceid=US:en",
+            "",
+            "en",
+            8,
+        ),
+        # ===== V4.0 Phase 1: 10 Localized Native-Language Industrial / Tender / Factory Feeds ($0 cost) =====
+        (
+            "沙特阿拉伯语本土工业",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("مصنع جديد" OR "مدينة صناعية" OR "مناقصة" OR "محطة تحلية" OR "محطة كهرباء") السعودية when:14d')
+            + "&hl=ar&gl=SA&ceid=SA:ar",
+            "Saudi Arabia",
+            "ar",
+            3,
+        ),
+        (
+            "埃及阿拉伯语本土基建",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("مصنع" OR "منطقة صناعية" OR "محطة مياه" OR "طاقة شمسية" OR "مناقصة") مصر when:14d')
+            + "&hl=ar&gl=EG&ceid=EG:ar",
+            "Egypt",
+            "ar",
+            3,
+        ),
+        (
+            "越南语本土建厂与招标",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("khởi công nhà máy" OR "khu công nghiệp" OR "nhà máy điện" OR "đấu thầu") when:14d')
+            + "&hl=vi&gl=VN&ceid=VN:vi",
+            "Vietnam",
+            "vi",
+            3,
+        ),
+        (
+            "泰语本土建厂与工业园",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("สร้างโรงงาน" OR "นิคมอุตสาหกรรม" OR "โรงไฟฟ้า" OR "ประกวดราคา") when:14d')
+            + "&hl=th&gl=TH&ceid=TH:th",
+            "Thailand",
+            "th",
+            3,
+        ),
+        (
+            "缅甸语本土工业与电力",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("စက်မှုဇုန်" OR "စက်ရုံ" OR "တင်ဒါ" OR "လျှပ်စစ်" OR "ဆိုလာ") when:21d')
+            + "&hl=my&gl=MM&ceid=MM:my",
+            "Myanmar",
+            "my",
+            3,
+        ),
+        (
+            "印尼语本土工业园与能源",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("pabrik baru" OR "kawasan industri" OR "pembangkit listrik" OR "tender infrastruktur") when:14d')
+            + "&hl=id&gl=ID&ceid=ID:id",
+            "Indonesia",
+            "id",
+            3,
+        ),
+        (
+            "拉美西语本土建厂与矿业",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("nueva planta" OR "parque industrial" OR "licitación" OR "inversión industrial") (México OR Chile OR Perú) when:14d')
+            + "&hl=es-419&gl=MX&ceid=MX:es-419",
+            "Mexico",
+            "es",
+            3,
+        ),
+        (
+            "巴西葡语本土建厂与能源",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("nova fábrica" OR "parque industrial" OR "licitação" OR "usina solar" OR "saneamento") Brasil when:14d')
+            + "&hl=pt-BR&gl=BR&ceid=BR:pt-419",
+            "Brazil",
+            "pt",
+            3,
+        ),
+        (
+            "中亚俄语本土建厂与热力",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("строительство завода" OR "индустриальная зона" OR "тендер" OR "теплосеть" OR "ТЭЦ") (Казахстан OR Узбекистан) when:14d')
+            + "&hl=ru&gl=KZ&ceid=KZ:ru",
+            "Kazakhstan",
+            "ru",
+            3,
+        ),
+        (
+            "北非法语本土工业与淡化",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("nouvelle usine" OR "zone industrielle" OR "appel d\'offres" OR "station dessalement") (Maroc OR Algérie) when:14d')
+            + "&hl=fr&gl=MA&ceid=MA:fr",
+            "Morocco",
+            "fr",
+            3,
+        ),
+        (
+            "土耳其语本土工业园与招标",
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote('("yeni fabrika" OR "organize sanayi" OR "ihale" OR "güneş enerjisi santrali") when:14d')
+            + "&hl=tr&gl=TR&ceid=TR:tr",
+            "Turkey (Türkiye)",
+            "tr",
+            3,
         ),
     ]
 
@@ -1494,7 +1610,7 @@ def fetch_news_rss():
     ok_queries = 0
     last_err = ""
     now_utc = datetime.datetime.now(datetime.timezone.utc)
-    for label, url in queries:
+    for label, url, default_country, default_lang, max_per_feed in queries:
         try:
             xml_text = http_get(url, timeout=16)
             root = ET.fromstring(xml_text)
@@ -1532,8 +1648,14 @@ def fetch_news_rss():
                     c_src_en, c_src_cn, reg_src, lang_src = normalize_country(src)
                     if reg_src != "其他":
                         c_en, c_cn, reg, lang = c_src_en, c_src_cn, reg_src, lang_src
+                if reg == "其他" and default_country:
+                    c_def_en, c_def_cn, reg_def, lang_def = normalize_country(default_country)
+                    if reg_def != "其他":
+                        c_en, c_cn, reg, lang = c_def_en, c_def_cn, reg_def, (default_lang or lang_def)
                 if reg == "其他":
-                    c_en, c_cn, reg, lang = "Global", "全球新兴市场", "全球", "en"
+                    c_en, c_cn, reg, lang = "Global", "全球新兴市场", "全球", (default_lang or "en")
+                if default_lang and lang == "en" and default_lang != "en":
+                    lang = default_lang
                 if _is_domestic_china_news(title, src, c_en, reg):
                     continue
 
@@ -1600,7 +1722,7 @@ def fetch_news_rss():
                     "url": link,
                 })
                 count += 1
-                if count >= 8:
+                if count >= max_per_feed:
                     break
         except Exception as e:
             print(f"[WARN] News RSS ({label}) failed: {e}")

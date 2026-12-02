@@ -1,0 +1,915 @@
+#!/usr/bin/env python3
+"""
+FriesGo Global V4.0 Phase 2 — Automated Social Media Inquiry Harvester
+======================================================================
+Runs zero-server-cost on GitHub Actions every 6 hours (or manually via workflow_dispatch):
+  1. Loads live T1/T2 schedule, competitor watchlists & month-to-date Apify budget from friesgo-api.
+  2. Harvests fresh comments from:
+       - YouTube Data API v3 (FREE quota: multilingual industrial video discovery + competitor channels)
+       - Apify Cloud Scrapers (TikTok / Facebook / Instagram public posts/ads & watchlists, strictly budget-fused)
+  3. Extracts phone / WhatsApp / email / URL via L0 regex and applies 25-language B2B intent pre-filtering.
+  4. Uses existing GEMINI_API_KEY (with deterministic rule fallback) to grade A/B/C intent, translate to Chinese,
+     and draft native-language opening messages.
+  5. Idempotently ingests leads into Cloudflare D1 via /api/internal/social-harvest/ingest (respects opt-out list).
+  6. Pushes newly discovered S-Tier (Grade A) hot leads directly to team Personal WeChat via PushPlus!
+"""
+
+import argparse
+import datetime
+import hashlib
+import html
+import json
+import os
+import re
+import ssl
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+USER_AGENT = "FriesGoGlobal-SocialHarvester/4.0 (+https://jasunmr389-ship-it.github.io/friesgo-market/)"
+
+DEFAULT_T1_COUNTRIES = [
+    "Saudi Arabia", "United Arab Emirates", "Egypt", "Iraq", "Qatar", "Kuwait", "Oman", "Algeria",
+    "Vietnam", "Indonesia", "Thailand", "Myanmar", "Malaysia", "Philippines", "Cambodia",
+    "Kazakhstan", "Uzbekistan", "Azerbaijan", "Turkey (Türkiye)",
+    "Mexico", "Brazil", "Chile", "Nigeria",
+]
+
+COUNTRY_META = {
+    "Saudi Arabia": ("沙特阿拉伯", "ar", "966"),
+    "United Arab Emirates": ("阿联酋", "en", "971"),
+    "Egypt": ("埃及", "ar", "20"),
+    "Iraq": ("伊拉克", "ar", "964"),
+    "Qatar": ("卡塔尔", "ar", "974"),
+    "Kuwait": ("科威特", "ar", "965"),
+    "Oman": ("阿曼", "ar", "968"),
+    "Algeria": ("阿尔及利亚", "ar", "213"),
+    "Vietnam": ("越南", "vi", "84"),
+    "Indonesia": ("印尼", "id", "62"),
+    "Thailand": ("泰国", "th", "66"),
+    "Myanmar": ("缅甸", "my", "95"),
+    "Malaysia": ("马来西亚", "ms", "60"),
+    "Philippines": ("菲律宾", "en", "63"),
+    "Cambodia": ("柬埔寨", "km", "855"),
+    "Kazakhstan": ("哈萨克斯坦", "ru", "7"),
+    "Uzbekistan": ("乌兹别克斯坦", "ru", "998"),
+    "Azerbaijan": ("阿塞拜疆", "ru", "994"),
+    "Turkey (Türkiye)": ("土耳其", "tr", "90"),
+    "Mexico": ("墨西哥", "es", "52"),
+    "Brazil": ("巴西", "pt", "55"),
+    "Chile": ("智利", "es", "56"),
+    "Nigeria": ("尼日利亚", "en", "234"),
+    "Jordan": ("约旦", "ar", "962"),
+    "Morocco": ("摩洛哥", "fr", "212"),
+    "India": ("印度", "en", "91"),
+    "Pakistan": ("巴基斯坦", "ur", "92"),
+    "Bangladesh": ("孟加拉国", "bn", "880"),
+    "Peru": ("秘鲁", "es", "51"),
+    "Colombia": ("哥伦比亚", "es", "57"),
+    "Argentina": ("阿根廷", "es", "54"),
+    "South Africa": ("南非", "en", "27"),
+    "Kenya": ("肯尼亚", "sw", "254"),
+    "Tanzania": ("坦桑尼亚", "sw", "255"),
+}
+
+# Multilingual industrial YouTube discovery seeds grouped by language
+YT_LANG_SEEDS = {
+    "ar": [
+        ("صمامات صناعية مضخات مياه مصنع", "valve_pipe", "Saudi Arabia"),
+        ("مولدات كهرباء ديزل طاقة شمسية صناعية", "solar_gen", "Egypt"),
+        ("هياكل فولاذية مستودعات كابلات كهربائية", "steel_fastener", "Iraq"),
+    ],
+    "vi": [
+        ("van công nghiệp máy bơm nước nhà máy", "valve_pipe", "Vietnam"),
+        ("kết cấu thép nhà xưởng máy phát điện", "steel_fastener", "Vietnam"),
+    ],
+    "th": [
+        ("ปั๊มน้ำอุตสาหกรรม วาล์วโรงงาน โซลาร์เซลล์", "pump_hydraulic", "Thailand"),
+    ],
+    "my": [
+        ("ဒီဇယ်မီးစက် ဆိုလာ ရေစုပ်စက် စက်ရုံ", "solar_gen", "Myanmar"),
+    ],
+    "id": [
+        ("pompa air industri valve pabrik genset diesel", "pump_hydraulic", "Indonesia"),
+    ],
+    "ms": [
+        ("pam air industri injap kilang kabel elektrik", "valve_pipe", "Malaysia"),
+    ],
+    "km": [
+        ("ម៉ាស៊ីនបូមទឹកឧស្សាហកម្ម សូឡា ម៉ាស៊ីនភ្លើង", "solar_gen", "Cambodia"),
+    ],
+    "ru": [
+        ("промышленная запорная арматура насосы котлы завод", "valve_pipe", "Kazakhstan"),
+        ("металлоконструкции ангар трансформатор кабель", "cable_power", "Uzbekistan"),
+    ],
+    "tr": [
+        ("endüstriyel vana pompa fabrika jeneratör", "valve_pipe", "Turkey (Türkiye)"),
+    ],
+    "es": [
+        ("válvulas industriales bombas agua estructura metálica fábrica", "valve_pipe", "Mexico"),
+    ],
+    "pt": [
+        ("válvulas industriais bombas água estrutura metálica fábrica", "valve_pipe", "Brazil"),
+    ],
+    "en": [
+        ("industrial valve water pump factory supplier China", "valve_pipe", "United Arab Emirates"),
+        ("diesel generator solar power transformer supplier Nigeria Philippines", "solar_gen", "Nigeria"),
+    ],
+}
+
+# Multilingual high-intent buying / price-inquiry signals
+HIGH_INTENT_RE = re.compile(
+    r"(?:"
+    r"\b(?:price|how\s+much|cost|quote|quotation|catalog|catalogue|brochure|moq|fob|cif|"
+    r"supplier|distributor|dealer|agent|wholesale|bulk|send\s+me|dm\s+me|inbox|pm\s+me|"
+    r"whatsapp|contact\s+number|need\s+to\s+buy|want\s+to\s+buy|looking\s+for|interested\s+in|"
+    r"ship\s+to|deliver\s+to|export\s+to)\b|"
+    r"كم\s*السعر|بكم|عرض\s*سعر|سعر|كتالوج|واتساب|تواصل|مطلوب|وكيل|موزع|شحن\s*الى|"
+    r"báo\s*giá|giá\s*bao\s*nhiêu|cần\s*mua|tư\s*vấn|đại\s*lý|nhà\s*phân\s*phối|zalo|"
+    r"ราคาเท่าไหร่|ขอราคา|ใบเสนอราคา|สนใจซื้อ|ขายส่ง|ตัวแทน|ติดต่อ|"
+    r"ဈေးနှုန်း|ဘယ်လောက်|ဝယ်ချင်|လက်ကား|ဖုန်းနံပါတ်|ဆက်သွယ်|"
+    r"berapa\s*harga|minta\s*harga|penawaran|cari\s*supplier|grosir|katalog|"
+    r"sebut\s*harga|borong|pembekal|"
+    r"តម្លៃប៉ុន្មាន|ចង់ទិញ|លក់ដុំ|"
+    r"цена|сколько\s*стоит|прайс|купить\s*оптом|поставщик|коммерческое\s*предложение|"
+    r"fiyat\s*nedir|fiyat\s*teklifi|toptan|tedarikçi|katalog|"
+    r"precio|cuánto\s*cuesta|cotización|mayorista|distribuidor|catálogo|"
+    r"preço|quanto\s*custa|orçamento|atacado|fornecedor|catálogo|"
+    r"combien|devis|fournisseur|grossiste|"
+    r"报价|多少钱|求购|代理|批发|发资料"
+    r")",
+    re.I,
+)
+
+MEDIUM_INTENT_RE = re.compile(
+    r"(?:"
+    r"\b(?:spec|specification|capacity|voltage|60hz|50hz|pressure|dn\d+|pn\d+|hp|kw|kva|"
+    r"warranty|spare\s*parts|factory|manufacturer|where\s+are\s+you|location|available)\b|"
+    r"مواصفات|ضمان|قطع\s*غيار|مصنع|متوفر|"
+    r"thông\s*số|bảo\s*hành|phụ\s*tùng|nhà\s*máy|"
+    r"สเปก|รับประกัน|อะไหล่|โรงงาน|"
+    r"характеристики|гарантия|запчасти|завод"
+    r")",
+    re.I,
+)
+
+SPAM_OR_COMPETITOR_RE = re.compile(
+    r"(?:subscribe\s+to\s+my\s+channel|check\s+out\s+my\s+channel|we\s+are\s+a?\s*manufacturer|"
+    r"we\s+are\s+a?\s*factory|contact\s+us\s+for\s+best\s+price|made-in-china\.com|alibaba\.com|"
+    r"crypto|forex|bitcoin|earn\s+\$\d+|click\s+my\s+profile)",
+    re.I,
+)
+
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,12}")
+URL_RE = re.compile(r"https?://[^\s<>\"'()]+", re.I)
+WA_URL_RE = re.compile(r"(?:wa\.me|api\.whatsapp\.com/send\?phone=)/?\+?(\d{7,15})", re.I)
+PHONE_RE = re.compile(r"(?:\+|00)?\d[\d\s\-()]{6,17}\d")
+
+COUNTRY_MENTION_PATTERNS = [
+    (r"\b(?:saudi|ksa|riyadh|jeddah|dammam)\b|السعودية|الرياض|جدة|الدمام", "Saudi Arabia"),
+    (r"\b(?:uae|dubai|abu\s*dhabi|sharjah)\b|الإمارات|دبي", "United Arab Emirates"),
+    (r"\b(?:egypt|cairo|alexandria)\b|مصر|القاهرة", "Egypt"),
+    (r"\b(?:iraq|baghdad|basra|erbil)\b|العراق|بغداد|البصرة", "Iraq"),
+    (r"\b(?:qatar|doha)\b|قطر|الدوحة", "Qatar"),
+    (r"\b(?:kuwait)\b|الكويت", "Kuwait"),
+    (r"\b(?:oman|muscat|sohar)\b|عمان|مسقط", "Oman"),
+    (r"\b(?:algeria|algiers)\b|الجزائر|algérie", "Algeria"),
+    (r"\b(?:vietnam|hanoi|ho\s*chi\s*minh|saigon)\b|việt\s*nam", "Vietnam"),
+    (r"\b(?:indonesia|jakarta|surabaya)\b", "Indonesia"),
+    (r"\b(?:thailand|bangkok|rayong)\b|ประเทศไทย|ไทย", "Thailand"),
+    (r"\b(?:myanmar|yangon|mandalay|burma)\b|မြန်မာ|ရန်ကုန်", "Myanmar"),
+    (r"\b(?:malaysia|kuala\s*lumpur|selangor)\b", "Malaysia"),
+    (r"\b(?:philippines|manila|cebu)\b", "Philippines"),
+    (r"\b(?:cambodia|phnom\s*penh)\b|កម្ពុជា", "Cambodia"),
+    (r"\b(?:kazakhstan|almaty|astana)\b|казахстан|алматы", "Kazakhstan"),
+    (r"\b(?:uzbekistan|tashkent)\b|узбекистан|ташкент", "Uzbekistan"),
+    (r"\b(?:azerbaijan|baku)\b|азербайджан|баку", "Azerbaijan"),
+    (r"\b(?:turkey|türkiye|istanbul|ankara|izmir)\b|türkiye", "Turkey (Türkiye)"),
+    (r"\b(?:mexico|monterrey|guadalajara)\b|méxico", "Mexico"),
+    (r"\b(?:brazil|sao\s*paulo)\b|brasil", "Brazil"),
+    (r"\b(?:chile|santiago|antofagasta)\b", "Chile"),
+    (r"\b(?:nigeria|lagos|abuja|kano)\b", "Nigeria"),
+    (r"\b(?:kenya|nairobi|mombasa)\b", "Kenya"),
+    (r"\b(?:pakistan|karachi|lahore)\b|پاکستان", "Pakistan"),
+    (r"\b(?:bangladesh|dhaka)\b|বাংলাদেশ", "Bangladesh"),
+    (r"\b(?:morocco|casablanca)\b|maroc|المغرب", "Morocco"),
+    (r"\b(?:peru|lima)\b|perú", "Peru"),
+    (r"\b(?:colombia|bogota|medellin)\b", "Colombia"),
+]
+
+CATEGORY_PATTERNS = [
+    ("valve_pipe", r"valve|flange|pipe|fitting|صمام|مواسير|van\s*công\s*nghiệp|วาล์ว|ဘား|арматур|клапан|vana|válvula"),
+    ("pump_hydraulic", r"pump|hydraulic|slurry|مضخ|máy\s*bơm|ปั๊มน้ำ|ရေစုပ်စက်|pompa|насос|bomba"),
+    ("steel_fastener", r"steel|warehouse|bolt|fastener|هيكل\s*فولاذي|مستودع|kết\s*cấu\s*thép|โครงสร้างเหล็ก|သံမဏိ|металлоконстр|çelik|acero"),
+    ("cable_power", r"cable|transformer|switchgear|substation|كابل|محول|cáp\s*điện|biến\s*áp|สายไฟ|หม้อแปลง|ကေဘယ်|kabel|кабел|трансформатор|trafo"),
+    ("solar_gen", r"solar|pv|inverter|generator|genset|شمسية|مولد|điện\s*mặt\s*trời|máy\s*phát|โซลาร์|เครื่องปั่นไฟ|ဆိုလာ|မီးစက်|genset|генератор|jeneratör"),
+    ("mining_wear", r"mining|crusher|smelter|تعدين|كسار|khai\s*thác\s*mỏ|เหมือง|သတ္တု|горн|дробилк|maden|minería"),
+    ("heating_boiler", r"boiler|heating|heat\s*exchanger|غلاي|lò\s*hơi|หม้อไอน้ำ|котел|теплосеть|kazan|caldera"),
+    ("water_cold", r"desalination|water\s*treatment|cold\s*storage|chiller|تحلية|معالجة\s*مياه|تبريد|xử\s*lý\s*nước|kho\s*lạnh|ห้องเย็น|очист|холодильн"),
+    ("machinery_agri", r"excavator|loader|tractor|agri|forklift|معدات\s*ثقيلة|زراعية|máy\s*công\s*trình|รถขุด|спецтехник"),
+    ("automation_air", r"compressor|plc|sensor|automation|motor|ضاغط\s*هواء|máy\s*nén\s*khí|ปั๊มลม|компрессор"),
+    ("construction_hardware", r"scaffold|crane|hoist|hardware|bearing|سقالات|رافعة|giàn\s*giáo|นั่งร้าน|кран|iskele"),
+]
+
+# Approximate Apify pay-per-result unit cost (USD per 1,000 comments) for conservative budget accounting
+APIFY_COST_PER_1K = {
+    "tiktok": 1.00,
+    "facebook": 2.20,
+    "instagram": 1.80,
+    "linkedin": 2.50,
+    "youtube": 0.60,
+}
+
+APIFY_ACTORS = {
+    "tiktok": "clockworks~tiktok-comments-scraper",
+    "facebook": "apify~facebook-comments-scraper",
+    "instagram": "apify~instagram-comments-scraper",
+}
+
+
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def http_json(url, method="GET", headers=None, payload=None, timeout=25):
+    hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    data = None
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        hdrs.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    ctx = ssl.create_default_context()
+    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, (json.loads(raw) if raw.strip() else {})
+
+
+def detect_script_lang(text, fallback="en"):
+    t = str(text or "")
+    if re.search(r"[\u1000-\u109F]", t):
+        return "my"
+    if re.search(r"[\u0E00-\u0E7F]", t):
+        return "th"
+    if re.search(r"[\u1780-\u17FF]", t):
+        return "km"
+    if re.search(r"[\u0600-\u06FF]", t):
+        return "ar"
+    if re.search(r"[\u0400-\u04FF]", t):
+        return "ru"
+    if re.search(r"[\u0980-\u09FF]", t):
+        return "bn"
+    if re.search(r"[\u4E00-\u9FFF]", t):
+        return "zh"
+    if re.search(r"[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]", t, re.I):
+        return "vi"
+    if re.search(r"[ğşıöüçĞŞİÖÜÇ]", t):
+        return "tr"
+    return fallback or "en"
+
+
+def extract_contacts(text, default_country=""):
+    s = str(text or "")
+    email = ""
+    m_em = EMAIL_RE.search(s)
+    if m_em:
+        email = m_em.group(0).strip().lower()
+
+    wa = ""
+    m_wa = WA_URL_RE.search(s)
+    if m_wa:
+        wa = "+" + m_wa.group(1)
+
+    phone = ""
+    for m_ph in PHONE_RE.finditer(s):
+        raw_p = m_ph.group(0).strip()
+        digits = re.sub(r"[^\d]", "", raw_p)
+        # Avoid years/prices/order numbers: require 8-15 digits and phone context or explicit +/00/leading 0
+        if 8 <= len(digits) <= 15:
+            if raw_p.startswith("+") or raw_p.startswith("00") or raw_p.startswith("0") or re.search(r"(?:wa|whatsapp|tel|phone|call|mob|zalo|واتساب|هاتف|โทร|ဖုန်း)", s, re.I):
+                if digits.startswith("00") and len(digits) > 9:
+                    digits = digits[2:]
+                cc = (COUNTRY_META.get(default_country) or ("", "", ""))[2]
+                if not raw_p.startswith("+") and not raw_p.startswith("00") and cc:
+                    loc = digits.lstrip("0")
+                    if not digits.startswith(cc) and 7 <= len(loc) <= 10:
+                        digits = cc + loc
+                phone = "+" + digits
+                break
+
+    if not wa and phone:
+        wa = phone
+
+    website = ""
+    for m_u in URL_RE.finditer(s):
+        u = m_u.group(0).rstrip(".,);]")
+        if not re.search(r"(?:youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.com|instagram\.com|wa\.me|whatsapp\.com)", u, re.I):
+            website = u
+            break
+
+    return {
+        "contactEmail": email,
+        "contactPhone": phone,
+        "contactWhatsapp": wa,
+        "contactWebsite": website,
+    }
+
+
+def detect_country(text, fallback_country=""):
+    s = str(text or "")
+    for pat, cname in COUNTRY_MENTION_PATTERNS:
+        if re.search(pat, s, re.I):
+            meta = COUNTRY_META.get(cname, (cname, "en", ""))
+            return cname, meta[0]
+    if fallback_country and fallback_country in COUNTRY_META:
+        return fallback_country, COUNTRY_META[fallback_country][0]
+    return "Global", "全球新兴市场"
+
+
+def detect_product_category(text, fallback="chemical_env"):
+    s = str(text or "")
+    for cid, pat in CATEGORY_PATTERNS:
+        if re.search(pat, s, re.I):
+            return cid
+    return fallback or "chemical_env"
+
+
+def default_native_reply(lang, author_name, prod_cat):
+    name = (author_name or "").strip().lstrip("@") or "there"
+    replies = {
+        "ar": f"مرحباً {name}، نحن FriesGo Global مورد مباشر من المصنع في الصين. يسعدنا إرسال الكتالوج الفني وعرض السعر FOB/CIF عبر واتساب أو الرسائل الخاصة.",
+        "vi": f"Chào {name}, bên mình là FriesGo Global cung cấp trực tiếp từ nhà máy Trung Quốc. Mình gửi catalog và báo giá FOB/CIF qua Zalo/WhatsApp hoặc inbox nhé!",
+        "th": f"สวัสดีครับคุณ {name} เราคือ FriesGo Global ส่งตรงจากโรงงานจีน ขออนุญาตส่งแคตตาล็อกและราคา FOB/CIF ให้ทางแชทหรือ WhatsApp นะครับ",
+        "my": f"မင်္ဂလာပါ {name} ခင်ဗျာ၊ ကျွန်ုပ်တို့ FriesGo Global မှ တရုတ်စက်ရုံတိုက်ရိုက် ကက်တလောက်နှင့် FOB/CIF ဈေးနှုန်း ပေးပို့ပေးလိုပါသည်။",
+        "id": f"Halo {name}, kami dari FriesGo Global (langsung dari pabrik Tiongkok). Boleh kami kirimkan katalog teknis & penawaran FOB/CIF via WA/DM?",
+        "ms": f"Salam {name}, kami dari FriesGo Global (pembekal terus kilang China). Boleh kami kongsikan katalog & sebut harga FOB/CIF?",
+        "ru": f"Здравствуйте, {name}! Мы FriesGo Global — прямые поставки с заводов Китая. Готовы отправить каталог и расчёт FOB/CIF в личные сообщения или WhatsApp/Telegram.",
+        "tr": f"Merhaba {name}, FriesGo Global olarak Çin'den doğrudan fabrika çıkışı tedarik sağlıyoruz. Katalog ve FOB/CIF teklifimizi DM veya WhatsApp üzerinden iletebiliriz.",
+        "es": f"Hola {name}, somos FriesGo Global (fábrica directa en China). Con gusto le enviamos catálogo técnico y cotización FOB/CIF por mensaje o WhatsApp.",
+        "pt": f"Olá {name}, somos a FriesGo Global (fornecedora direta da China). Podemos enviar catálogo técnico e cotação FOB/CIF via mensagem ou WhatsApp.",
+        "fr": f"Bonjour {name}, ici FriesGo Global (fournisseur direct d'usine en Chine). Nous pouvons vous transmettre notre catalogue et devis FOB/CIF par message ou WhatsApp.",
+    }
+    return replies.get(
+        lang,
+        f"Hi {name}, this is FriesGo Global (factory-direct industrial supplier in China). Happy to share our catalog & FOB/CIF quote via DM or WhatsApp!",
+    )
+
+
+def rule_score_comment(raw_item):
+    """Deterministic L0 pre-filter & fallback scorer when Gemini API is unavailable."""
+    text = str(raw_item.get("commentText") or "").strip()
+    if len(text) < 4:
+        return None
+    if SPAM_OR_COMPETITOR_RE.search(text):
+        return {
+            "intentGrade": "C",
+            "intentScore": 10,
+            "commentZh": f"[疑似同行/广告] {text[:160]}",
+        }
+    c_en, c_cn = detect_country(text + " " + str(raw_item.get("postTitle") or ""), raw_item.get("countryHint") or "")
+    contacts = extract_contacts(text, c_en)
+    has_ct = bool(contacts["contactEmail"] or contacts["contactPhone"] or contacts["contactWhatsapp"])
+    has_hi = bool(HIGH_INTENT_RE.search(text))
+    has_med = bool(MEDIUM_INTENT_RE.search(text))
+    lang = detect_script_lang(text, raw_item.get("langHint") or (COUNTRY_META.get(c_en) or ("", "en", ""))[1])
+    prod_cat = detect_product_category(text + " " + str(raw_item.get("postTitle") or ""), raw_item.get("productCategory") or "chemical_env")
+
+    if has_hi and has_ct:
+        grade, score = "A", 95
+    elif has_hi:
+        grade, score = "A", 84
+    elif has_ct and has_med:
+        grade, score = "A", 82
+    elif has_ct or has_med:
+        grade, score = "B", 62
+    else:
+        grade, score = "C", 20
+
+    return {
+        "platform": str(raw_item.get("platform") or "youtube").lower(),
+        "sourceMode": raw_item.get("sourceMode") or "keyword_discovery",
+        "watchlistHandle": raw_item.get("watchlistHandle") or "",
+        "externalCommentId": raw_item.get("externalCommentId") or "",
+        "countryEn": c_en,
+        "countryCn": c_cn,
+        "lang": lang,
+        "tier": raw_item.get("tier") or "T1",
+        "productCategory": prod_cat,
+        "productTags": prod_cat,
+        "intentGrade": grade,
+        "intentScore": score,
+        "authorName": str(raw_item.get("authorName") or "Social Buyer")[:120],
+        "authorHandle": str(raw_item.get("authorHandle") or "")[:120],
+        "authorProfileUrl": str(raw_item.get("authorProfileUrl") or "")[:400],
+        "commentText": text[:1200],
+        "commentZh": text[:1200] if lang == "zh" else f"[{lang.upper()}原评待AI译] {text[:240]}",
+        "postTitle": str(raw_item.get("postTitle") or "")[:240],
+        "postUrl": str(raw_item.get("postUrl") or "")[:400],
+        "publishedAt": str(raw_item.get("publishedAt") or now_iso()[:10])[:40],
+        "suggestedReply": default_native_reply(lang, raw_item.get("authorName"), prod_cat),
+        **contacts,
+    }
+
+
+def enrich_with_gemini_batch(candidates):
+    """Classify A/B/C intent, translate to crisp Chinese, and tailor native-language reply via existing GEMINI_API_KEY."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key or not candidates:
+        return candidates
+
+    # Only send A/B candidates (skip pure C noise to save tokens)
+    idx_map = [i for i, c in enumerate(candidates) if c.get("intentGrade") in ("A", "B")][:40]
+    if not idx_map:
+        return candidates
+
+    payload_items = [
+        {
+            "i": idx,
+            "platform": candidates[idx]["platform"],
+            "countryHint": candidates[idx]["countryEn"],
+            "postTitle": candidates[idx]["postTitle"][:120],
+            "comment": candidates[idx]["commentText"][:300],
+            "hasContact": bool(candidates[idx].get("contactPhone") or candidates[idx].get("contactEmail")),
+        }
+        for idx in idx_map
+    ]
+
+    prompt = (
+        "You are a B2B industrial export sales intelligence analyst for FriesGo Global (Chinese industrial supplier: valves, pumps, steel structures, cables, transformers, solar, generators, mining & factory equipment).\n"
+        "Analyze these social media comments. For EACH item return a JSON array of objects with exact keys:\n"
+        '  {"i": int, "grade": "A"|"B"|"C", "score": 0-100, "countryEn": string, "lang": 2-letter code, '
+        '"commentZh": "concise Chinese translation of the comment (<=80 chars)", '
+        '"suggestedReply": "polite, non-spammy 1-sentence B2B opening reply in the buyer\'s own language"}\n'
+        "Grading rules:\n"
+        "- A (80-100): Explicit buyer inquiry asking price/quote/catalog/agent/wholesale/delivery OR leaving phone/WhatsApp/email.\n"
+        "- B (45-79): Potential industrial buyer asking specs, capacity, spare parts, or country availability.\n"
+        "- C (0-44): Competitor self-promotion, spam, consumer retail joke, pure compliment, or irrelevant.\n"
+        "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
+        f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
+    )
+
+    endpoints = [
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+    ]
+    for ep in endpoints:
+        try:
+            _, data = http_json(
+                ep,
+                method="POST",
+                headers={"x-goog-api-key": api_key},
+                payload={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}},
+                timeout=30,
+            )
+            txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
+            parsed = json.loads(txt)
+            if isinstance(parsed, list):
+                for row in parsed:
+                    if not isinstance(row, dict) or not isinstance(row.get("i"), int):
+                        continue
+                    pos = row["i"]
+                    if 0 <= pos < len(candidates):
+                        g = str(row.get("grade") or "").upper()
+                        if g in ("A", "B", "C"):
+                            candidates[pos]["intentGrade"] = g
+                        if isinstance(row.get("score"), (int, float)):
+                            candidates[pos]["intentScore"] = max(0, min(100, int(row["score"])))
+                        if row.get("commentZh"):
+                            candidates[pos]["commentZh"] = str(row["commentZh"]).strip()[:400]
+                        if row.get("suggestedReply"):
+                            candidates[pos]["suggestedReply"] = str(row["suggestedReply"]).strip()[:500]
+                        c_ai = str(row.get("countryEn") or "").strip()
+                        if c_ai and c_ai in COUNTRY_META and candidates[pos]["countryEn"] == "Global":
+                            candidates[pos]["countryEn"] = c_ai
+                            candidates[pos]["countryCn"] = COUNTRY_META[c_ai][0]
+                        l_ai = str(row.get("lang") or "").strip().lower()[:2]
+                        if l_ai and re.match(r"^[a-z]{2}$", l_ai):
+                            candidates[pos]["lang"] = l_ai
+                break
+        except Exception as e:
+            print(f"[WARN] Gemini batch classify fallback on {ep}: {e}")
+    return candidates
+
+
+def harvest_youtube_free(t1_countries, watchlists, max_comments=250):
+    """Harvest fresh comments using FREE YouTube Data API v3."""
+    api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if not api_key:
+        print("[INFO] YOUTUBE_API_KEY not configured; skipping live YouTube API fetch.")
+        return []
+
+    raw_items = []
+    seen_videos = set()
+    active_langs = set()
+    for c in t1_countries:
+        meta = COUNTRY_META.get(c)
+        if meta:
+            active_langs.add(meta[1])
+    if not active_langs:
+        active_langs = {"ar", "vi", "th", "my", "ru", "es", "en"}
+
+    # Rotate 4 seeds per run to stay well within free 10,000 units/day quota
+    all_seeds = []
+    for lang in sorted(active_langs):
+        for q, cat, c_hint in YT_LANG_SEEDS.get(lang, []):
+            all_seeds.append((lang, q, cat, c_hint))
+    hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
+    selected_seeds = [all_seeds[(hour_slot * 4 + k) % len(all_seeds)] for k in range(min(4, len(all_seeds)))] if all_seeds else []
+
+    published_after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    video_queue = []
+
+    # 1. Watchlist direct video URLs
+    for wl in watchlists:
+        if str(wl.get("platform") or "").lower() != "youtube":
+            continue
+        url = str(wl.get("profile_url") or "")
+        m_v = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", url)
+        if m_v and m_v.group(1) not in seen_videos:
+            seen_videos.add(m_v.group(1))
+            video_queue.append({
+                "videoId": m_v.group(1),
+                "postTitle": wl.get("handle_or_name") or "Watchlist Video",
+                "countryHint": wl.get("country_hint") or "",
+                "langHint": "",
+                "productCategory": wl.get("product_category") or "chemical_env",
+                "sourceMode": "competitor_watchlist",
+                "watchlistHandle": wl.get("handle_or_name") or "",
+                "tier": wl.get("tier") or "T1",
+            })
+
+    # 2. Keyword video discovery
+    for lang, query, prod_cat, c_hint in selected_seeds:
+        try:
+            qs = urllib.parse.urlencode({
+                "part": "snippet",
+                "type": "video",
+                "order": "relevance",
+                "maxResults": 3,
+                "publishedAfter": published_after,
+                "q": query,
+                "key": api_key,
+            })
+            _, data = http_json(f"https://www.googleapis.com/youtube/v3/search?{qs}", timeout=18)
+            for it in data.get("items") or []:
+                vid = ((it.get("id") or {}).get("videoId") or "").strip()
+                if not vid or vid in seen_videos:
+                    continue
+                seen_videos.add(vid)
+                snip = it.get("snippet") or {}
+                video_queue.append({
+                    "videoId": vid,
+                    "postTitle": html.unescape(str(snip.get("title") or "")),
+                    "countryHint": c_hint,
+                    "langHint": lang,
+                    "productCategory": prod_cat,
+                    "sourceMode": "keyword_discovery",
+                    "watchlistHandle": "",
+                    "tier": "T1",
+                })
+        except Exception as e:
+            print(f"[WARN] YouTube search failed ({lang}): {e}")
+
+    # 3. Pull comments for queued videos
+    for v in video_queue:
+        if len(raw_items) >= max_comments:
+            break
+        try:
+            qs = urllib.parse.urlencode({
+                "part": "snippet",
+                "videoId": v["videoId"],
+                "maxResults": 25,
+                "order": "time",
+                "textFormat": "plainText",
+                "key": api_key,
+            })
+            _, cdata = http_json(f"https://www.googleapis.com/youtube/v3/commentThreads?{qs}", timeout=18)
+            for thread in cdata.get("items") or []:
+                top = ((thread.get("snippet") or {}).get("topLevelComment") or {})
+                sn = top.get("snippet") or {}
+                txt = str(sn.get("textDisplay") or "").strip()
+                if not txt:
+                    continue
+                raw_items.append({
+                    "platform": "youtube",
+                    "sourceMode": v["sourceMode"],
+                    "watchlistHandle": v["watchlistHandle"],
+                    "externalCommentId": str(top.get("id") or ""),
+                    "countryHint": v["countryHint"],
+                    "langHint": v["langHint"],
+                    "tier": v["tier"],
+                    "productCategory": v["productCategory"],
+                    "authorName": str(sn.get("authorDisplayName") or "YouTube User"),
+                    "authorHandle": str(sn.get("authorDisplayName") or ""),
+                    "authorProfileUrl": str(sn.get("authorChannelUrl") or ""),
+                    "commentText": txt,
+                    "postTitle": v["postTitle"],
+                    "postUrl": f"https://www.youtube.com/watch?v={v['videoId']}",
+                    "publishedAt": str(sn.get("publishedAt") or "")[:10],
+                })
+                if len(raw_items) >= max_comments:
+                    break
+        except Exception as e:
+            print(f"[WARN] YouTube comments fetch failed ({v['videoId']}): {e}")
+
+    return raw_items
+
+
+def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_comments=250):
+    """Harvest TikTok / Facebook / Instagram comments via Apify REST API with strict budget fuse."""
+    token = os.environ.get("APIFY_API_TOKEN", "").strip()
+    if not token:
+        print("[INFO] APIFY_API_TOKEN not configured; skipping Apify cloud scrapers.")
+        return [], 0.0, False
+    if remaining_usd <= 0.01:
+        print(f"[WARN] Monthly Apify budget fused (remaining=${remaining_usd:.4f}); skipping Apify calls.")
+        return [], 0.0, True
+
+    raw_items = []
+    est_usd = 0.0
+    fused = False
+
+    by_plat = {"tiktok": [], "facebook": [], "instagram": []}
+    for wl in watchlists:
+        pl = str(wl.get("platform") or "").lower()
+        if pl in by_plat and pl in enabled_platforms and wl.get("profile_url"):
+            by_plat[pl].append(wl)
+
+    for plat, items in by_plat.items():
+        if not items or len(raw_items) >= max_comments:
+            continue
+        unit_cost = APIFY_COST_PER_1K.get(plat, 2.0)
+        cap_comments = min(60, max_comments - len(raw_items))
+        projected_cost = (cap_comments / 1000.0) * unit_cost
+        if est_usd + projected_cost > remaining_usd:
+            fused = True
+            print(f"[WARN] Apify budget cap prevents running {plat} (projected=${projected_cost:.3f}, rem=${remaining_usd - est_usd:.3f})")
+            continue
+
+        actor = APIFY_ACTORS[plat]
+        urls = [w["profile_url"] for w in items[:5]]
+        if plat == "tiktok":
+            actor_input = {"postURLs": urls, "commentsPerPost": min(25, cap_comments)}
+        elif plat == "facebook":
+            actor_input = {"startUrls": [{"url": u} for u in urls], "resultsLimit": cap_comments}
+        else:
+            actor_input = {"directUrls": urls, "resultsLimit": cap_comments}
+
+        try:
+            endpoint = f"https://api.apify.com/v2/acts/{actor}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=90"
+            _, rows = http_json(endpoint, method="POST", payload=actor_input, timeout=100)
+            if isinstance(rows, list):
+                est_usd += (len(rows) / 1000.0) * unit_cost
+                wl_lookup = {str(w["profile_url"]).lower(): w for w in items}
+                for r in rows[:cap_comments]:
+                    if not isinstance(r, dict):
+                        continue
+                    txt = str(r.get("text") or r.get("comment") or r.get("message") or "").strip()
+                    if not txt:
+                        continue
+                    post_url = str(r.get("postUrl") or r.get("facebookUrl") or r.get("videoWebUrl") or r.get("inputUrl") or urls[0])
+                    wl_ref = wl_lookup.get(post_url.lower(), items[0])
+                    author = str(r.get("uniqueId") or r.get("profileName") or r.get("ownerUsername") or r.get("author") or "Social User")
+                    raw_items.append({
+                        "platform": plat,
+                        "sourceMode": "competitor_watchlist",
+                        "watchlistHandle": wl_ref.get("handle_or_name") or "",
+                        "externalCommentId": str(r.get("cid") or r.get("id") or r.get("commentId") or ""),
+                        "countryHint": wl_ref.get("country_hint") or "",
+                        "langHint": "",
+                        "tier": wl_ref.get("tier") or "T1",
+                        "productCategory": wl_ref.get("product_category") or "chemical_env",
+                        "authorName": author,
+                        "authorHandle": str(r.get("uniqueId") or r.get("ownerUsername") or author),
+                        "authorProfileUrl": str(r.get("profileUrl") or r.get("authorUrl") or ""),
+                        "commentText": txt,
+                        "postTitle": str(r.get("postTitle") or wl_ref.get("handle_or_name") or f"{plat.title()} Watchlist Post"),
+                        "postUrl": post_url,
+                        "publishedAt": str(r.get("date") or r.get("createTimeISO") or r.get("timestamp") or now_iso())[:10],
+                    })
+        except Exception as e:
+            print(f"[WARN] Apify {plat} scraper error: {e}")
+
+    return raw_items, round(est_usd, 4), fused
+
+
+def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
+    """Push newly discovered S-Tier (Grade A) hot social inquiries directly to Personal WeChat via PushPlus."""
+    if not new_s_leads:
+        return 0
+    token = os.environ.get("PUSHPLUS_TOKEN", "").strip()
+    topic = os.environ.get("PUSHPLUS_TOPIC", "").strip()
+    if not token:
+        print(f"[INFO] PUSHPLUS_TOKEN not set; skipping personal WeChat push for {len(new_s_leads)} S-tier lead(s).")
+        return 0
+
+    # Batch up to 5 hot leads into a single clean personal WeChat card to avoid spam flooding
+    top_leads = new_s_leads[:5]
+    title = f"🔥 FriesGo 社媒热盘：新抓到 {len(new_s_leads)} 条 A 级询价线索"
+    cards = []
+    for idx, ld in enumerate(top_leads, 1):
+        plat = str(ld.get("platform") or "").upper()
+        country = ld.get("countryCn") or ld.get("countryEn") or "海外"
+        zh = html.escape(str(ld.get("commentZh") or ld.get("commentText") or "")[:160])
+        orig = html.escape(str(ld.get("commentText") or "")[:140])
+        wa_raw = str(ld.get("contactWhatsapp") or ld.get("contactPhone") or "").strip()
+        wa_digits = re.sub(r"[^\d]", "", wa_raw)
+        reply = str(ld.get("suggestedReply") or "")
+        wa_link_html = (
+            f'<p>📱 <b>WhatsApp/电话：</b><a href="https://wa.me/{wa_digits}?text={urllib.parse.quote(reply)}">{html.escape(wa_raw)}（点此直聊）</a></p>'
+            if len(wa_digits) >= 8
+            else ""
+        )
+        em = str(ld.get("contactEmail") or "").strip()
+        em_html = f"<p>📧 <b>邮箱：</b>{html.escape(em)}</p>" if em else ""
+        post_url = str(ld.get("postUrl") or "")
+        post_html = f'<p>🔗 <a href="{html.escape(post_url)}">查看原帖评论区</a></p>' if post_url else ""
+        cards.append(
+            f"<div style='border:1px solid #e8d9c6;border-radius:8px;padding:10px;margin-bottom:10px'>"
+            f"<p><b>{idx}. [{plat}] {html.escape(country)} · {html.escape(str(ld.get('authorName') or ''))}</b></p>"
+            f"<p><b>中文译文：</b>{zh}</p>"
+            f"<p style='color:#666;font-size:12px'>原评论：{orig}</p>"
+            f"{wa_link_html}{em_html}{post_html}"
+            f"<p style='background:#fdf8f1;padding:6px;border-radius:6px;font-size:12px'><b>推荐母语首句：</b>{html.escape(reply)}</p>"
+            f"</div>"
+        )
+    pool_link = f"{public_url.rstrip('/')}/?open=autosocial"
+    content_html = (
+        f"<h3>🤖 FriesGo 社媒全自动截流 · S 级热线索提醒</h3>"
+        f"<p>本轮共发现 <b>{len(new_s_leads)}</b> 条 A 级明确询价/留号线索，请尽快在黄金 1 小时内认领联系：</p>"
+        + "".join(cards)
+        + f"<p><a href='{html.escape(pool_link)}' style='display:inline-block;padding:8px 14px;background:#e67312;color:#fff;border-radius:6px;text-decoration:none'>🚀 打开工作台一键认领并防撞单</a></p>"
+    )
+
+    if dry_run:
+        print(f"[DRY-RUN] Would send PushPlus personal WeChat card: {title} (topic={topic or 'single'})")
+        return len(top_leads)
+
+    body = {
+        "token": token,
+        "title": title,
+        "content": content_html,
+        "template": "html",
+    }
+    if topic:
+        body["topic"] = topic
+    try:
+        api_url = os.environ.get("PUSHPLUS_API_URL", "https://www.pushplus.plus/send")
+        _, resp = http_json(api_url, method="POST", payload=body, timeout=12)
+        if resp.get("code") == 200 or resp.get("ok"):
+            print(f"[OK] PushPlus personal WeChat alert delivered ({len(top_leads)} leads shown).")
+            return len(top_leads)
+        print(f"[WARN] PushPlus returned non-200 response: {resp}")
+    except Exception as e:
+        print(f"[WARN] PushPlus alert failed: {e}")
+    return 0
+
+
+def run_harvest(args):
+    started_at = now_iso()
+    api_base = os.environ.get("FRIESGO_API_BASE", "").strip().rstrip("/")
+    ops_token = os.environ.get("OPS_SERVICE_TOKEN", "").strip()
+    ops_env = os.environ.get("FRIESGO_OPS_ENV", "production").strip() or "production"
+    public_url = os.environ.get("PUBLIC_SITE_URL", "https://jasunmr389-ship-it.github.io/friesgo-market").strip()
+
+    config = {
+        "enabled": True,
+        "t1Countries": DEFAULT_T1_COUNTRIES,
+        "t2Countries": [],
+        "enabledPlatforms": ["youtube", "tiktok", "facebook", "instagram"],
+        "monthlyApifyBudgetUsd": 15.0,
+        "dailyMaxComments": 600,
+        "pushplusSTierEnabled": True,
+    }
+    watchlists = []
+    remaining_usd = 15.0
+
+    # 1. Fetch live team config & watchlists from Cloudflare API when configured
+    if api_base and ops_token and not args.mock_file:
+        try:
+            _, cfg_resp = http_json(
+                f"{api_base}/api/internal/social-harvest/config",
+                headers={"X-OPS-Service-Token": ops_token, "X-OPS-Env": ops_env},
+                timeout=15,
+            )
+            if cfg_resp.get("ok"):
+                config = cfg_resp.get("config") or config
+                watchlists = cfg_resp.get("watchlists") or []
+                remaining_usd = float(((cfg_resp.get("budget") or {}).get("remainingApifyUsd")) or 0.0)
+                print(
+                    f"[INFO] Loaded live config: enabled={config.get('enabled')} T1={len(config.get('t1Countries') or [])} "
+                    f"watchlists={len(watchlists)} remainingApify=${remaining_usd:.2f}"
+                )
+        except Exception as e:
+            print(f"[WARN] Failed to load live config from {api_base} (using defaults): {e}")
+
+    if not config.get("enabled", True) and not args.force:
+        print("[INFO] Auto social harvest is paused in team config. Exiting cleanly.")
+        return {"ok": True, "paused": True, "leads": []}
+
+    # 2. Collect raw social comments
+    raw_items = []
+    est_usd = 0.0
+    budget_fused = False
+    used_platforms = []
+
+    if args.mock_file:
+        with open(args.mock_file, "r", encoding="utf-8") as f:
+            mock_data = json.load(f)
+        raw_items = mock_data if isinstance(mock_data, list) else (mock_data.get("items") or [])
+        used_platforms = sorted({str(x.get("platform") or "youtube").lower() for x in raw_items})
+    else:
+        max_c = int(config.get("dailyMaxComments") or 600)
+        enabled_plats = [str(x).lower() for x in (config.get("enabledPlatforms") or ["youtube"])]
+        if "youtube" in enabled_plats:
+            yt_rows = harvest_youtube_free(config.get("t1Countries") or DEFAULT_T1_COUNTRIES, watchlists, max_comments=max_c // 2)
+            raw_items.extend(yt_rows)
+            if yt_rows:
+                used_platforms.append("youtube")
+        apify_rows, est_usd, budget_fused = harvest_apify_platforms(enabled_plats, watchlists, remaining_usd, max_comments=max_c // 2)
+        raw_items.extend(apify_rows)
+        for pl in ("tiktok", "facebook", "instagram"):
+            if any(r.get("platform") == pl for r in apify_rows):
+                used_platforms.append(pl)
+
+    # 3. Rule-based L0 filter & contact extraction
+    candidates = []
+    for raw in raw_items:
+        scored = rule_score_comment(raw)
+        if scored:
+            candidates.append(scored)
+
+    # 4. AI intent classification & Chinese translation (reuses GEMINI_API_KEY)
+    candidates = enrich_with_gemini_batch(candidates)
+
+    # Keep all A & B leads, plus up to 15 C leads for audit/tuning visibility
+    keep_ab = [c for c in candidates if c.get("intentGrade") in ("A", "B")]
+    keep_c = [c for c in candidates if c.get("intentGrade") == "C"][:15]
+    final_leads = keep_ab + keep_c
+
+    run_meta = {
+        "triggerSource": args.trigger or "cron",
+        "tierScope": args.tier or "T1",
+        "platforms": used_platforms,
+        "scannedComments": len(raw_items),
+        "estApifyUsd": est_usd,
+        "budgetFused": budget_fused,
+        "status": "ok",
+        "startedAt": started_at,
+    }
+
+    # 5. Ingest into D1 & push newly inserted S-tier leads to personal WeChat
+    new_s_leads = [c for c in final_leads if c.get("intentGrade") == "A"]
+    ingest_result = None
+    if api_base and ops_token and not args.dry_run:
+        try:
+            _, ingest_result = http_json(
+                f"{api_base}/api/internal/social-harvest/ingest",
+                method="POST",
+                headers={"X-OPS-Service-Token": ops_token, "X-OPS-Env": ops_env},
+                payload={"leads": final_leads, "run": run_meta},
+                timeout=30,
+            )
+            new_s_leads = ingest_result.get("newSTierLeads") or []
+            print(f"[OK] Ingested into D1: {ingest_result.get('counts')}")
+        except Exception as e:
+            print(f"[ERROR] Failed to ingest leads to {api_base}: {e}")
+            raise SystemExit(1)
+
+    notified = 0
+    if config.get("pushplusSTierEnabled", True) and new_s_leads:
+        notified = send_pushplus_s_tier(new_s_leads, public_url, dry_run=args.dry_run)
+
+    summary = {
+        "ok": True,
+        "scanned": len(raw_items),
+        "candidates": len(candidates),
+        "kept": len(final_leads),
+        "gradeA": sum(1 for x in final_leads if x["intentGrade"] == "A"),
+        "gradeB": sum(1 for x in final_leads if x["intentGrade"] == "B"),
+        "gradeC": sum(1 for x in final_leads if x["intentGrade"] == "C"),
+        "estApifyUsd": est_usd,
+        "budgetFused": budget_fused,
+        "sTierNotified": notified,
+        "ingest": ingest_result,
+    }
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description="FriesGo Global V4.0 Automated Social Media Harvester")
+    parser.add_argument("--dry-run", action="store_true", help="Run harvesting & scoring without writing to D1 or sending real alerts")
+    parser.add_argument("--force", action="store_true", help="Run even if config.enabled is false")
+    parser.add_argument("--tier", default="T1", help="Target tier scope (T1 / T2 / all)")
+    parser.add_argument("--trigger", default="cron", help="Trigger source label")
+    parser.add_argument("--mock-file", default="", help="Optional local JSON file of raw mock comments for deterministic testing")
+    args = parser.parse_args()
+    run_harvest(args)
+
+
+if __name__ == "__main__":
+    main()

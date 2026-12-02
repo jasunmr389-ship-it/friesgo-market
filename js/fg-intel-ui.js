@@ -92,8 +92,8 @@
       '  <div class="fg-modal-dialog" style="max-width:1040px;width:96vw;max-height:90vh;display:flex;flex-direction:column">' +
       '    <div class="fg-modal-head" style="flex-wrap:wrap;gap:8px">' +
       '      <div>' +
-      '        <h3 style="margin:0">🗄️ 全球商机与买家永久沉淀库 · 国别社媒触达路由 (V3.2)</h3>' +
-      '        <div style="font-size:12px;color:var(--muted);margin-top:2px">每日自动抓取全量沉淀入云端库（自动按国家 / 工业品 / 阶段 / 重复中标买家归类，零浪费）</div>' +
+      '        <h3 style="margin:0">🗄️ 全球商机总库 · 自动社媒线索池 · ROI 复盘 (V4.0)</h3>' +
+      '        <div style="font-size:12px;color:var(--muted);margin-top:2px">每日招采永久归档 · 146国社媒路由 · 全自动社媒热盘 · 多渠道/语种 ROI 复盘</div>' +
       '      </div>' +
       '      <button type="button" class="pill" id="btnCloseIntelModal" style="min-height:28px;padding:2px 10px;font-size:12px">✕ 关闭</button>' +
       '    </div>' +
@@ -102,6 +102,8 @@
       '      <button type="button" class="pill primary" data-intel-tab="items">📦 永久商机归档库</button>' +
       '      <button type="button" class="pill" data-intel-tab="buyers">🏢 全球买家与设计院名录</button>' +
       '      <button type="button" class="pill" data-intel-tab="channels">🌍 国别社媒与本地找客库</button>' +
+      '      <button type="button" class="pill" data-intel-tab="autosocial">🤖 社媒全自动线索池</button>' +
+      '      <button type="button" class="pill" data-intel-tab="roi">📊 渠道/语种 ROI 复盘</button>' +
       '    </div>' +
       '    <div id="fgIntelBody" style="overflow-y:auto;flex:1;min-height:260px;padding-right:2px"></div>' +
       '  </div>' +
@@ -468,6 +470,20 @@
             var claimBtn = it.claimed_company_id
               ? '<span class="fta-tag" style="margin-left:0">✅ 已在团队客户库</span>'
               : '<button type="button" class="pill primary" data-claim-uid="' + esc(it.item_uid) + '" style="min-height:26px;padding:2px 10px;font-size:12px">📥 加入团队客户库</button>';
+            var waHtml = "";
+            if (it.contact_phone && w.FG_I18N_CATALOG && typeof w.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function") {
+              var waInfo = w.FG_I18N_CATALOG.buildWhatsAppDirectLink(it.contact_phone, it.country_en || it.country_cn, {
+                company: it.buyer_name || "",
+                product: it.product_tags || "industrial equipment",
+                projectTitle: it.title || ""
+              });
+              if (waInfo && waInfo.ok) {
+                waHtml =
+                  '<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="' + esc(waInfo.waUrl) + '" title="' +
+                  esc("母语直聊 WhatsApp（" + waInfo.langNameCn + " · " + waInfo.formatted + (waInfo.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
+                  '" style="min-height:26px;padding:2px 10px;font-size:12px">💬 母语直聊 WhatsApp</a>';
+              }
+            }
             return (
               '<div class="radar-card" style="padding:11px">' +
               '  <div class="radar-card-head" style="margin-bottom:4px">' +
@@ -487,6 +503,7 @@
               "  </div>" +
               '  <div class="pills" style="gap:6px">' +
               claimBtn +
+              waHtml +
               (it.source_url ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(it.source_url) + '" style="min-height:26px;padding:2px 10px;font-size:12px">查看原文</a>' : "") +
               "  </div>" +
               "</div>"
@@ -576,6 +593,20 @@
               : (b.latest_project_uid
                   ? '<button type="button" class="pill primary" data-claim-uid="' + esc(b.latest_project_uid) + '" style="min-height:26px;padding:2px 10px;font-size:12px">📥 加入团队客户库</button>'
                   : "");
+            var buyerWaHtml = "";
+            if (b.contact_phone && w.FG_I18N_CATALOG && typeof w.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function") {
+              var bWa = w.FG_I18N_CATALOG.buildWhatsAppDirectLink(b.contact_phone, b.country_en || b.country_cn, {
+                company: b.buyer_name || "",
+                product: "industrial valves, pumps & project equipment",
+                projectTitle: b.latest_project_title || ""
+              });
+              if (bWa && bWa.ok) {
+                buyerWaHtml =
+                  '<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="' + esc(bWa.waUrl) + '" title="' +
+                  esc("母语直聊 WhatsApp（" + bWa.langNameCn + " · " + bWa.formatted + (bWa.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
+                  '" style="min-height:26px;padding:2px 10px;font-size:12px">💬 母语直聊 WhatsApp</a>';
+              }
+            }
             return (
               '<div class="radar-card" style="padding:11px">' +
               '  <div class="radar-card-head" style="margin-bottom:4px">' +
@@ -593,6 +624,7 @@
               "  </div>" +
               '  <div class="pills" style="gap:6px">' +
               claimBtn +
+              buyerWaHtml +
               '    <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + liQ + '" style="min-height:26px;padding:2px 10px;font-size:12px">👔 挖采购/总工 LinkedIn</a>' +
               "  </div>" +
               "</div>"
@@ -611,6 +643,22 @@
     state.tab = tab;
     var body = d.getElementById("fgIntelBody");
     if (!body) return;
+    if (tab === "autosocial") {
+      if (w.FG_AUTO_SOCIAL && typeof w.FG_AUTO_SOCIAL.renderTab === "function") {
+        w.FG_AUTO_SOCIAL.renderTab(body);
+      } else {
+        body.innerHTML = '<div style="padding:16px;color:var(--muted)">社媒全自动线索模块尚未加载。</div>';
+      }
+      return;
+    }
+    if (tab === "roi") {
+      if (w.FG_ROI_UI && typeof w.FG_ROI_UI.renderRoiTab === "function") {
+        w.FG_ROI_UI.renderRoiTab(body);
+      } else {
+        body.innerHTML = '<div style="padding:16px;color:var(--muted)">ROI 复盘看板模块尚未加载。</div>';
+      }
+      return;
+    }
     if (tab === "channels") renderChannelsTab(body);
     else if (tab === "buyers") renderBuyersTab(body);
     else renderItemsTab(body);
@@ -633,7 +681,7 @@
   }
 
   function mountTriggers() {
-    // 1. Add crisp trigger button next to "刷新最新情报" in radar-live
+    // 1. Add crisp trigger buttons next to "刷新最新情报" in radar-live
     var refreshBtn = d.getElementById("btnRefreshFeed");
     if (refreshBtn && !d.getElementById("btnOpenIntelWarehouse")) {
       var btn = d.createElement("button");
@@ -645,6 +693,16 @@
         openIntelWarehouse("items");
       });
       refreshBtn.insertAdjacentElement("afterend", btn);
+
+      var asBtn = d.createElement("button");
+      asBtn.type = "button";
+      asBtn.id = "btnOpenAutoSocialPool";
+      asBtn.className = "pill";
+      asBtn.textContent = "🤖 社媒全自动热盘";
+      asBtn.addEventListener("click", function () {
+        openIntelWarehouse("autosocial");
+      });
+      btn.insertAdjacentElement("afterend", asBtn);
     }
     // 2. Add quick channel router button in market-table meta strip
     var cmpBtn = d.getElementById("btnJumpCompare");
@@ -668,7 +726,7 @@
       tBtn.id = "btnTopOpenIntelWarehouse";
       tBtn.className = "pill";
       tBtn.style.cssText = "min-height:30px;padding:2px 9px;font-size:12px";
-      tBtn.title = "永久商机归档库、全球买家与设计院名录、国别社媒与官方找客入口";
+      tBtn.title = "永久商机归档库、全球买家与设计院名录、国别社媒与社媒全自动热盘";
       tBtn.textContent = "🗄️ 商机总库";
       tBtn.addEventListener("click", function () {
         openIntelWarehouse("items");
@@ -685,6 +743,19 @@
         }
       });
     }
+    // 5. V4.0 PushPlus personal WeChat S-tier deep-link (?open=autosocial or ?open=roi)
+    try {
+      var sp = new URLSearchParams(w.location.search || "");
+      if (sp.get("open") === "autosocial") {
+        setTimeout(function () {
+          openIntelWarehouse("autosocial");
+        }, 250);
+      } else if (sp.get("open") === "roi") {
+        setTimeout(function () {
+          openIntelWarehouse("roi");
+        }, 250);
+      }
+    } catch (e) {}
   }
 
   w.FG_INTEL_UI = {
