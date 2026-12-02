@@ -700,10 +700,9 @@ def enrich_with_gemini_batch(candidates):
         return candidates
 
     endpoints = [
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
     ]
 
     for start in range(0, len(idx_all), 10):
@@ -872,15 +871,17 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
             except Exception as e:
                 print(f"[WARN] YouTube channel video list failed ({channel_id}): {e}")
 
-    # 2. Keyword video discovery
-    for lang, query, prod_cat, c_hint in selected_seeds:
+    # 2. Keyword video discovery: mix 30-day newest uploads (order=date -> high 7d comment density) + 365-day relevance
+    published_after_recent = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for s_idx, (lang, query, prod_cat, c_hint) in enumerate(selected_seeds):
         try:
+            use_date = (s_idx % 2 == 0)
             qs = urllib.parse.urlencode({
                 "part": "snippet",
                 "type": "video",
-                "order": "relevance",
+                "order": "date" if use_date else "relevance",
                 "maxResults": 6,
-                "publishedAfter": published_after,
+                "publishedAfter": published_after_recent if use_date else published_after,
                 "q": query,
                 "key": api_key,
             })
@@ -1064,6 +1065,7 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                     "searchQueries": [tt_query],
                     "resultsPerPage": 5,
                     "searchSection": "/video",
+                    "oldestPostDateUnified": "14 days",
                     "shouldDownloadVideos": False,
                     "shouldDownloadCovers": False,
                 },
