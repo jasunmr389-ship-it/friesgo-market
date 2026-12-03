@@ -84,6 +84,7 @@ jobs:
           node -c js/fg-cloud-ui.js
           node -c js/fg-v3-client.js
           node -c js/fg-v3-ui.js
+          node -c js/fg-valve-pipe-pro.js
           node -c js/fg-auto-social.js
           node -c js/fg-intel-ui.js
           node -c js/fg-rfq-i18n.js
@@ -125,6 +126,9 @@ jobs:
 
       - name: Run V5.1 Modern SaaS UI/UX Redesign, Master-Detail Social Inbox & Full-Page AI Ops Browser Gate
         run: node tests/v51-ui-redesign-verify.js
+
+      - name: Run V5.2 Order-Closing Suite (Reddit Harvester, 24-Competitor Seed, PDF Quotation, PE100 Nesting & WA Guard) Gate
+        run: node tests/v52-order-closing-verify.js
 
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js

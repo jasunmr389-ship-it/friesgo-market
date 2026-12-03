@@ -600,7 +600,11 @@ html[data-theme="dark"] .fx-src-pill.live{color:#86efac}
 .fg-aiops-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start;max-width:100%}
 .fg-aiops-grid>*,.fg-aiops-grid .card{min-width:0;max-width:100%;overflow-wrap:anywhere}
 
+.mobile-more-btn{display:none}
+.mobile-more-drawer{position:absolute;top:calc(100% + 4px);right:10px;width:220px;max-width:calc(100vw - 20px);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.18);padding:6px;display:flex;flex-direction:column;gap:3px;z-index:95}
+.mobile-more-drawer[hidden]{display:none!important}
 @media(max-width:960px){
+  .mobile-more-btn{display:inline-flex!important}
   .fg-inbox-split{grid-template-columns:minmax(0,1fr);gap:12px}
   .fg-inbox-rows{max-height:420px;min-height:0}
   .fg-inbox-detail{position:static;padding:14px}
@@ -626,7 +630,7 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 <body>
 <div class="app-shell">
   <aside class="sidebar" aria-label="主导航">
-    <div class="sb-head">
+    <div class="sb-head" style="position:relative">
       <div class="brand-box" id="brandHome" title="回到今日工作台">
         <img class="logo js-logo" src="favicon.png?v=3" alt="FriesGo Global logo">
         <div style="min-width:0">
@@ -634,7 +638,18 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
           <div class="brand-sub">工业品外贸工作台</div>
         </div>
       </div>
-      <button class="icon-btn" id="themeBtn" type="button" title="切换深色/浅色主题" aria-label="切换深色/浅色主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg></button>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <button class="icon-btn" id="themeBtn" type="button" title="切换深色/浅色主题" aria-label="切换深色/浅色主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg></button>
+        <button class="icon-btn mobile-more-btn" id="btnMobileMoreNav" type="button" title="更多栏目导航" aria-label="更多栏目导航" aria-expanded="false">☰</button>
+      </div>
+      <div class="mobile-more-drawer" id="mobileMoreDrawer" hidden>
+        <button type="button" class="sub-tool-btn" data-home-jump="ai-ops-page">🧠 复盘与 AI 进化中心</button>
+        <button type="button" class="sub-tool-btn" data-home-jump="market-table">🌍 146国市场资料库</button>
+        <button type="button" class="sub-tool-btn" data-home-jump="radar-live">🏆 世行刚中标总包商</button>
+        <button type="button" class="sub-tool-btn" data-home-jump="container-calc">🚰 PE管套管装柜 / 阀门换算</button>
+        <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方产品询价页 (RFQ)</a>
+        <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 合作与加入入口 (Join)</a>
+      </div>
     </div>
 
     <div class="ws-group-label">日常核心工作流</div>
@@ -810,9 +825,10 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       <div class="fg-page-head">
         <div>
           <h1>🔥 社媒热盘收件箱</h1>
-          <div class="sub-line">每 6 小时自动截流 7 天内 YouTube / TikTok / Facebook / Instagram 询价评论（阀门/PE管道优先），左侧快筛、右侧一键认领或母语直聊，键盘 <kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">J</kbd>/<kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">K</kbd> 切换。</div>
+          <div class="sub-line">每 6 小时自动截流 7 天内 YouTube / Reddit / TikTok / Facebook / Instagram 询价评论（阀门/PE管道优先），支持防重改写、反向引流追踪报价页与键盘 <kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">J</kbd>/<kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">K</kbd> 切换。</div>
         </div>
         <div class="home-ctas">
+          <button type="button" class="pill" data-home-jump="radar-live">🏆 世行中标总包商</button>
           <button type="button" class="pill" data-home-jump="ai-ops-page">🧠 AI 进化与设置 →</button>
           <button type="button" class="pill" data-home-jump="client-list">👥 客户公海 →</button>
         </div>
@@ -14247,11 +14263,34 @@ if(window.FG_STORE){
     var a = document.getElementById("lnkCloudRerun");
     if(a && m && seg) a.href = "https://github.com/" + m[1] + "/" + seg + "/actions";
   } catch(e){}
+  var mBtn = document.getElementById("btnMobileMoreNav");
+  var mDrw = document.getElementById("mobileMoreDrawer");
+  if(mBtn && mDrw){
+    mBtn.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var nextOpen = mDrw.hidden;
+      mDrw.hidden = !nextOpen;
+      mBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+    });
+    document.addEventListener("click", function(ev){
+      if(!mDrw.hidden && !mDrw.contains(ev.target) && ev.target !== mBtn){
+        mDrw.hidden = true;
+        mBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+    mDrw.addEventListener("click", function(ev){
+      if(ev.target.closest("button,a")){
+        mDrw.hidden = true;
+        mBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
 })();
 </script>
 <script src="js/fg-cloud-ui.js"></script>
 <script src="js/fg-v3-client.js"></script>
 <script src="js/fg-v3-ui.js"></script>
+<script src="js/fg-valve-pipe-pro.js"></script>
 <script src="js/fg-auto-social.js"></script>
 <script src="js/fg-intel-ui.js"></script>
 <script src="js/fg-enrichment-ui.js"></script>

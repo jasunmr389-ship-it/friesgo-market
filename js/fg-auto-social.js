@@ -258,6 +258,37 @@
     if (meta.bioEnriched) enrichChips.push('<span class="fg-chip-soft ok">🔗 主页Bio已挖号</span>');
     if (meta.websiteEnriched) enrichChips.push('<span class="fg-chip-soft">🌐 官网已自动背调</span>');
 
+    var rfqBase = "";
+    try { rfqBase = (localStorage.getItem("friesgo_custom_rfq_base_v1") || "").trim(); } catch (e) {}
+    if (!rfqBase) rfqBase = "https://jasunmr389-ship-it.github.io/friesgo-market/rfq.html";
+    var cleanLang = /^(en|zh|ar|es|pt|ru|fr|vi|th|id|my|tr)$/.test(rvLang) ? rvLang : "en";
+    var trackedRfqUrl =
+      meta.trackedRfqUrl ||
+      (rfqBase.replace(/\/+$/, "") +
+        "?ref=soc_" + encodeURIComponent(String(ld.lead_uid || "").slice(0, 24)) +
+        "&lead=soc_" + encodeURIComponent(String(ld.lead_uid || "").slice(0, 24)) +
+        "&src=" + encodeURIComponent(ld.platform || "social") +
+        "&lang=" + encodeURIComponent(cleanLang) +
+        "&prod=" + encodeURIComponent(ld.product_category === "valve_pipe" ? "valves" : "unspecified") +
+        (ld.country_en && ld.country_en !== "Global" ? "&country=" + encodeURIComponent(ld.country_en) : ""));
+
+    var buyerQuery = ((ld.author_name || ld.author_handle || "").replace(/^[@u/]+/, "") + " " + (ld.country_en && ld.country_en !== "Global" ? ld.country_en : "") + " valve OR HDPE pipe").trim();
+    var reverseLookupHtml =
+      '<div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">暂未提取公开电话/邮箱 — 可一键反向引流到追踪报价页，或快速反查买家公司触点：</div>' +
+      '<div class="pills" style="margin:0;gap:6px">' +
+      '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + encodeURIComponent(buyerQuery + " email OR whatsapp") + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🔎 Google反查公司/邮箱</a>' +
+      '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(buyerQuery) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">👔 LinkedIn找采购</a>' +
+      '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/' + encodeURIComponent(buyerQuery) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🗺️ 地图查官网电话</a>' +
+      '  <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(trackedRfqUrl) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🎯 预览追踪报价页</a>' +
+      "</div>";
+
+    var waGuardHtml = "";
+    if (w.FG_WA_GUARD && typeof w.FG_WA_GUARD.getDailyStats === "function") {
+      var wg = w.FG_WA_GUARD.getDailyStats();
+      var wgCls = wg.level === "red" ? "color:var(--danger);background:var(--danger-bg)" : wg.level === "yellow" ? "color:var(--med);background:var(--med-bg)" : "";
+      waGuardHtml = '<span class="fg-chip-soft' + (wg.level === "green" ? " ok" : "") + '" id="fgShWaGuardPill" style="padding:4px 9px;' + wgCls + '">' + esc(wg.badgeText) + "</span>";
+    }
+
     var fbHtml =
       ld.feedback_status === "valid"
         ? '<span class="fg-chip-soft ok" style="padding:4px 10px">👍 已标有效（已反哺AI词库）</span>'
@@ -290,6 +321,7 @@
       '<div class="fg-detail-cta-row">' +
       claimBtn +
       waHtml +
+      waGuardHtml +
       "</div>" +
 
       (postDisplay
@@ -306,16 +338,20 @@
       '  <div class="fg-detail-box-lbl"><span>📇 直联触点 &amp; 自动背调</span>' + (enrichChips.length ? '<span style="display:flex;gap:5px;flex-wrap:wrap">' + enrichChips.join("") + "</span>" : "") + "</div>" +
       (contactRows.length
         ? '<div style="display:grid;gap:5px;font-size:13px">' + contactRows.join("") + "</div>"
-        : '<div style="font-size:12.5px;color:var(--muted)">暂未提取公开电话/邮箱，建议直接点击右上角「查看原帖 ↗」回复评论并引导加 WhatsApp。</div>') +
+        : reverseLookupHtml) +
       "</div>" +
 
       (ld.suggested_reply
         ? '<div class="fg-detail-box" style="background:var(--orange-soft);border-color:color-mix(in srgb,var(--orange) 26%,var(--line))">' +
           '  <div class="fg-detail-box-lbl">' +
           '    <span style="color:var(--high)">✨ AI 推荐母语破冰首句' + (rvKey && REPLY_VARIANT_LABELS[rvKey] ? " · " + esc(REPLY_VARIANT_LABELS[rvKey]) : "") + "</span>" +
-          '    <button type="button" class="pill" data-sh-copy="' + esc(ld.suggested_reply) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 10px;font-size:11.5px">📋 复制首句</button>' +
+          '    <div style="display:flex;gap:5px;flex-wrap:wrap">' +
+          '      <button type="button" class="pill" data-sh-spintax="1" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">🎲 防重改写</button>' +
+          '      <button type="button" class="pill" data-sh-copy="' + esc(ld.suggested_reply) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">📋 复制首句</button>' +
+          '      <button type="button" class="pill primary" data-sh-copy-rfq="' + esc(trackedRfqUrl) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">🔗 复制首句 + 追踪报价页</button>' +
+          "    </div>" +
           "  </div>" +
-          '  <div style="font-size:13px;color:var(--ink);line-height:1.55;white-space:pre-wrap">' + esc(ld.suggested_reply) + "</div>" +
+          '  <div id="fgShReplyBody" style="font-size:13px;color:var(--ink);line-height:1.55;white-space:pre-wrap">' + esc(ld.suggested_reply) + "</div>" +
           "</div>"
         : "") +
 
@@ -329,7 +365,11 @@
   /* ==================== Settings & Watchlists Panel (Used in AI Ops Tab 3 & Modal Drawer) ==================== */
   async function renderConfigDrawer(hostEl, refreshAll) {
     hostEl.innerHTML = '<div class="card" style="padding:18px;color:var(--muted);font-size:13px">正在加载 T1/T2 国家调度与竞品监控名单…</div>';
-    var [cfgRes, wlRes] = await Promise.all([apiCall("GET", "/api/social-harvest/config"), apiCall("GET", "/api/social-harvest/watchlists")]);
+    var [cfgRes, wlRes, outRes] = await Promise.all([
+      apiCall("GET", "/api/social-harvest/config"),
+      apiCall("GET", "/api/social-harvest/watchlists"),
+      apiCall("GET", "/api/outreach/status").catch(function () { return { ok: false, data: {} }; }),
+    ]);
     if (!cfgRes.ok) {
       hostEl.innerHTML = '<div class="card" style="padding:16px;color:var(--danger);font-size:13px">加载配置失败：' + esc((cfgRes.data && cfgRes.data.error) || cfgRes.status) + "</div>";
       return;
@@ -338,12 +378,15 @@
     var budget = cfgRes.data.budget || {};
     var wls = (wlRes.ok && wlRes.data && wlRes.data.watchlists) || [];
     var t1Text = (cfg.t1Countries || []).join(", ");
-    var plats = cfg.enabledPlatforms || ["youtube", "tiktok", "facebook", "instagram"];
+    var plats = cfg.enabledPlatforms || ["youtube", "tiktok", "facebook", "instagram", "reddit"];
+    var customRfqBase = "";
+    try { customRfqBase = (localStorage.getItem("friesgo_custom_rfq_base_v1") || "").trim(); } catch (e) {}
+    var outConfigured = !!(outRes && outRes.ok && outRes.data && outRes.data.configured);
 
     hostEl.innerHTML =
       '<div class="fg-aiops-grid">' +
       '  <div class="card">' +
-      '    <h3 style="margin:0 0 10px">⚙️ 自动抓取调度 · 预算熔断 · 微信推送</h3>' +
+      '    <h3 style="margin:0 0 10px">⚙️ 自动抓取调度 · 预算熔断 · 独立品牌落地页</h3>' +
       '    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;font-size:13px">' +
       '      <label class="chk-row" style="padding:8px 10px;margin:0"><input type="checkbox" id="shCfgEnabled"' + (cfg.enabled ? " checked" : "") + "> <span><b>启用 6 小时全自动抓取</b><br>每 6 小时自动截流 7 天内新评</span></label>" +
       '      <label class="chk-row" style="padding:8px 10px;margin:0"><input type="checkbox" id="shCfgPush"' + (cfg.pushplusSTierEnabled ? " checked" : "") + "> <span><b>S级热盘推送个人微信</b><br>通过 PushPlus 实时提醒</span></label>" +
@@ -352,8 +395,8 @@
       '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">月度 Apify 硬熔断 (USD)</label><input id="shCfgBudget" type="number" step="1" min="0" max="500" value="' + esc(cfg.monthlyApifyBudgetUsd) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
       '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">单日评论扫描上限</label><input id="shCfgMaxC" type="number" step="50" min="20" max="5000" value="' + esc(cfg.dailyMaxComments) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
       "    </div>" +
-      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">启用抓取平台：</div><div style="display:flex;gap:12px;flex-wrap:wrap">' +
-      ["youtube", "tiktok", "facebook", "instagram"]
+      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">启用抓取平台（YT &amp; Reddit 完全 0 费用）：</div><div style="display:flex;gap:12px;flex-wrap:wrap">' +
+      ["youtube", "reddit", "tiktok", "facebook", "instagram"]
         .map(function (pl) {
           return '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" class="shCfgPlat" value="' + pl + '"' + (plats.indexOf(pl) >= 0 ? " checked" : "") + "> " + esc(PLAT_LABELS[pl]) + "</label>";
         })
@@ -362,6 +405,18 @@
       '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">T1 每日高频抓取国家（当前 ' + (cfg.t1Countries || []).length + " 国，英文逗号分隔）：</div>" +
       '      <textarea id="shCfgT1" rows="3" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' + esc(t1Text) + "</textarea>" +
       "    </div>" +
+      '    <div style="font-size:12.5px;margin-bottom:12px;padding:10px;border:1px dashed var(--line);border-radius:9px;background:var(--surface2)">' +
+      '      <div style="font-weight:700;color:var(--brown);margin-bottom:4px">🌐 独立品牌 RFQ 落地页域名（选填，留空默认使用 GitHub Pages）</div>' +
+      '      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
+      '        <input id="shCustomRfqBase" type="url" value="' + esc(customRfqBase) + '" placeholder="例如：https://rfq.yourbrand.com/rfq.html" style="flex:1;min-width:180px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">' +
+      '        <button type="button" class="pill" id="btnSaveCustomRfqBase" style="min-height:30px;padding:2px 10px;font-size:12px">保存域名</button>' +
+      "      </div>" +
+      '      <div style="font-size:11.5px;color:var(--muted)">副域名发信引擎（Resend / Brevo）：' +
+      (outConfigured
+        ? '<b style="color:var(--good)">✅ 已激活（' + esc(outRes.data.provider || "HTTP") + " · 今日额度 " + esc(outRes.data.dailyUsed || 0) + "/" + esc(outRes.data.dailyLimit || 20) + "）</b>"
+        : '<b style="color:var(--med)">⏳ 待配置 Worker 密钥（配好 OUTREACH_PROVIDER + 副域名即可工作台直发并追踪打开率）</b>') +
+      "</div>" +
+      "    </div>" +
       '    <div class="pills" style="gap:8px;margin-top:4px">' +
       '      <button type="button" class="pill primary" id="btnShSaveCfg">💾 保存调度与预算配置（仅管理员）</button>' +
       '      <span class="meta-pill">本月 Apify 已用：<b>$' + esc(Number(budget.monthApifySpendUsd || 0).toFixed(2)) + "</b> / $" + esc(cfg.monthlyApifyBudgetUsd) + "</span>" +
@@ -369,7 +424,10 @@
       "  </div>" +
 
       '  <div class="card">' +
-      '    <h3 style="margin:0 0 10px">👁️ 竞品 / 同行自动监控主页清单（' + wls.length + "）</h3>" +
+      '    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+      '      <h3 style="margin:0">👁️ 竞品 / 同行自动监控主页清单（' + wls.length + "）</h3>" +
+      '      <button type="button" class="pill primary" id="btnShSeedValvePack" style="min-height:30px;padding:3px 11px;font-size:12px">⚡ 一键导入 24 家阀门/PE管头部竞品</button>' +
+      "    </div>" +
       '    <div style="display:grid;gap:8px;margin-bottom:12px">' +
       '      <div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '        <select id="shWlPlat" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
@@ -382,7 +440,7 @@
       '        <button type="button" class="pill primary" id="btnShAddWl" style="min-height:34px;padding:4px 12px;font-size:12.5px">＋ 添加盯防</button>' +
       "      </div>" +
       "    </div>" +
-      '    <div id="shWlList" style="display:grid;gap:6px;font-size:12.5px;max-height:340px;overflow-y:auto">' +
+      '    <div id="shWlList" style="display:grid;gap:6px;font-size:12.5px;max-height:380px;overflow-y:auto">' +
       (wls.length
         ? wls
             .map(function (it) {
@@ -397,10 +455,36 @@
               );
             })
             .join("")
-        : '<div style="color:var(--muted);padding:10px 0">暂未手动添加定向竞品主页（系统仍会按 Bandit 高权词自动发现 YouTube/TikTok/FB 竞品视频并自动收录）。</div>') +
+        : '<div style="color:var(--muted);padding:10px 0">暂未添加定向竞品主页 — 点击右上角「⚡ 一键导入 24 家阀门/PE管头部竞品」立即激活 YT / TT / FB / IG 四平台评论截流！</div>') +
       "    </div>" +
       "  </div>" +
       "</div>";
+
+    var saveRfqBtn = hostEl.querySelector("#btnSaveCustomRfqBase");
+    if (saveRfqBtn) {
+      saveRfqBtn.addEventListener("click", function () {
+        var val = ((hostEl.querySelector("#shCustomRfqBase") || {}).value || "").trim();
+        try {
+          if (val) localStorage.setItem("friesgo_custom_rfq_base_v1", val);
+          else localStorage.removeItem("friesgo_custom_rfq_base_v1");
+        } catch (e) {}
+        if (w.showToast) w.showToast(val ? "✅ 已设置独立品牌 RFQ 落地页域名" : "已恢复默认 RFQ 落地页地址");
+      });
+    }
+
+    var seedPackBtn = hostEl.querySelector("#btnShSeedValvePack");
+    if (seedPackBtn) {
+      seedPackBtn.addEventListener("click", async function () {
+        seedPackBtn.disabled = true;
+        seedPackBtn.textContent = "导入中…";
+        var resp = await apiCall("POST", "/api/social-harvest/watchlists/seed-valve-pipe");
+        seedPackBtn.disabled = false;
+        if (w.showToast) {
+          w.showToast(resp.ok ? ("✅ " + ((resp.data && resp.data.message) || "已导入 24 家阀门/PE管头部竞品")) : ("导入失败：" + ((resp.data && resp.data.error) || resp.status)));
+        }
+        if (resp.ok) renderConfigDrawer(hostEl, refreshAll);
+      });
+    }
 
     var saveBtn = hostEl.querySelector("#btnShSaveCfg");
     if (saveBtn) {
@@ -777,9 +861,25 @@
         });
       });
 
+      detailEl.querySelectorAll("button[data-sh-spintax]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var bodyEl = detailEl.querySelector("#fgShReplyBody");
+          var lg = btn.getAttribute("data-sh-lang") || "en";
+          if (!bodyEl || !w.FG_WA_GUARD || typeof w.FG_WA_GUARD.rewriteOpeningSpintax !== "function") return;
+          var nextTxt = w.FG_WA_GUARD.rewriteOpeningSpintax(bodyEl.textContent || "", lg);
+          if (nextTxt) {
+            bodyEl.textContent = nextTxt;
+            var cpBtn = detailEl.querySelector("button[data-sh-copy]");
+            if (cpBtn) cpBtn.setAttribute("data-sh-copy", nextTxt);
+            if (w.showToast) w.showToast("🎲 已智能改写母语首句（避免重复发信触发平台风控）");
+          }
+        });
+      });
+
       detailEl.querySelectorAll("button[data-sh-copy]").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          var txt = btn.getAttribute("data-sh-copy") || "";
+          var bodyEl = detailEl.querySelector("#fgShReplyBody");
+          var txt = (bodyEl && bodyEl.textContent) || btn.getAttribute("data-sh-copy") || "";
           var rv = btn.getAttribute("data-sh-rv") || "";
           var lg = btn.getAttribute("data-sh-lang") || "en";
           if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "copy" }).catch(function () {});
@@ -791,11 +891,44 @@
         });
       });
 
+      detailEl.querySelectorAll("button[data-sh-copy-rfq]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var bodyEl = detailEl.querySelector("#fgShReplyBody");
+          var baseTxt = (bodyEl && bodyEl.textContent) || "";
+          var rfqUrl = btn.getAttribute("data-sh-copy-rfq") || "";
+          var rv = btn.getAttribute("data-sh-rv") || "";
+          var lg = btn.getAttribute("data-sh-lang") || "en";
+          var merged = (baseTxt ? baseTxt + "\n" : "") + "Factory Spec & 24h Quote: " + rfqUrl;
+          if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "copy" }).catch(function () {});
+          if (navigator.clipboard && merged) {
+            navigator.clipboard.writeText(merged).then(function () {
+              if (w.showToast) w.showToast("🔗 已复制「母语首句 + 专属追踪报价页链接」（买家点开停留≥10秒将微信实时提醒！）");
+            }).catch(function () {});
+          }
+        });
+      });
+
       detailEl.querySelectorAll("a[data-sh-wa-track]").forEach(function (lnk) {
         lnk.addEventListener("click", function () {
           var rv = lnk.getAttribute("data-sh-wa-track") || "";
           var lg = lnk.getAttribute("data-sh-lang") || "en";
           if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "wa_click" }).catch(function () {});
+          if (w.FG_WA_GUARD && typeof w.FG_WA_GUARD.recordSend === "function") {
+            var nextGuard = w.FG_WA_GUARD.recordSend();
+            var pill = detailEl.querySelector("#fgShWaGuardPill");
+            if (pill) {
+              pill.textContent = nextGuard.badgeText;
+              if (nextGuard.level === "red") {
+                pill.classList.remove("ok");
+                pill.style.color = "var(--danger)";
+                pill.style.background = "var(--danger-bg)";
+              } else if (nextGuard.level === "yellow") {
+                pill.classList.remove("ok");
+                pill.style.color = "var(--med)";
+                pill.style.background = "var(--med-bg)";
+              }
+            }
+          }
         });
       });
     }
@@ -1061,13 +1194,29 @@
       }
       var leads = (listRes.ok && listRes.data && listRes.data.leads) || [];
       container.setAttribute("data-loaded", "1");
+      var sSum = state.summary || {};
+      var totalAb = Number(sSum.gradeA || 0) + Number(sSum.gradeB || 0);
+      var processed = Math.min(totalAb, Number(sSum.feedbackValid || 0) + Number(sSum.feedbackNoise || 0) + Number(sSum.claimedCount || 0));
+      var pct = totalAb > 0 ? Math.min(100, Math.round((processed / totalAb) * 100)) : 0;
+      var progressHtml = totalAb > 0
+        ? '<div id="fgHomeFlywheelBar" style="margin-bottom:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);font-size:11.5px">' +
+          '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px">' +
+          '    <span style="font-weight:700;color:var(--brown)">🎯 热盘清零 &amp; AI 飞轮喂料进度</span>' +
+          '    <span style="color:var(--muted)">已质检/认领 <b>' + esc(processed) + "/" + esc(totalAb) + "</b> (" + pct + "%)</span>" +
+          "  </div>" +
+          '  <div style="height:6px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--orange);transition:width .25s"></div></div>' +
+          "</div>"
+        : "";
       if (!leads.length) {
         container.innerHTML =
+          progressHtml +
           '<div style="padding:12px 0;color:var(--muted);font-size:13px">暂无待处理社媒热盘（系统每 6 小时自动抓取 7 天内新评）。</div>';
         return;
       }
-      container.innerHTML = leads
-        .map(function (ld) {
+      container.innerHTML =
+        progressHtml +
+        leads
+          .map(function (ld) {
           var g = ld.intent_grade || "B";
           var hasC = !!(ld.contact_whatsapp || ld.contact_phone || ld.contact_email);
           return (

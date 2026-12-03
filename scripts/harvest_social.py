@@ -1804,6 +1804,117 @@ def harvest_apify_platforms(
     return raw_items, round(est_usd, 4), fused
 
 
+REDDIT_INDUSTRIAL_SUBS = "Plumbing+CivilEngineering+Construction+oilandgasworkers+WaterTreatment+MEPEngineering+engineering+irrigation+Manufacturing"
+REDDIT_VALVE_PIPE_QUERIES = [
+    ("HDPE pipe supplier OR price OR quote OR PE100", "valve_pipe"),
+    ("gate valve OR butterfly valve OR ball valve supplier OR price", "valve_pipe"),
+    ("butt fusion OR electrofusion HDPE machine OR fittings", "valve_pipe"),
+    ("industrial flange OR ductile iron valve OR PN16 OR Class 150", "valve_pipe"),
+]
+
+
+def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negative_rules=None, rule_hits=None):
+    """V5.2 ZERO-COST Reddit industrial engineering buyer inquiry harvester (strictly <= max_age_days)."""
+    raw_items = []
+    seen_ids = set()
+    now_ts = datetime.datetime.now(datetime.timezone.utc).timestamp()
+    cutoff_ts = now_ts - max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS)) * 86400
+    headers = {
+        "User-Agent": "FriesGoGlobal-IndustrialBot/5.2 (+https://jasunmr389-ship-it.github.io/friesgo-market/)",
+        "Accept": "application/json",
+    }
+
+    for q_text, prod_cat in REDDIT_VALVE_PIPE_QUERIES:
+        if len(raw_items) >= max_items:
+            break
+        try:
+            qs = urllib.parse.urlencode(
+                {"q": q_text, "restrict_sr": "1", "sort": "new", "t": "week", "limit": "15"}
+            )
+            url = f"https://www.reddit.com/r/{REDDIT_INDUSTRIAL_SUBS}/search.json?{qs}"
+            _, data = http_json(url, headers=headers, timeout=14)
+            children = (((data or {}).get("data") or {}).get("children")) or []
+            for ch in children:
+                if len(raw_items) >= max_items:
+                    break
+                post = (ch or {}).get("data") or {}
+                pid = str(post.get("id") or "").strip()
+                if not pid or pid in seen_ids:
+                    continue
+                created_utc = float(post.get("created_utc") or 0)
+                if created_utc and created_utc < cutoff_ts:
+                    continue
+                title = str(post.get("title") or "").strip()
+                body = str(post.get("selftext") or "").strip()
+                combined = f"{title}\n{body}".strip() if body else title
+                if len(combined) < 12:
+                    continue
+                if negative_rules and (
+                    match_dynamic_negative_rules(title, negative_rules, scope="video_title", hit_counter=rule_hits)
+                    or match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits)
+                ):
+                    continue
+                # Must show buying/sourcing/spec/replacement intent — skip pure memes/photos
+                if not (HIGH_INTENT_RE.search(combined) or PAIN_POINT_RE.search(combined) or B2B_BULK_RE.search(combined)):
+                    continue
+                seen_ids.add(pid)
+                author = str(post.get("author") or "Reddit Engineer").strip()
+                if author.lower() in ("[deleted]", "automoderator"):
+                    continue
+                sub = str(post.get("subreddit") or "engineering").strip()
+                permalink = str(post.get("permalink") or "").strip()
+                post_url = f"https://www.reddit.com{permalink}" if permalink.startswith("/") else f"https://www.reddit.com/comments/{pid}"
+                pub_iso = (
+                    datetime.datetime.fromtimestamp(created_utc, tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    if created_utc
+                    else now_iso()
+                )
+                raw_items.append({
+                    "platform": "reddit",
+                    "sourceMode": "reddit_free_search",
+                    "watchlistHandle": f"r/{sub}",
+                    "watchlistId": "",
+                    "seedArmId": "",
+                    "externalCommentId": f"rd_{pid}",
+                    "replyCount": int(post.get("num_comments") or 0),
+                    "countryHint": "Global",
+                    "langHint": "en",
+                    "tier": "T1",
+                    "productCategory": prod_cat,
+                    "authorName": f"u/{author}",
+                    "authorHandle": author,
+                    "authorProfileUrl": f"https://www.reddit.com/user/{author}",
+                    "commentText": combined[:1000],
+                    "postTitle": f"[r/{sub}] {title[:180]}",
+                    "postUrl": post_url,
+                    "publishedAt": pub_iso,
+                })
+        except Exception as e:
+            print(f"[INFO] Reddit free query skipped ({q_text[:36]}): {e}")
+
+    if raw_items:
+        print(f"[INFO] Reddit FREE industrial engineering harvest collected {len(raw_items)} fresh inquiry post(s) (<= {max_age_days}d)")
+    return raw_items
+
+
+def build_tracked_rfq_link(public_url, ld):
+    """Build buyer-specific 12-language tracked rfq.html reverse-funnel URL (triggers >=10s dwell WeChat radar)."""
+    base = str(public_url or "https://jasunmr389-ship-it.github.io/friesgo-market").rstrip("/")
+    uid = str(ld.get("leadUid") or ld.get("externalCommentId") or "")[:32]
+    if not uid:
+        seed = f"{ld.get('platform', '')}|{ld.get('authorName', '')}|{ld.get('commentText', '')[:60]}"
+        uid = hashlib.sha256(seed.encode("utf-8", errors="ignore")).hexdigest()[:12]
+    lang = str(ld.get("lang") or "en").lower()[:2]
+    if lang not in ("en", "zh", "ar", "es", "pt", "ru", "fr", "vi", "th", "id", "my", "tr"):
+        lang = "en"
+    prod = "valves" if ld.get("productCategory") == "valve_pipe" else "unspecified"
+    qs_dict = {"ref": f"soc_{uid}", "lead": f"soc_{uid}", "src": str(ld.get("platform") or "social"), "lang": lang, "prod": prod}
+    c_en = str(ld.get("countryEn") or "").strip()
+    if c_en and c_en != "Global":
+        qs_dict["country"] = c_en
+    return f"{base}/rfq.html?{urllib.parse.urlencode(qs_dict)}"
+
+
 def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
     """Push fresh, 100%-Chinese-translated S-Tier (Grade A) hot B2B inquiries to Personal WeChat via PushPlus."""
     if not new_s_leads:
@@ -1867,6 +1978,7 @@ def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
         wa_raw = str(ld.get("contactWhatsapp") or ld.get("contactPhone") or "").strip()
         wa_digits = re.sub(r"[^\d]", "", wa_raw)
         reply = str(ld.get("suggestedReply") or "")
+        rfq_track = str(ld.get("trackedRfqUrl") or build_tracked_rfq_link(public_url, ld))
         wa_link_html = (
             f'<p style="margin:4px 0">📱 <b>WhatsApp/电话：</b><a href="https://wa.me/{wa_digits}?text={urllib.parse.quote(reply)}">{html.escape(wa_raw)}（点此直聊）</a></p>'
             if len(wa_digits) >= 8
@@ -1877,7 +1989,7 @@ def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
         web = str(ld.get("contactWebsite") or "").strip()
         web_html = f'<p style="margin:4px 0">🌐 <b>官网：</b><a href="{html.escape(web)}">{html.escape(web[:50])}</a></p>' if web else ""
         post_url = str(ld.get("postUrl") or "")
-        post_html = f'<p style="margin:4px 0">🔗 <a href="{html.escape(post_url)}">查看原帖评论区</a></p>' if post_url else ""
+        post_html = f'<p style="margin:4px 0">🔗 <a href="{html.escape(post_url)}">查看原帖评论区</a> ｜ 🎯 <a href="{html.escape(rfq_track)}">专属追踪报价页</a></p>' if post_url else ""
         cards.append(
             f"<div style='border:1px solid #e8d9c6;border-radius:8px;padding:10px;margin-bottom:10px'>"
             f"<p style='margin:0 0 4px'><b>{idx}. [{plat}] {html.escape(country)} · {html.escape(str(ld.get('authorName') or ''))}</b></p>"
@@ -2022,6 +2134,16 @@ def run_harvest(args):
             raw_items.extend(yt_rows)
             if yt_rows:
                 used_platforms.append("youtube")
+        if "reddit" in enabled_plats or "youtube" in enabled_plats:
+            rd_rows = harvest_reddit_public(
+                max_items=min(60, max(20, max_c // 6)),
+                max_age_days=max_age_days,
+                negative_rules=negative_rules,
+                rule_hits=rule_hits,
+            )
+            raw_items.extend(rd_rows)
+            if rd_rows:
+                used_platforms.append("reddit")
         apify_rows, est_usd, budget_fused = harvest_apify_platforms(
             enabled_plats,
             watchlists,
@@ -2081,10 +2203,11 @@ def run_harvest(args):
     filtered_c_count = sum(1 for c in candidates if c.get("intentGrade") == "C")
     final_leads = keep_ab
 
-    # Tally A/B yields per Bandit arm, per watchlist, and per opening-script variant
+    # Tally A/B yields per Bandit arm, per watchlist, per opening-script variant & attach tracked RFQ link
     wl_ab_counts = {}
     reply_imp_counts = {}
     for ld in final_leads:
+        ld["trackedRfqUrl"] = build_tracked_rfq_link(public_url, ld)
         aid = str(ld.get("seedArmId") or "")
         if aid and aid in arm_metrics:
             arm_metrics[aid]["abLeads"] += 1

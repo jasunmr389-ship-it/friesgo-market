@@ -847,6 +847,64 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
     return json({ ok: true, id, platform: plat, handleOrName: handle, profileUrl, tier }, 201, cors);
   }
 
+  // 8b. POST /api/social-harvest/watchlists/seed-valve-pipe (V5.2 1-click curated 24 global Valve & PE/HDPE Pipe competitor pack)
+  if (p === "/api/social-harvest/watchlists/seed-valve-pipe" && request.method === "POST") {
+    const CURATED_VALVE_PIPE_WATCHLISTS = [
+      // YouTube (8 global Valve & HDPE Pipe leaders — 0 Apify cost)
+      ["youtube", "AVK Group Valves", "https://www.youtube.com/@AVKGroup", "Global", "valve_pipe", "T1", "全球市政水务阀门标杆"],
+      ["youtube", "GF Piping Systems", "https://www.youtube.com/@GFPipingSystems", "Global", "valve_pipe", "T1", "PE100/HDPE管道与工业阀龙头"],
+      ["youtube", "McElroy HDPE Fusion", "https://www.youtube.com/@McElroyFusion", "Saudi Arabia", "valve_pipe", "T1", "HDPE热熔焊机工程商高活跃频道"],
+      ["youtube", "KSB Industrial Valves & Pumps", "https://www.youtube.com/@KSBGroup", "Global", "valve_pipe", "T1", "工业阀门与水泵工程频道"],
+      ["youtube", "Victaulic Piping & Valves", "https://www.youtube.com/@Victaulic", "United Arab Emirates", "valve_pipe", "T1", "管件与沟槽阀工程频道"],
+      ["youtube", "Bray Industrial Valves", "https://www.youtube.com/@BrayInternational", "United Arab Emirates", "valve_pipe", "T1", "蝶阀与工业控制阀标杆"],
+      ["youtube", "AGRU PE100 Piping", "https://www.youtube.com/@AGRUKunststofftechnik", "Global", "valve_pipe", "T1", "PE100工业管道系统"],
+      ["youtube", "Ritmo HDPE Welding", "https://www.youtube.com/@RitmoSpa", "Global", "valve_pipe", "T1", "PE管电熔与对接焊机"],
+      // TikTok (6 high-engagement Valve & HDPE Pipe accounts)
+      ["tiktok", "HDPE Pipe Global", "https://www.tiktok.com/@hdpepipe", "Saudi Arabia", "valve_pipe", "T1", "HDPE管道出海询盘池"],
+      ["tiktok", "Industrial Valve Hub", "https://www.tiktok.com/@industrialvalve", "United Arab Emirates", "valve_pipe", "T1", "工业闸阀蝶阀球阀询盘"],
+      ["tiktok", "LESSO Piping Group", "https://www.tiktok.com/@lessogroup", "Vietnam", "valve_pipe", "T1", "头部管材同行出海号"],
+      ["tiktok", "Pipa HDPE Indonesia", "https://www.tiktok.com/@pipahdpe", "Indonesia", "valve_pipe", "T1", "印尼PE给水管买盘"],
+      ["tiktok", "Valves & Piping Pro", "https://www.tiktok.com/@valvesandpiping", "Nigeria", "valve_pipe", "T1", "工业阀门法兰实战号"],
+      ["tiktok", "Butt Fusion HDPE", "https://www.tiktok.com/@buttfusion", "Malaysia", "valve_pipe", "T1", "HDPE管道热熔施工买盘"],
+      // Facebook (6 competitor & infrastructure pages)
+      ["facebook", "AVK Valves Official", "https://www.facebook.com/AVKGroup", "Saudi Arabia", "valve_pipe", "T1", "中东/全球水务阀门主页"],
+      ["facebook", "GF Piping Systems FB", "https://www.facebook.com/GFPipingSystems", "United Arab Emirates", "valve_pipe", "T1", "PE管道与工业阀主页"],
+      ["facebook", "McElroy Fusion FB", "https://www.facebook.com/McElroyFusion", "Mexico", "valve_pipe", "T1", "美洲/中东HDPE工程商主页"],
+      ["facebook", "LESSO Group FB", "https://www.facebook.com/LESSOGroup", "Indonesia", "valve_pipe", "T1", "东南亚PE管道出口同行主页"],
+      ["facebook", "Neway Valve FB", "https://www.facebook.com/NewayValve", "United Arab Emirates", "valve_pipe", "T1", "工业闸阀球阀出口同行主页"],
+      ["facebook", "Wavin Piping FB", "https://www.facebook.com/WavinGlobal", "Mexico", "valve_pipe", "T1", "市政塑料管道国际标杆"],
+      // Instagram (4 engineering & valve pages)
+      ["instagram", "GF Piping Systems IG", "https://www.instagram.com/gfpipingsystems/", "Global", "valve_pipe", "T1", "IG工业管道标杆"],
+      ["instagram", "AVK Group IG", "https://www.instagram.com/avkgroup/", "Saudi Arabia", "valve_pipe", "T1", "IG市政阀门标杆"],
+      ["instagram", "McElroy Fusion IG", "https://www.instagram.com/mcelroyfusion/", "United Arab Emirates", "valve_pipe", "T1", "IG HDPE工程施工号"],
+      ["instagram", "Bray Controls IG", "https://www.instagram.com/braycontrols/", "Mexico", "valve_pipe", "T1", "IG工业蝶阀标杆"],
+    ];
+    const now = nowIso();
+    const stmts = CURATED_VALVE_PIPE_WATCHLISTS.map(([plat, handle, url, cHint, prodCat, tier, notes]) =>
+      env.DB
+        .prepare(
+          `INSERT OR IGNORE INTO social_harvest_watchlists (
+            id, org_id, platform, handle_or_name, profile_url, country_hint, product_category, tier, status, notes, created_by, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
+        )
+        .bind(randomId("shwl"), orgId, plat, handle, url, cHint, prodCat, tier, notes, actor.id, now, now)
+    );
+    const results = await env.DB.batch(stmts);
+    const insertedCount = results.reduce((sum, r) => sum + Number((r && r.meta && r.meta.changes) || 0), 0);
+    await writeAuditLog(env.DB, actor, "SOCIAL_WATCHLIST_SEED_PACK", "social_harvest_watchlists", orgId, `seeded=${insertedCount}/${CURATED_VALVE_PIPE_WATCHLISTS.length}`);
+    return json(
+      {
+        ok: true,
+        totalInPack: CURATED_VALVE_PIPE_WATCHLISTS.length,
+        insertedCount,
+        skippedExisting: CURATED_VALVE_PIPE_WATCHLISTS.length - insertedCount,
+        message: `已导入 ${insertedCount} 家全球阀门/PE管头部竞品监控主页（已存在 ${CURATED_VALVE_PIPE_WATCHLISTS.length - insertedCount} 家自动跳过）`,
+      },
+      200,
+      cors
+    );
+  }
+
   const wlItemMatch = p.match(/^\/api\/social-harvest\/watchlists\/([^/]+)$/);
   if (wlItemMatch && request.method === "PATCH") {
     const wid = decodeURIComponent(wlItemMatch[1] || "").trim();

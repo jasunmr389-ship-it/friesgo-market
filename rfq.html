@@ -9,38 +9,45 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
 <style>
 :root{
-  --bg:#fdf8f1; --surface:#ffffff; --surface2:#f7ecdd; --ink:#2b1a10; --muted:#745f4d; --line:#e8d9c6;
-  --brown:#4a2c17; --orange:#e67312; --orange-soft:#fdebd7; --cta:#bf570a; --cta-ink:#fff;
-  --good:#1e6b3a; --good-bg:#e2f2e6; --danger:#a61c1c; --danger-bg:#fbe7e7; --radius:14px;
+  --bg:#f8fafc; --surface:#ffffff; --surface2:#f1f5f9; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brown:#0f172a; --orange:#ea580c; --orange-soft:#fff7ed; --cta:#ea580c; --cta-ink:#ffffff;
+  --good:#059669; --good-bg:#ecfdf5; --danger:#dc2626; --danger-bg:#fef2f2; --radius:14px;
 }
 @media(prefers-color-scheme:dark){
   :root{
-    --bg:#19110a; --surface:#261a10; --surface2:#322316; --ink:#f5e9da; --muted:#c4a88d; --line:#4a3520;
-    --brown:#f0c9a0; --orange:#ff9a3d; --orange-soft:#4a2f16; --cta:#ff9a3d; --cta-ink:#241305;
-    --good:#8fd6a8; --good-bg:#1e3a28; --danger:#ff9a9a; --danger-bg:#4a1f1f;
+    --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --ink:#f8fafc; --muted:#94a3b8; --line:#1f2937;
+    --brown:#f1f5f9; --orange:#f97316; --orange-soft:rgba(249,115,22,.16); --cta:#f97316; --cta-ink:#0b1120;
+    --good:#34d399; --good-bg:rgba(16,185,129,.16); --danger:#f87171; --danger-bg:rgba(239,68,68,.16);
   }
 }
 *{box-sizing:border-box}
 html,body{max-width:100%;overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans SC",sans-serif;line-height:1.6;font-size:15px;-webkit-font-smoothing:antialiased}
-.wrap{max-width:880px;margin:0 auto;padding:18px 14px 64px;width:100%}
+.wrap{max-width:920px;margin:0 auto;padding:18px 14px 64px;width:100%}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:16px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--brown);font-weight:900;font-size:17px;min-width:0}
 .brand img{width:36px;height:36px;border-radius:9px;object-fit:cover;flex:0 0 auto}
 .pill,.btn{border:1px solid var(--line);background:var(--surface);color:var(--brown);border-radius:999px;padding:7px 14px;min-height:40px;cursor:pointer;font-weight:700;font-size:13.5px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:all .14s;max-width:100%}
 .pill:hover,.btn:hover{border-color:var(--orange)}
 .btn.primary{background:var(--cta);color:var(--cta-ink);border-color:var(--cta)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 6px 24px rgba(74,44,23,.06);margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 1px 3px rgba(15,23,42,.05),0 6px 20px rgba(15,23,42,.04);margin-bottom:16px}
 h1{margin:0 0 6px;font-size:clamp(20px,4vw,26px);color:var(--brown);line-height:1.25}
 .muted{color:var(--muted);font-size:13.5px}
-.trust-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
-@media(max-width:600px){.trust-strip{grid-template-columns:1fr}}
-.trust-item{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px}
+.cert-ribbon{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px;max-width:100%}
+.cert-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);font-size:11.5px;font-weight:800;color:var(--brown);max-width:100%;overflow-wrap:anywhere}
+.cert-badge.ok{background:var(--good-bg);border-color:color-mix(in srgb,var(--good) 32%,transparent);color:var(--good)}
+.cert-badge.hi{background:var(--orange-soft);border-color:color-mix(in srgb,var(--orange) 32%,transparent);color:var(--orange)}
+.trust-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(max-width:640px){.trust-strip{grid-template-columns:1fr}}
+.trust-item{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;min-width:0;overflow-wrap:anywhere}
 .trust-item b{display:block;color:var(--brown);margin-bottom:2px}
+.spec-preset-row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.spec-preset-btn{border:1px dashed color-mix(in srgb,var(--orange) 45%,var(--line));background:var(--orange-soft);color:var(--orange);border-radius:8px;padding:5px 10px;min-height:32px;font-size:12px;font-weight:700;cursor:pointer;max-width:100%;text-align:start;overflow-wrap:anywhere}
+.spec-preset-btn:hover{filter:brightness(.97)}
 .ref-banner{padding:10px 12px;border-radius:10px;background:var(--orange-soft);border:1px solid var(--orange);font-size:13px;margin-bottom:14px;color:var(--brown);overflow-wrap:anywhere}
 .cat-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
 .cat-chip{border:1px solid var(--line);background:var(--surface2);color:var(--brown);border-radius:999px;padding:6px 12px;min-height:36px;font-size:12.5px;font-weight:700;cursor:pointer}
-.cat-chip.active{background:var(--brown);color:var(--bg);border-color:var(--brown)}
+.cat-chip.active{background:var(--orange);color:#fff;border-color:var(--orange)}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:640px){.form-grid{grid-template-columns:1fr}}
 .full{grid-column:1/-1}
@@ -93,6 +100,14 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     <h1 data-i18n="title">Request a Quotation (RFQ)</h1>
     <p class="muted" data-i18n="subtitle">Start with just your requirement, destination country, and one contact channel. Company details, quantities, destination port, and technical specs are optional and can be confirmed later with our export engineering desk.</p>
 
+    <div class="cert-ribbon" id="rfqFactoryProof" aria-label="Factory Standards and QC Capabilities">
+      <span class="cert-badge ok">✅ ISO 9001 · CE / PED</span>
+      <span class="cert-badge">🔧 API 600 / EN 593 Valves (DN15–DN1200)</span>
+      <span class="cert-badge">🚰 ISO 4427 PE100 HDPE Pipes (SDR11–SDR21)</span>
+      <span class="cert-badge ok">🧪 100% Hydrostatic Tested (EN 12266 · MTC 3.1)</span>
+      <span class="cert-badge hi">⚡ 24h Factory Direct Quotation · SGS / BV Ready</span>
+    </div>
+
     <div class="trust-strip" aria-label="Official Export Process">
       <div class="trust-item"><b data-i18n="tr1Title">1. 30-Second Quick Intake</b><span data-i18n="tr1Desc">Incomplete drawings or specs are welcome — tell us your project goal first.</span></div>
       <div class="trust-item"><b data-i18n="tr2Title">2. Engineering Confirmation</b><span data-i18n="tr2Desc">Our export desk verifies standards, compliance docs, and supply feasibility before quoting.</span></div>
@@ -102,7 +117,13 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     <div id="approvedCatalogWrap">
       <div class="muted" style="font-weight:700;margin-bottom:4px" data-i18n="catHint">Quick Category Select (or describe any other industrial item below):</div>
       <div class="cat-chips" id="catChips"></div>
-      <div id="catDetailBox" class="muted" style="font-size:12.5px;margin-bottom:10px" hidden></div>
+      <div id="catDetailBox" class="muted" style="font-size:12.5px;margin-bottom:8px" hidden></div>
+      <div class="spec-preset-row" id="rfqSpecPresets" aria-label="Valve and PE Pipe Quick Spec Presets">
+        <button type="button" class="spec-preset-btn" data-preset-cat="valves" data-preset-std="API 600 / EN 1171 PN16" data-preset-txt="Gate Valves DN100–DN300, PN16 / Class 150, Ductile Iron or WCB, flanged end — please quote FOB/CIF with MTC 3.1.">+ Gate Valve DN100–300 PN16</button>
+        <button type="button" class="spec-preset-btn" data-preset-cat="valves" data-preset-std="EN 593 / API 609 PN16" data-preset-txt="Butterfly Valves (Wafer / Lug / Double Flanged) DN150–DN600, PN16, EPDM/PTFE seat — need factory quotation & lead time.">+ Butterfly Valve DN150–600</button>
+        <button type="button" class="spec-preset-btn" data-preset-cat="pe_pipes" data-preset-std="ISO 4427 PE100 SDR11/SDR17" data-preset-txt="HDPE PE100 Water Supply Pipes DN110–DN315, SDR11 (PN16) / SDR17 (PN10), 11.8m lengths with 40HQ nesting load plan.">+ PE100 HDPE Pipe SDR11/17</button>
+        <button type="button" class="spec-preset-btn" data-preset-cat="pe_pipes" data-preset-std="ISO 4427 Electrofusion / Butt Fusion" data-preset-txt="HDPE Electrofusion & Butt-Fusion Fittings (Couplers, Elbows, Tees, Flange Stub Ends) + Butt Fusion Welding Machine.">+ HDPE Fittings &amp; Fusion Machine</button>
+      </div>
     </div>
 
     <form id="rfqForm" novalidate>
@@ -866,6 +887,24 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       apiTarget: resolveApiTarget()
     };
   };
+
+  var specPresetsWrap = document.getElementById("rfqSpecPresets");
+  if (specPresetsWrap) {
+    specPresetsWrap.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("button[data-preset-txt]");
+      if (!btn) return;
+      var demEl = document.getElementById("rfqDemand");
+      var catEl = document.getElementById("rfqProductLine");
+      var stdEl = document.getElementById("rfqStandard");
+      if (demEl) demEl.value = btn.getAttribute("data-preset-txt") || "";
+      if (catEl && btn.getAttribute("data-preset-cat")) catEl.value = btn.getAttribute("data-preset-cat");
+      if (stdEl && btn.getAttribute("data-preset-std")) stdEl.value = btn.getAttribute("data-preset-std");
+      renderCategoryChips();
+      saveDraft();
+      var cEl = document.getElementById("rfqCountry");
+      if (cEl && !cEl.value.trim()) cEl.focus();
+    });
+  }
 
   restoreDraft();
   applyLang();
