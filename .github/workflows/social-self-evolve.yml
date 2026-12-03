@@ -1,0 +1,47 @@
+name: FriesGo Global V5.0 Weekly AI Self-Evolution
+
+on:
+  schedule:
+    # Run every Sunday at 13:00 UTC (21:00 Beijing Time)
+    - cron: "0 13 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (compute evolution mutations without writing D1 or sending PushPlus)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  evolve-social:
+    name: Evolve Bandit Seeds, Noise Shield, Watchlists & Send Weekly CEO Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run V5.0 Self-Evolution Engine
+        env:
+          FRIESGO_API_BASE: ${{ secrets.FRIESGO_API_BASE || secrets.OPS_API_URL }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          FRIESGO_OPS_ENV: ${{ vars.FRIESGO_OPS_ENV || 'production' }}
+          PUBLIC_SITE_URL: "https://jasunmr389-ship-it.github.io/friesgo-market"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
+        run: |
+          ARGS="--cycle-type ${{ github.event_name == 'schedule' && 'weekly' || 'manual' }}"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python3 scripts/evolve_social.py $ARGS

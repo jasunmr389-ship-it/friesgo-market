@@ -341,10 +341,11 @@ CATEGORY_PATTERNS = [
     ("construction_hardware", r"scaffold|crane|hoist|hardware|bearing|سقالات|رافعة|giàn\s*giáo|นั่งร้าน|кран|iskele"),
 ]
 
-# Approximate Apify pay-per-result unit cost (USD per 1,000 comments) for conservative budget accounting
+# Approximate Apify pay-per-result unit cost (USD per 1,000 results) for conservative budget accounting
 APIFY_COST_PER_1K = {
     "tiktok": 1.00,
     "facebook": 2.20,
+    "facebook_ads": 5.00,
     "instagram": 1.80,
     "linkedin": 2.50,
     "youtube": 0.60,
@@ -353,12 +354,270 @@ APIFY_COST_PER_1K = {
 APIFY_ACTORS = {
     "tiktok": "clockworks~tiktok-comments-scraper",
     "facebook": "apify~facebook-comments-scraper",
+    "facebook_ads": "apify~facebook-ads-scraper",
     "instagram": "apify~instagram-comments-scraper",
 }
+
+COUNTRY_TO_ISO2 = {v: k for k, v in ISO2_TO_COUNTRY.items()}
+
+REPLY_VARIANTS = {
+    "spec_expert": {
+        "labelZh": "参数切入型",
+        "promptHint": "Lead with engineering/technical specs (DN/PN/SDR/PE100/pressure rating & drawing/datasheet readiness), then invite WhatsApp/email.",
+    },
+    "factory_direct": {
+        "labelZh": "工厂直发报价型",
+        "promptHint": "Lead with China direct-factory FOB/CIF competitive quotation and bulk/container supply capability, then invite WhatsApp/email.",
+    },
+    "pain_switcher": {
+        "labelZh": "痛点替代型",
+        "promptHint": "Lead with reliable backup supply, fast production lead-time & strict 100% pressure-test quality guarantee to solve delays/leaks, then invite WhatsApp/email.",
+    },
+}
+
+# Safely bridge Phase 3 SSRF-safe website crawler & DoH MX verifier (works whether run as script or module)
+try:
+    from scripts.enrich_contacts import crawl_domain_contacts as _crawl_domain_contacts, verify_email_mx as _verify_email_mx
+except Exception:
+    try:
+        from enrich_contacts import crawl_domain_contacts as _crawl_domain_contacts, verify_email_mx as _verify_email_mx
+    except Exception:
+        _crawl_domain_contacts = None
+        _verify_email_mx = None
 
 
 def now_iso():
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def select_bandit_arms(arms, platform, total_slots=10, primary_category="valve_pipe", min_primary_share=0.75, slot_idx=0):
+    """80/20 UCB1 Bandit arm selector enforcing category anchor (>=75% valve_pipe) and language diversity."""
+    pool = [a for a in (arms or []) if str(a.get("platform") or "").lower() == platform and str(a.get("status") or "active") != "retired"]
+    if not pool:
+        return []
+    pri_pool = [a for a in pool if str(a.get("product_category") or "") == primary_category]
+    oth_pool = [a for a in pool if str(a.get("product_category") or "") != primary_category]
+    pri_target = min(len(pri_pool), max(1, int(round(total_slots * min_primary_share)))) if pri_pool else 0
+    if total_slots == 10 and min_primary_share >= 0.75 and len(pri_pool) >= 8:
+        pri_target = 8
+    oth_target = min(len(oth_pool), max(0, total_slots - pri_target))
+
+    def _pick_80_20(candidates, k_slots):
+        if k_slots <= 0 or not candidates:
+            return []
+        pinned = [a for a in candidates if a.get("status") == "pinned"]
+        probation = [a for a in candidates if a.get("status") == "probation"]
+        active = [a for a in candidates if a.get("status") == "active"]
+        pinned.sort(key=lambda a: -float(a.get("bandit_score") or 1.0))
+        probation.sort(key=lambda a: (int(a.get("runs_count") or 0), -float(a.get("bandit_score") or 1.0)))
+        active.sort(key=lambda a: (-float(a.get("bandit_score") or 1.0), int(a.get("runs_count") or 0)))
+
+        # Reserve 20% exploration slots (at least 1 when k_slots >= 4)
+        explore_k = max(1, k_slots // 5) if k_slots >= 4 else 0
+        exploit_k = k_slots - explore_k
+        chosen = []
+        chosen_ids = set()
+
+        # 1. Pinned arms first (human override)
+        for a in pinned:
+            if len(chosen) >= exploit_k:
+                break
+            chosen.append(a)
+            chosen_ids.add(a["arm_id"])
+
+        # 2. High-Bandit active arms with language diversity + subtle slot rotation among tied/top arms
+        lang_seen = {a.get("lang") for a in chosen}
+        ranked_active = active[:]
+        if len(ranked_active) > exploit_k and exploit_k > 0:
+            # Keep top-scoring proven winners at front while rotating equal-score cold-start arms cleanly
+            top_tier = [a for a in ranked_active if float(a.get("bandit_score") or 0) > 2.6]
+            mid_tier = [a for a in ranked_active if float(a.get("bandit_score") or 0) <= 2.6]
+            if mid_tier:
+                rot = (slot_idx * max(1, exploit_k)) % len(mid_tier)
+                mid_tier = mid_tier[rot:] + mid_tier[:rot]
+            ranked_active = top_tier + mid_tier
+
+        # Pass A: maximize distinct languages
+        for a in ranked_active:
+            if len(chosen) >= exploit_k:
+                break
+            if a["arm_id"] in chosen_ids:
+                continue
+            if a.get("lang") not in lang_seen:
+                chosen.append(a)
+                chosen_ids.add(a["arm_id"])
+                lang_seen.add(a.get("lang"))
+        # Pass B: fill remaining exploit slots
+        for a in ranked_active:
+            if len(chosen) >= exploit_k:
+                break
+            if a["arm_id"] not in chosen_ids:
+                chosen.append(a)
+                chosen_ids.add(a["arm_id"])
+
+        # 3. 20% Exploration slots: probation AI mutants first, then least-run active arms
+        explore_pool = [a for a in probation if a["arm_id"] not in chosen_ids]
+        least_run = sorted([a for a in active if a["arm_id"] not in chosen_ids], key=lambda a: (int(a.get("runs_count") or 0), -float(a.get("bandit_score") or 1.0)))
+        explore_pool.extend(least_run)
+        for a in explore_pool:
+            if len(chosen) >= k_slots:
+                break
+            if a["arm_id"] not in chosen_ids:
+                chosen.append(a)
+                chosen_ids.add(a["arm_id"])
+        return chosen[:k_slots]
+
+    selected = _pick_80_20(pri_pool, pri_target) + _pick_80_20(oth_pool, oth_target)
+    return selected[:total_slots]
+
+
+def match_dynamic_negative_rules(text, negative_rules, scope="both", hit_counter=None):
+    """Check text against live D1 self-evolving negative noise rules; return matched rule_id or empty string."""
+    s = str(text or "").strip().lower()
+    if not s or not negative_rules:
+        return ""
+    for r in negative_rules:
+        r_scope = str(r.get("scope") or "both").lower()
+        if r_scope != "both" and r_scope != scope:
+            continue
+        pat = str(r.get("pattern") or "").strip().lower()
+        if len(pat) < 2:
+            continue
+        matched = False
+        if "|" in pat:
+            parts = [p.strip() for p in pat.split("|") if len(p.strip()) >= 2]
+            matched = any(p in s for p in parts)
+        else:
+            matched = pat in s
+        if matched:
+            rid = str(r.get("rule_id") or "")
+            if hit_counter is not None and rid:
+                hit_counter[rid] = hit_counter.get(rid, 0) + 1
+            return rid
+    return ""
+
+
+def choose_reply_variant(lang, signal_kind, variant_stats, idx_seed=0):
+    """80/20 weighted opening-script variant selection (spec_expert / factory_direct / pain_switcher)."""
+    if signal_kind == "pain_point":
+        return "pain_switcher"
+    all_keys = ["spec_expert", "factory_direct", "pain_switcher"]
+    lang_rows = {
+        str(r.get("variant_key") or ""): float(r.get("win_score") or 1.0)
+        for r in (variant_stats or [])
+        if str(r.get("lang") or "").lower() == str(lang or "en").lower()
+    }
+    # 20% deterministic exploration across variants; 80% best-performing variant for this language
+    if idx_seed % 5 == 0 or not lang_rows:
+        return all_keys[idx_seed % len(all_keys)]
+    return max(all_keys, key=lambda k: lang_rows.get(k, 1.0))
+
+
+def auto_enrich_grade_a_websites(candidates, allow_network=True, max_sites=8):
+    """Phase 5B: Auto-chain Phase 3 SSRF-safe website crawl & DoH MX verification on Grade-A social leads."""
+    if not allow_network or not candidates or (_crawl_domain_contacts is None and _verify_email_mx is None):
+        return candidates
+    crawled = 0
+    mx_checked = 0
+    for c in candidates:
+        if c.get("intentGrade") != "A":
+            continue
+        web = str(c.get("contactWebsite") or "").strip()
+        if web and _crawl_domain_contacts and crawled < max_sites and (not c.get("contactEmail") or not c.get("contactWhatsapp")):
+            try:
+                res = _crawl_domain_contacts(web, timeout=7)
+                crawled += 1
+                if res.get("ok"):
+                    added = False
+                    if not c.get("contactEmail") and res.get("emails"):
+                        c["contactEmail"] = res["emails"][0]
+                        added = True
+                    if not c.get("contactWhatsapp") and res.get("whatsapps"):
+                        c["contactWhatsapp"] = res["whatsapps"][0]
+                        added = True
+                    if not c.get("contactPhone") and res.get("phones"):
+                        c["contactPhone"] = res["phones"][0]
+                        added = True
+                    if added:
+                        c["websiteEnriched"] = True
+                        c["intentScore"] = min(100, int(c.get("intentScore") or 85) + 5)
+            except Exception as e:
+                print(f"[WARN] Auto website enrich skipped ({web[:50]}): {e}")
+
+        em = str(c.get("contactEmail") or "").strip()
+        if em and _verify_email_mx and mx_checked < 12:
+            try:
+                mx_res = _verify_email_mx(em, timeout=6)
+                mx_checked += 1
+                c["emailMxStatus"] = str(mx_res.get("status") or "unknown")
+                c["emailMxValid"] = bool(mx_res.get("deliverable"))
+            except Exception:
+                pass
+    if crawled or mx_checked:
+        print(f"[INFO] Phase 5B auto-enrichment: crawled {crawled} buyer website(s), MX-verified {mx_checked} email(s)")
+    return candidates
+
+
+def discover_competitors_from_leads(candidates, existing_watchlists):
+    """Phase 5A: Autonomously discover high-buyer-density competitor channels/accounts from Grade A/B leads."""
+    existing_urls = {str(w.get("profile_url") or "").strip().lower().rstrip("/") for w in (existing_watchlists or [])}
+    buckets = {}
+    for c in candidates or []:
+        if c.get("intentGrade") not in ("A", "B"):
+            continue
+        plat = str(c.get("platform") or "").lower()
+        profile_url = ""
+        handle_name = ""
+        if plat == "youtube":
+            src_cid = str(c.get("sourceChannelId") or "").strip()
+            src_title = str(c.get("sourceChannelTitle") or "").strip()
+            if src_cid and src_cid.startswith("UC"):
+                profile_url = f"https://www.youtube.com/channel/{src_cid}"
+                handle_name = src_title or src_cid
+        elif plat == "tiktok":
+            creator = str(c.get("sourceCreatorHandle") or "").strip().lstrip("@")
+            if creator:
+                profile_url = f"https://www.tiktok.com/@{creator}"
+                handle_name = f"@{creator}"
+        elif plat == "facebook":
+            page_url = str(c.get("sourcePageUrl") or "").strip()
+            page_name = str(c.get("sourcePageName") or "").strip()
+            if page_url.startswith("http"):
+                profile_url = page_url
+                handle_name = page_name or page_url[:60]
+
+        if not profile_url or profile_url.lower().rstrip("/") in existing_urls:
+            continue
+        key = profile_url.lower().rstrip("/")
+        b = buckets.setdefault(
+            key,
+            {
+                "platform": plat,
+                "handleOrName": handle_name[:110],
+                "profileUrl": profile_url,
+                "countryHint": c.get("countryEn") or "Saudi Arabia",
+                "productCategory": c.get("productCategory") or "valve_pipe",
+                "aCount": 0,
+                "abCount": 0,
+            },
+        )
+        b["abCount"] += 1
+        if c.get("intentGrade") == "A":
+            b["aCount"] += 1
+
+    discovered = []
+    for b in buckets.values():
+        # Promote when a channel produces >=1 Grade-A buyer inquiry OR >=2 A/B buyer inquiries (prioritizing valve_pipe)
+        if b["aCount"] >= 1 or b["abCount"] >= 2:
+            discovered.append({
+                "platform": b["platform"],
+                "handleOrName": b["handleOrName"],
+                "profileUrl": b["profileUrl"],
+                "countryHint": b["countryHint"],
+                "productCategory": b["productCategory"],
+                "notes": f"V5.0自动发现（命中 {b['aCount']}A/{b['abCount']}AB 真实询盘）",
+            })
+    return discovered[:10]
 
 
 def http_json(url, method="GET", headers=None, payload=None, timeout=25):
@@ -650,8 +909,8 @@ def enrich_youtube_author_bios(candidates):
     return candidates
 
 
-def rule_score_comment(raw_item, max_age_days=0):
-    """Deterministic L0 pre-filter & B2B/pain-point/retail scorer."""
+def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=None, reply_variant_stats=None, idx_seed=0):
+    """Deterministic L0 pre-filter & B2B/pain-point/retail scorer with V5.0 dynamic noise shield & A/B reply variant."""
     text = str(raw_item.get("commentText") or "").strip()
     meaningful_chars = re.sub(r"[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0900-\u09FF\u0E00-\u0E7F\u1000-\u109F\u1780-\u17FF\u4E00-\u9FFF]+", "", text)
     if len(text) < 4 or len(meaningful_chars) < 4:
@@ -665,7 +924,17 @@ def rule_score_comment(raw_item, max_age_days=0):
             "intentScore": 10,
             "commentZh": f"[疑似同行/广告] {text[:160]}",
         }
-    c_en, c_cn = detect_country(text + " " + str(raw_item.get("postTitle") or ""), raw_item.get("countryHint") or "")
+    post_title_s = str(raw_item.get("postTitle") or "")
+    if negative_rules:
+        if match_dynamic_negative_rules(post_title_s, negative_rules, scope="video_title", hit_counter=rule_hits) or match_dynamic_negative_rules(
+            text, negative_rules, scope="comment", hit_counter=rule_hits
+        ):
+            return {
+                "intentGrade": "C",
+                "intentScore": 5,
+                "commentZh": f"[动态黑名单拦截] {text[:160]}",
+            }
+    c_en, c_cn = detect_country(text + " " + post_title_s, raw_item.get("countryHint") or "")
     contacts = extract_contacts(text, c_en)
     has_ct = bool(contacts["contactEmail"] or contacts["contactPhone"] or contacts["contactWhatsapp"])
     has_hi = bool(HIGH_INTENT_RE.search(text))
@@ -676,7 +945,7 @@ def rule_score_comment(raw_item, max_age_days=0):
     reply_count = raw_item.get("replyCount")
     unreplied = reply_count == 0
     lang = detect_script_lang(text, raw_item.get("langHint") or (COUNTRY_META.get(c_en) or ("", "en", ""))[1])
-    prod_cat = detect_product_category(text + " " + str(raw_item.get("postTitle") or ""), raw_item.get("productCategory") or "chemical_env")
+    prod_cat = detect_product_category(text + " " + post_title_s, raw_item.get("productCategory") or "chemical_env")
 
     signal_kind = "direct_inquiry"
     if has_pain:
@@ -705,14 +974,26 @@ def rule_score_comment(raw_item, max_age_days=0):
     if unreplied and grade in ("A", "B"):
         score = min(100, score + 4)
 
+    reply_variant = choose_reply_variant(lang, signal_kind, reply_variant_stats, idx_seed=idx_seed)
+
     return {
         "platform": str(raw_item.get("platform") or "youtube").lower(),
         "sourceMode": raw_item.get("sourceMode") or "keyword_discovery",
         "watchlistHandle": raw_item.get("watchlistHandle") or "",
+        "watchlistId": str(raw_item.get("watchlistId") or "")[:64],
+        "seedArmId": str(raw_item.get("seedArmId") or "")[:64],
+        "sourceChannelId": str(raw_item.get("sourceChannelId") or "")[:80],
+        "sourceChannelTitle": str(raw_item.get("sourceChannelTitle") or "")[:120],
+        "sourceCreatorHandle": str(raw_item.get("sourceCreatorHandle") or "")[:120],
+        "sourcePageUrl": str(raw_item.get("sourcePageUrl") or "")[:300],
+        "sourcePageName": str(raw_item.get("sourcePageName") or "")[:120],
         "externalCommentId": raw_item.get("externalCommentId") or "",
         "authorChannelId": str(raw_item.get("authorChannelId") or "")[:80],
         "replyCount": reply_count,
         "bioEnriched": False,
+        "websiteEnriched": False,
+        "emailMxValid": None,
+        "replyVariant": reply_variant,
         "signalKind": signal_kind,
         "countryEn": c_en,
         "countryCn": c_cn,
@@ -727,7 +1008,7 @@ def rule_score_comment(raw_item, max_age_days=0):
         "authorProfileUrl": str(raw_item.get("authorProfileUrl") or "")[:400],
         "commentText": text[:1200],
         "commentZh": text[:1200] if lang == "zh" else f"[{lang.upper()}原评待AI译] {text[:240]}",
-        "postTitle": str(raw_item.get("postTitle") or "")[:240],
+        "postTitle": post_title_s[:240],
         "postTitleZh": "",
         "postUrl": str(raw_item.get("postUrl") or "")[:400],
         "publishedAt": pub_raw[:32] if pub_raw else now_iso()[:19] + "Z",
@@ -736,8 +1017,8 @@ def rule_score_comment(raw_item, max_age_days=0):
     }
 
 
-def enrich_with_gemini_batch(candidates):
-    """Classify A/B/C B2B intent, translate comment + video title to Chinese, and write natural anti-spam reply."""
+def enrich_with_gemini_batch(candidates, few_shot_examples=None):
+    """Classify A/B/C B2B intent with live Few-Shot team feedback, translate to Chinese, and draft variant-guided reply."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key or not candidates:
         return candidates
@@ -746,6 +1027,23 @@ def enrich_with_gemini_batch(candidates):
     idx_all = [i for i, c in enumerate(candidates) if c.get("intentGrade") in ("A", "B")][:40]
     if not idx_all:
         return candidates
+
+    # Build Dynamic Few-Shot Calibration block from real team valid/noise clicks in D1
+    few_shot_block = ""
+    if isinstance(few_shot_examples, dict):
+        pos_list = (few_shot_examples.get("positives") or [])[:5]
+        neg_list = (few_shot_examples.get("negatives") or [])[:5]
+        lines = []
+        if pos_list:
+            lines.append("Confirmed REAL B2B buyers approved by our sales team (learn from these -> grade A):")
+            for ex in pos_list:
+                lines.append(f"  + [{ex.get('product_category','')}] video='{str(ex.get('post_title') or '')[:60]}' comment='{str(ex.get('comment_text') or '')[:100]}'")
+        if neg_list:
+            lines.append("Confirmed NOISE/REJECTED items flagged by our sales team (learn from these -> grade C):")
+            for ex in neg_list:
+                lines.append(f"  - [{ex.get('feedback_status','')}] video='{str(ex.get('post_title') or '')[:60]}' comment='{str(ex.get('comment_text') or '')[:100]}'")
+        if lines:
+            few_shot_block = "\nTeam Calibration Examples (HIGHEST AUTHORITY):\n" + "\n".join(lines) + "\n"
 
     endpoints = [
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
@@ -763,6 +1061,7 @@ def enrich_with_gemini_batch(candidates):
                 "postTitle": candidates[idx]["postTitle"][:100],
                 "comment": candidates[idx]["commentText"][:260],
                 "hasContact": bool(candidates[idx].get("contactPhone") or candidates[idx].get("contactEmail")),
+                "replyAngle": REPLY_VARIANTS.get(candidates[idx].get("replyVariant") or "factory_direct", {}).get("promptHint", ""),
             }
             for idx in idx_chunk
         ]
@@ -773,11 +1072,12 @@ def enrich_with_gemini_batch(candidates):
             '  {"i": int, "grade": "A"|"B"|"C", "score": 0-100, "countryEn": string, "lang": 2-letter code, '
             '"postTitleZh": "concise Chinese name of the video/product (<=32 chars)", '
             '"commentZh": "accurate concise Chinese translation of the comment (<=80 chars)", '
-            '"suggestedReply": "natural, non-spammy 1-sentence B2B reply in the buyer\'s exact language referencing the specific valve/PE-pipe/equipment product and inviting them to share WhatsApp/email for specs (NO URLs)"}\n'
+            '"suggestedReply": "natural, non-spammy 1-sentence B2B reply in the buyer\'s exact language following each item\'s replyAngle and referencing the specific valve/PE-pipe/equipment product (NO URLs)"}\n'
             "Strict B2B Grading Rules:\n"
             "- A (80-100): Real commercial/industrial/engineering buyer explicitly asking price/quote/wholesale/agent/delivery (especially for valves or PE/HDPE pipes/fittings/fusion machines), OR expressing pain/replacement need, OR leaving phone/WhatsApp/email.\n"
             "- B (45-79): Technical spec question (DN/PN/SDR/PE100/material), spare parts inquiry, OR small consumer/home-use price question (downgrade home-use/1-2HP retail shoppers to B).\n"
             "- C (0-44): Consumer home-appliance/automotive/medical repair (washing machine valve, toilet flush, kitchen faucet, car engine valve, heart valve), political/general chatter, joke, compliment, competitor self-promo, or irrelevant to buying industrial equipment.\n"
+            f"{few_shot_block}"
             "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
             f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
         )
@@ -824,8 +1124,18 @@ def enrich_with_gemini_batch(candidates):
     return candidates
 
 
-def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_days=DEFAULT_MAX_AGE_DAYS):
-    """Harvest strictly fresh (<= max_age_days) comments using FREE YouTube Data API v3."""
+def harvest_youtube_free(
+    t1_countries,
+    watchlists,
+    max_comments=250,
+    max_age_days=DEFAULT_MAX_AGE_DAYS,
+    seed_arms=None,
+    negative_rules=None,
+    rule_hits=None,
+    arm_metrics=None,
+    category_anchor=None,
+):
+    """Harvest strictly fresh (<= max_age_days) comments using FREE YouTube Data API v3 with V5.0 Bandit arm selection."""
     api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not api_key:
         print("[INFO] YOUTUBE_API_KEY not configured; skipping live YouTube API fetch.")
@@ -842,34 +1152,55 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
     if not active_langs:
         active_langs = {"ar", "vi", "th", "my", "ru", "es", "en"}
 
-    # Allocate 8 of 10 seeds per run strictly to PRIORITY #1 (Valves & PE/HDPE Pipes), round-robin across languages
-    priority_by_lang = []
-    other_seeds = []
-    for lang in sorted(active_langs):
-        lang_pri = []
-        for q, cat, c_hint in YT_LANG_SEEDS.get(lang, []):
-            if cat == "valve_pipe":
-                lang_pri.append((lang, q, cat, c_hint))
-            else:
-                other_seeds.append((lang, q, cat, c_hint))
-        if lang_pri:
-            priority_by_lang.append(lang_pri)
-    priority_seeds = []
-    max_depth = max((len(x) for x in priority_by_lang), default=0)
-    for depth in range(max_depth):
-        for grp in priority_by_lang:
-            if depth < len(grp):
-                priority_seeds.append(grp[depth])
-
     hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
     day_num = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday
     slot_idx = day_num * 4 + hour_slot
-    pri_cnt = min(8, len(priority_seeds))
-    oth_cnt = min(2, len(other_seeds))
-    selected_seeds = [priority_seeds[(slot_idx * 8 + k) % len(priority_seeds)] for k in range(pri_cnt)] if priority_seeds else []
-    selected_seeds += [other_seeds[(slot_idx * 2 + k) % len(other_seeds)] for k in range(oth_cnt)] if other_seeds else []
 
-    # Video upload window: 365 days (active product demo videos get fresh comments daily; comment age is strictly <= 7 days!)
+    # V5.0: Prefer D1 Bandit-scored seed arms (80% top winners + 20% exploration, >=75% valve_pipe anchor)
+    anchor_cat = (category_anchor or {}).get("primaryCategory", "valve_pipe")
+    anchor_share = float((category_anchor or {}).get("minShare", 0.75) or 0.75)
+    bandit_yt = select_bandit_arms(seed_arms, "youtube", total_slots=10, primary_category=anchor_cat, min_primary_share=anchor_share, slot_idx=slot_idx)
+    if bandit_yt:
+        selected_seeds = [
+            (
+                str(a.get("lang") or "en"),
+                str(a.get("query_text") or ""),
+                str(a.get("product_category") or "valve_pipe"),
+                str(a.get("country_hint") or "Saudi Arabia"),
+                str(a.get("arm_id") or ""),
+            )
+            for a in bandit_yt
+            if a.get("query_text")
+        ]
+    else:
+        # Fallback to built-in round-robin seeds if offline or migration 0011 not yet applied
+        priority_by_lang = []
+        other_seeds = []
+        for lang in sorted(active_langs):
+            lang_pri = []
+            for q, cat, c_hint in YT_LANG_SEEDS.get(lang, []):
+                if cat == "valve_pipe":
+                    lang_pri.append((lang, q, cat, c_hint, ""))
+                else:
+                    other_seeds.append((lang, q, cat, c_hint, ""))
+            if lang_pri:
+                priority_by_lang.append(lang_pri)
+        priority_seeds = []
+        max_depth = max((len(x) for x in priority_by_lang), default=0)
+        for depth in range(max_depth):
+            for grp in priority_by_lang:
+                if depth < len(grp):
+                    priority_seeds.append(grp[depth])
+        pri_cnt = min(8, len(priority_seeds))
+        oth_cnt = min(2, len(other_seeds))
+        selected_seeds = [priority_seeds[(slot_idx * 8 + k) % len(priority_seeds)] for k in range(pri_cnt)] if priority_seeds else []
+        selected_seeds += [other_seeds[(slot_idx * 2 + k) % len(other_seeds)] for k in range(oth_cnt)] if other_seeds else []
+
+    if arm_metrics is not None:
+        for _, _, _, _, aid in selected_seeds:
+            if aid:
+                arm_metrics.setdefault(aid, {"armId": aid, "freshComments": 0, "abLeads": 0, "costUsd": 0.0})
+
     published_after = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
     video_queue = []
 
@@ -886,9 +1217,13 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
                 "postTitle": wl.get("handle_or_name") or "Watchlist Video",
                 "countryHint": wl.get("country_hint") or "",
                 "langHint": "",
-                "productCategory": wl.get("product_category") or "chemical_env",
+                "productCategory": wl.get("product_category") or "valve_pipe",
                 "sourceMode": "competitor_watchlist",
                 "watchlistHandle": wl.get("handle_or_name") or "",
+                "watchlistId": str(wl.get("id") or ""),
+                "seedArmId": "",
+                "sourceChannelId": "",
+                "sourceChannelTitle": wl.get("handle_or_name") or "",
                 "tier": wl.get("tier") or "T1",
             })
             continue
@@ -929,17 +1264,20 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
                         "postTitle": html.unescape(str(snip.get("title") or wl.get("handle_or_name") or "")),
                         "countryHint": wl.get("country_hint") or "",
                         "langHint": "",
-                        "productCategory": wl.get("product_category") or "chemical_env",
+                        "productCategory": wl.get("product_category") or "valve_pipe",
                         "sourceMode": "competitor_watchlist",
                         "watchlistHandle": wl.get("handle_or_name") or "",
+                        "watchlistId": str(wl.get("id") or ""),
+                        "seedArmId": "",
+                        "sourceChannelId": channel_id,
+                        "sourceChannelTitle": html.unescape(str(snip.get("channelTitle") or wl.get("handle_or_name") or "")),
                         "tier": wl.get("tier") or "T1",
                     })
             except Exception as e:
                 print(f"[WARN] YouTube channel video list failed ({channel_id}): {e}")
 
-    # 2. Keyword video discovery: mix evergreen top-ranked relevance (no upload cutoff -> captures #1 videos buyers click & comment on TODAY)
-    # + 365d viewCount (trending recent videos). Comment freshness stays STRICTLY <= max_age_days (7 days)!
-    for s_idx, (lang, query, prod_cat, c_hint) in enumerate(selected_seeds):
+    # 2. Keyword video discovery: mix evergreen top-ranked relevance + 365d viewCount
+    for s_idx, (lang, query, prod_cat, c_hint, arm_id) in enumerate(selected_seeds):
         try:
             use_views = (s_idx % 2 == 1)
             params = {
@@ -963,6 +1301,8 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
                 v_title = html.unescape(str(snip.get("title") or ""))
                 if VIDEO_NOISE_RE.search(v_title):
                     continue
+                if negative_rules and match_dynamic_negative_rules(v_title, negative_rules, scope="video_title", hit_counter=rule_hits):
+                    continue
                 video_queue.append({
                     "videoId": vid,
                     "postTitle": v_title,
@@ -971,6 +1311,10 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
                     "productCategory": prod_cat,
                     "sourceMode": "keyword_discovery",
                     "watchlistHandle": "",
+                    "watchlistId": "",
+                    "seedArmId": arm_id,
+                    "sourceChannelId": str(snip.get("channelId") or "").strip(),
+                    "sourceChannelTitle": html.unescape(str(snip.get("channelTitle") or "")),
                     "tier": "T1",
                 })
         except Exception as e:
@@ -1010,8 +1354,8 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
         video_queue = active_queue[:65]
 
     print(
-        f"[INFO] YouTube queued {len(video_queue)} active commented videos (filtered from {raw_v_cnt} found across {len(selected_seeds)} seeds; "
-        f"strict comment freshness <= {max_age_days}d)"
+        f"[INFO] YouTube queued {len(video_queue)} active commented videos (filtered from {raw_v_cnt} found across {len(selected_seeds)} "
+        f"{'Bandit' if bandit_yt else 'builtin'} seeds; strict comment freshness <= {max_age_days}d)"
     )
 
     # 3. Pull ONLY fresh comments (<= max_age_days) sorted newest-first
@@ -1035,17 +1379,22 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
                 pub_iso = str(sn.get("publishedAt") or "").strip()
                 if not is_within_max_age(pub_iso, max_age_days):
                     skipped_stale += 1
-                    # commentThreads order=time is newest-first; once older than max_age_days, stop scanning this video
                     break
                 txt = str(sn.get("textDisplay") or "").strip()
                 if not txt:
                     continue
                 author_ch_id = str(((sn.get("authorChannelId") or {}).get("value")) or "").strip()
                 reply_count = int(th_snip.get("totalReplyCount") or 0)
+                if arm_metrics is not None and v.get("seedArmId") and v["seedArmId"] in arm_metrics:
+                    arm_metrics[v["seedArmId"]]["freshComments"] += 1
                 raw_items.append({
                     "platform": "youtube",
                     "sourceMode": v["sourceMode"],
                     "watchlistHandle": v["watchlistHandle"],
+                    "watchlistId": v.get("watchlistId") or "",
+                    "seedArmId": v.get("seedArmId") or "",
+                    "sourceChannelId": v.get("sourceChannelId") or "",
+                    "sourceChannelTitle": v.get("sourceChannelTitle") or "",
                     "externalCommentId": str(top.get("id") or ""),
                     "authorChannelId": author_ch_id,
                     "replyCount": reply_count,
@@ -1071,8 +1420,19 @@ def harvest_youtube_free(t1_countries, watchlists, max_comments=250, max_age_day
     return raw_items
 
 
-def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_comments=250, max_age_days=DEFAULT_MAX_AGE_DAYS, trigger_source="cron"):
-    """Harvest fresh (<= max_age_days) TikTok / Facebook / Instagram comments via Apify with strict budget fuse."""
+def harvest_apify_platforms(
+    enabled_platforms,
+    watchlists,
+    remaining_usd,
+    max_comments=250,
+    max_age_days=DEFAULT_MAX_AGE_DAYS,
+    trigger_source="cron",
+    seed_arms=None,
+    negative_rules=None,
+    rule_hits=None,
+    arm_metrics=None,
+):
+    """Harvest fresh (<= max_age_days) TikTok / Facebook / Facebook Ad Library / Instagram comments via Apify with strict budget fuse."""
     token = os.environ.get("APIFY_API_TOKEN", "").strip()
     if not token:
         print("[INFO] APIFY_API_TOKEN not configured; skipping Apify cloud scrapers.")
@@ -1106,7 +1466,11 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
         actor = APIFY_ACTORS[plat]
         urls = [w["profile_url"] for w in items[:5]]
         if plat == "tiktok":
-            actor_input = {"postURLs": urls, "commentsPerPost": min(25, cap_comments)}
+            # Only pass direct video postURLs to tiktok-comments-scraper; profile URLs are resolved cleanly if needed
+            vid_urls = [u for u in urls if "/video/" in u]
+            if not vid_urls:
+                continue
+            actor_input = {"postURLs": vid_urls, "commentsPerPost": min(25, cap_comments)}
         elif plat == "facebook":
             actor_input = {"startUrls": [{"url": u} for u in urls], "resultsLimit": cap_comments}
         else:
@@ -1134,12 +1498,14 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                         "platform": plat,
                         "sourceMode": "competitor_watchlist",
                         "watchlistHandle": wl_ref.get("handle_or_name") or "",
+                        "watchlistId": str(wl_ref.get("id") or ""),
+                        "seedArmId": "",
                         "externalCommentId": str(r.get("cid") or r.get("id") or r.get("commentId") or ""),
                         "replyCount": int(r.get("replyCommentTotal") or 0) if "replyCommentTotal" in r else None,
                         "countryHint": wl_ref.get("country_hint") or "",
                         "langHint": "",
                         "tier": wl_ref.get("tier") or "T1",
-                        "productCategory": wl_ref.get("product_category") or "chemical_env",
+                        "productCategory": wl_ref.get("product_category") or "valve_pipe",
                         "authorName": author,
                         "authorHandle": str(r.get("uniqueId") or r.get("ownerUsername") or author),
                         "authorProfileUrl": str(r.get("profileUrl") or r.get("authorUrl") or ""),
@@ -1151,28 +1517,44 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
         except Exception as e:
             print(f"[WARN] Apify {plat} scraper error: {e}")
 
-    # 2. Lightweight TikTok 7-day keyword discovery (runs on slots 0/2 or manual dispatch; ~$0.04/run, fits inside free $5/mo credit!)
     hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
+    day_slot = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)
+
+    # 2. Bandit-driven TikTok 7-day hashtag/keyword discovery (slots 0/2 or manual dispatch; ~$0.05/run)
     should_run_tt_kw = (
         "tiktok" in enabled_platforms
-        and not by_plat["tiktok"]
         and (remaining_usd - est_usd) >= 0.30
         and (hour_slot in (0, 2) or trigger_source == "workflow_dispatch")
     )
-    if should_run_tt_kw and (TIKTOK_HASHTAG_SEEDS or TIKTOK_KEYWORD_SEEDS):
-        day_slot = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)
+    if should_run_tt_kw:
         candidate_tt_runs = []
-        if TIKTOK_HASHTAG_SEEDS:
-            tags, tt_lang, tt_cat, tt_country = TIKTOK_HASHTAG_SEEDS[day_slot % len(TIKTOK_HASHTAG_SEEDS)]
-            candidate_tt_runs.append(("hashtag", tags, "#" + "/#".join(tags), tt_lang, tt_cat, tt_country))
-        if TIKTOK_KEYWORD_SEEDS:
-            kw, tt_lang, tt_cat, tt_country = TIKTOK_KEYWORD_SEEDS[day_slot % len(TIKTOK_KEYWORD_SEEDS)]
-            candidate_tt_runs.append(("keyword", [kw], kw, tt_lang, tt_cat, tt_country))
-        for tt_mode, tt_terms, tt_query, tt_lang, tt_cat, tt_country in candidate_tt_runs:
+        bandit_tt = select_bandit_arms(seed_arms, "tiktok", total_slots=2, primary_category="valve_pipe", min_primary_share=1.0, slot_idx=day_slot)
+        if bandit_tt:
+            for a in bandit_tt:
+                atype = str(a.get("arm_type") or "keyword").lower()
+                qraw = str(a.get("query_text") or "").strip()
+                if not qraw:
+                    continue
+                if atype == "hashtag":
+                    tags = [t.strip().lstrip("#") for t in qraw.split(",") if t.strip()]
+                    candidate_tt_runs.append(("hashtag", tags, "#" + "/#".join(tags), str(a.get("lang") or "en"), str(a.get("product_category") or "valve_pipe"), str(a.get("country_hint") or "Saudi Arabia"), str(a.get("arm_id") or "")))
+                else:
+                    candidate_tt_runs.append(("keyword", [qraw], qraw, str(a.get("lang") or "en"), str(a.get("product_category") or "valve_pipe"), str(a.get("country_hint") or "Saudi Arabia"), str(a.get("arm_id") or "")))
+        else:
+            if TIKTOK_HASHTAG_SEEDS:
+                tags, tt_lang, tt_cat, tt_country = TIKTOK_HASHTAG_SEEDS[day_slot % len(TIKTOK_HASHTAG_SEEDS)]
+                candidate_tt_runs.append(("hashtag", tags, "#" + "/#".join(tags), tt_lang, tt_cat, tt_country, ""))
+            if TIKTOK_KEYWORD_SEEDS:
+                kw, tt_lang, tt_cat, tt_country = TIKTOK_KEYWORD_SEEDS[day_slot % len(TIKTOK_KEYWORD_SEEDS)]
+                candidate_tt_runs.append(("keyword", [kw], kw, tt_lang, tt_cat, tt_country, ""))
+
+        for tt_mode, tt_terms, tt_query, tt_lang, tt_cat, tt_country, tt_arm_id in candidate_tt_runs:
             if (remaining_usd - est_usd) < 0.30:
                 break
+            arm_cost = 0.0
+            if arm_metrics is not None and tt_arm_id:
+                arm_metrics.setdefault(tt_arm_id, {"armId": tt_arm_id, "freshComments": 0, "abLeads": 0, "costUsd": 0.0})
             try:
-                # Step A: find recent TikTok videos posted within max_age_days (guarantees 100% of comments are <= max_age_days!)
                 ep_search = f"https://api.apify.com/v2/acts/clockworks~tiktok-scraper/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
                 search_payload = {
                     "resultsPerPage": 8,
@@ -1185,15 +1567,12 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                 else:
                     search_payload["searchQueries"] = tt_terms
                     search_payload["searchSection"] = "/video"
-                _, vids = http_json(
-                    ep_search,
-                    method="POST",
-                    payload=search_payload,
-                    timeout=85,
-                )
+                _, vids = http_json(ep_search, method="POST", payload=search_payload, timeout=85)
                 video_meta = {}
                 if isinstance(vids, list):
-                    est_usd += (len(vids) / 1000.0) * 4.0
+                    c_add = (len(vids) / 1000.0) * 4.0
+                    est_usd += c_add
+                    arm_cost += c_add
                     ranked_vids = []
                     for v in vids:
                         if not isinstance(v, dict):
@@ -1201,13 +1580,19 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                         vurl = str(v.get("webVideoUrl") or v.get("url") or "").strip().split("?")[0]
                         ccnt = int(v.get("commentCount") or 0)
                         vtext = str(v.get("text") or tt_query)[:180]
-                        if vurl and "/video/" in vurl and ccnt > 0 and not VIDEO_NOISE_RE.search(vtext):
-                            ranked_vids.append((ccnt, vurl, vtext))
+                        creator_h = str(((v.get("authorMeta") or {}).get("name")) or "").strip()
+                        if not vurl or "/video/" not in vurl or ccnt <= 0 or VIDEO_NOISE_RE.search(vtext):
+                            continue
+                        if negative_rules and match_dynamic_negative_rules(vtext, negative_rules, scope="video_title", hit_counter=rule_hits):
+                            continue
+                        ranked_vids.append((ccnt, vurl, vtext, creator_h))
                     ranked_vids.sort(key=lambda x: -x[0])
-                    for _, vurl, vtitle in ranked_vids[:3]:
-                        video_meta[vurl.lower()] = {"url": vurl, "title": vtitle}
+                    for _, vurl, vtitle, creator_h in ranked_vids[:3]:
+                        video_meta[vurl.lower()] = {"url": vurl, "title": vtitle, "creator": creator_h}
                 if not video_meta:
-                    print(f"[INFO] Apify TikTok {tt_mode} '{tt_query}' returned 0 commented videos in last {max_age_days}d; checking backup Valve/PE seed if available")
+                    if arm_metrics is not None and tt_arm_id in arm_metrics:
+                        arm_metrics[tt_arm_id]["costUsd"] += arm_cost
+                    print(f"[INFO] Apify TikTok {tt_mode} '{tt_query}' returned 0 commented videos in last {max_age_days}d; checking backup Valve/PE seed")
                     continue
                 ep_cm = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['tiktok']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
                 _, crows = http_json(
@@ -1217,7 +1602,9 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                     timeout=85,
                 )
                 if isinstance(crows, list):
-                    est_usd += (len(crows) / 1000.0) * APIFY_COST_PER_1K["tiktok"]
+                    c_add = (len(crows) / 1000.0) * APIFY_COST_PER_1K["tiktok"]
+                    est_usd += c_add
+                    arm_cost += c_add
                     tt_fresh = 0
                     for r in crows:
                         if not isinstance(r, dict):
@@ -1228,13 +1615,18 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                         txt = str(r.get("text") or "").strip()
                         if not txt:
                             continue
-                        purl = str(r.get("videoWebUrl") or r.get("submittedVideoUrl") or list(video_meta.values())[0]["url"])
-                        vtitle = (video_meta.get(purl.lower()) or {}).get("title") or tt_query
+                        purl = str(r.get("videoWebUrl") or r.get("submittedVideoUrl") or list(video_meta.values())[0]["url"]).split("?")[0]
+                        vm = video_meta.get(purl.lower()) or {}
+                        vtitle = vm.get("title") or tt_query
+                        creator_h = vm.get("creator") or ""
                         author = str(r.get("uniqueId") or r.get("userName") or "TikTok User")
                         raw_items.append({
                             "platform": "tiktok",
                             "sourceMode": "keyword_discovery",
                             "watchlistHandle": "",
+                            "watchlistId": "",
+                            "seedArmId": tt_arm_id,
+                            "sourceCreatorHandle": creator_h,
                             "externalCommentId": str(r.get("cid") or r.get("id") or ""),
                             "replyCount": int(r.get("replyCommentTotal") or 0),
                             "countryHint": tt_country,
@@ -1250,10 +1642,116 @@ def harvest_apify_platforms(enabled_platforms, watchlists, remaining_usd, max_co
                             "publishedAt": pub_ts or now_iso(),
                         })
                         tt_fresh += 1
-                    print(f"[INFO] Apify TikTok keyword '{tt_query}' returned {tt_fresh} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
+                    if arm_metrics is not None and tt_arm_id in arm_metrics:
+                        arm_metrics[tt_arm_id]["freshComments"] += tt_fresh
+                        arm_metrics[tt_arm_id]["costUsd"] += arm_cost
+                    print(f"[INFO] Apify TikTok {tt_mode} '{tt_query}' returned {tt_fresh} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
                 break
             except Exception as e:
-                print(f"[WARN] Apify TikTok keyword discovery skipped ({tt_query}): {e}")
+                print(f"[WARN] Apify TikTok {tt_mode} discovery skipped ({tt_query}): {e}")
+
+    # 3. Phase 5B: Facebook Ad Library paid-ad competitor comment interception (runs on slots 1/3 or manual dispatch; strictly budget-gated)
+    should_run_fb_ads = (
+        "facebook" in enabled_platforms
+        and (remaining_usd - est_usd) >= 0.40
+        and (hour_slot in (1, 3) or trigger_source == "workflow_dispatch")
+    )
+    if should_run_fb_ads:
+        fb_arms = select_bandit_arms(seed_arms, "facebook_ads", total_slots=1, primary_category="valve_pipe", min_primary_share=1.0, slot_idx=day_slot)
+        if fb_arms:
+            fa = fb_arms[0]
+            fb_q = str(fa.get("query_text") or "HDPE pipe")
+            fb_lang = str(fa.get("lang") or "en")
+            fb_country = str(fa.get("country_hint") or "Saudi Arabia")
+            fb_cat = str(fa.get("product_category") or "valve_pipe")
+            fb_arm_id = str(fa.get("arm_id") or "")
+            iso2 = COUNTRY_TO_ISO2.get(fb_country, "ALL")
+            fb_arm_cost = 0.0
+            if arm_metrics is not None and fb_arm_id:
+                arm_metrics.setdefault(fb_arm_id, {"armId": fb_arm_id, "freshComments": 0, "abLeads": 0, "costUsd": 0.0})
+            try:
+                ad_lib_url = (
+                    f"https://www.facebook.com/ads/library/?active_status=active&ad_type=all"
+                    f"&country={urllib.parse.quote(iso2)}&q={urllib.parse.quote(fb_q)}&media_type=all"
+                )
+                ep_ads = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook_ads']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+                _, ads = http_json(
+                    ep_ads,
+                    method="POST",
+                    payload={"urls": [{"url": ad_lib_url}], "count": 6, "scrapeAdDetails": False},
+                    timeout=85,
+                )
+                ad_targets = {}
+                if isinstance(ads, list):
+                    c_add = (len(ads) / 1000.0) * APIFY_COST_PER_1K["facebook_ads"]
+                    est_usd += c_add
+                    fb_arm_cost += c_add
+                    for ad in ads:
+                        if not isinstance(ad, dict):
+                            continue
+                        snap = ad.get("snapshot") if isinstance(ad.get("snapshot"), dict) else {}
+                        page_url = str(ad.get("pageProfileUri") or snap.get("page_profile_uri") or ad.get("pageUrl") or "").strip()
+                        page_name = str(ad.get("pageName") or snap.get("page_name") or fb_q).strip()
+                        if page_url.startswith("http") and "facebook.com" in page_url.lower() and len(ad_targets) < 3:
+                            ad_targets[page_url.lower()] = {"url": page_url, "name": page_name[:120]}
+                if ad_targets and (remaining_usd - est_usd) >= 0.20:
+                    ep_fb_cm = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+                    _, fb_rows = http_json(
+                        ep_fb_cm,
+                        method="POST",
+                        payload={"startUrls": [{"url": m["url"]} for m in ad_targets.values()], "resultsLimit": 15},
+                        timeout=85,
+                    )
+                    fb_fresh = 0
+                    if isinstance(fb_rows, list):
+                        c_add = (len(fb_rows) / 1000.0) * APIFY_COST_PER_1K["facebook"]
+                        est_usd += c_add
+                        fb_arm_cost += c_add
+                        for r in fb_rows:
+                            if not isinstance(r, dict):
+                                continue
+                            pub_ts = str(r.get("date") or r.get("timestamp") or "").strip()
+                            if pub_ts and not is_within_max_age(pub_ts, max_age_days):
+                                continue
+                            txt = str(r.get("text") or r.get("comment") or r.get("message") or "").strip()
+                            if not txt:
+                                continue
+                            purl = str(r.get("facebookUrl") or r.get("inputUrl") or list(ad_targets.values())[0]["url"])
+                            tmeta = ad_targets.get(purl.lower()) or list(ad_targets.values())[0]
+                            author = str(r.get("profileName") or r.get("author") or "Facebook Buyer")
+                            raw_items.append({
+                                "platform": "facebook",
+                                "sourceMode": "fb_ad_library",
+                                "watchlistHandle": tmeta["name"],
+                                "watchlistId": "",
+                                "seedArmId": fb_arm_id,
+                                "sourcePageUrl": tmeta["url"],
+                                "sourcePageName": tmeta["name"],
+                                "externalCommentId": str(r.get("id") or r.get("commentId") or ""),
+                                "replyCount": int(r.get("commentsCount") or 0) if "commentsCount" in r else None,
+                                "countryHint": fb_country,
+                                "langHint": fb_lang,
+                                "tier": "T1",
+                                "productCategory": fb_cat,
+                                "authorName": author,
+                                "authorHandle": author,
+                                "authorProfileUrl": str(r.get("profileUrl") or ""),
+                                "commentText": txt,
+                                "postTitle": f"[FB竞品广告] {tmeta['name']} - {fb_q}",
+                                "postUrl": purl,
+                                "publishedAt": pub_ts or now_iso(),
+                            })
+                            fb_fresh += 1
+                    if arm_metrics is not None and fb_arm_id in arm_metrics:
+                        arm_metrics[fb_arm_id]["freshComments"] += fb_fresh
+                        arm_metrics[fb_arm_id]["costUsd"] += fb_arm_cost
+                    print(f"[INFO] Apify FB Ad Library '{fb_q}' ({iso2}) scanned {len(ad_targets)} advertiser pages -> {fb_fresh} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
+                else:
+                    if arm_metrics is not None and fb_arm_id in arm_metrics:
+                        arm_metrics[fb_arm_id]["costUsd"] += fb_arm_cost
+                    print(f"[INFO] Apify FB Ad Library '{fb_q}' ({iso2}) found {len(ad_targets)} active advertiser page(s)")
+            except Exception as e:
+                print(f"[WARN] Apify FB Ad Library interception skipped ({fb_q}): {e}")
 
     return raw_items, round(est_usd, 4), fused
 
@@ -1310,6 +1808,13 @@ def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
             badges.append("<span style='background:#fee2e2;color:#b91c1c;padding:1px 6px;border-radius:4px;font-size:11px'>🎯 痛点撬墙角</span>")
         if ld.get("bioEnriched"):
             badges.append("<span style='background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:4px;font-size:11px'>🔗 主页Bio已挖号</span>")
+        if ld.get("websiteEnriched"):
+            badges.append("<span style='background:#ede9fe;color:#5b21b6;padding:1px 6px;border-radius:4px;font-size:11px'>🌐 官网已背调</span>")
+        if ld.get("emailMxValid"):
+            badges.append("<span style='background:#dcfce7;color:#166534;padding:1px 6px;border-radius:4px;font-size:11px'>✅ 邮箱MX验活</span>")
+        rv_meta = REPLY_VARIANTS.get(str(ld.get("replyVariant") or ""))
+        if rv_meta:
+            badges.append(f"<span style='background:#f3f4f6;color:#374151;padding:1px 6px;border-radius:4px;font-size:11px'>🧪 {html.escape(rv_meta['labelZh'])}</span>")
 
         wa_raw = str(ld.get("contactWhatsapp") or ld.get("contactPhone") or "").strip()
         wa_digits = re.sub(r"[^\d]", "", wa_raw)
@@ -1338,8 +1843,8 @@ def send_pushplus_s_tier(new_s_leads, public_url, dry_run=False):
         )
     pool_link = f"{public_url.rstrip('/')}/?open=autosocial"
     content_html = (
-        f"<h3>🤖 FriesGo 社媒全自动截流 · 7天内 S 级热盘</h3>"
-        f"<p>本轮共发现 <b>{len(new_s_leads)}</b> 条 7 天内 B2B 明确询价/痛点线索（已滤除旧帖、纯表情与个人散户），请抢占黄金空窗期：</p>"
+        f"<h3>🤖 FriesGo V5.0 自进化社媒截流 · 7天内 S 级热盘</h3>"
+        f"<p>本轮共发现 <b>{len(new_s_leads)}</b> 条 7 天内 B2B 明确询价/痛点线索（已滤除旧帖、非工业噪声与个人散户），请抢占黄金空窗期：</p>"
         + "".join(cards)
         + f"<p><a href='{html.escape(pool_link)}' style='display:inline-block;padding:8px 14px;background:#e67312;color:#fff;border-radius:6px;text-decoration:none'>🚀 打开工作台一键认领并防撞单</a></p>"
     )
@@ -1388,7 +1893,16 @@ def run_harvest(args):
     watchlists = []
     remaining_usd = 15.0
 
-    # 1. Fetch live team config & watchlists from Cloudflare API when configured
+    # V5.0 Dynamic Evolution Context (Bandit arms, dynamic noise rules, Few-Shot team feedback, reply A/B stats)
+    seed_arms = []
+    negative_rules = []
+    few_shot_examples = {"positives": [], "negatives": []}
+    reply_variant_stats = []
+    category_anchor = {"primaryCategory": "valve_pipe", "minShare": 0.75}
+    arm_metrics = {}
+    rule_hits = {}
+
+    # 1. Fetch live team config, watchlists & V5.0 evolution context from Cloudflare API when configured
     if api_base and ops_token and not args.mock_file:
         try:
             _, cfg_resp = http_json(
@@ -1406,6 +1920,26 @@ def run_harvest(args):
                 )
         except Exception as e:
             print(f"[WARN] Failed to load live config from {api_base} (using defaults): {e}")
+
+        try:
+            _, evo_resp = http_json(
+                f"{api_base}/api/internal/social-evolution/context",
+                headers={"X-OPS-Service-Token": ops_token, "X-OPS-Env": ops_env},
+                timeout=15,
+            )
+            if evo_resp.get("ok"):
+                seed_arms = evo_resp.get("seedArms") or []
+                negative_rules = evo_resp.get("negativeRules") or []
+                few_shot_examples = evo_resp.get("fewShotExamples") or few_shot_examples
+                reply_variant_stats = evo_resp.get("replyVariantStats") or []
+                category_anchor = evo_resp.get("categoryAnchor") or category_anchor
+                print(
+                    f"[INFO] Loaded V5.0 evolution context: seedArms={len(seed_arms)} negRules={len(negative_rules)} "
+                    f"fewShot=+{len(few_shot_examples.get('positives') or [])}/-{len(few_shot_examples.get('negatives') or [])} "
+                    f"replyStats={len(reply_variant_stats)}"
+                )
+        except Exception as e:
+            print(f"[INFO] V5.0 evolution context unavailable (graceful V4 fallback): {e}")
 
     if not config.get("enabled", True) and not args.force:
         print("[INFO] Auto social harvest is paused in team config. Exiting cleanly.")
@@ -1431,6 +1965,11 @@ def run_harvest(args):
                 watchlists,
                 max_comments=max_c // 2,
                 max_age_days=max_age_days,
+                seed_arms=seed_arms,
+                negative_rules=negative_rules,
+                rule_hits=rule_hits,
+                arm_metrics=arm_metrics,
+                category_anchor=category_anchor,
             )
             raw_items.extend(yt_rows)
             if yt_rows:
@@ -1442,17 +1981,28 @@ def run_harvest(args):
             max_comments=max_c // 2,
             max_age_days=max_age_days,
             trigger_source=args.trigger or "cron",
+            seed_arms=seed_arms,
+            negative_rules=negative_rules,
+            rule_hits=rule_hits,
+            arm_metrics=arm_metrics,
         )
         raw_items.extend(apify_rows)
         for pl in ("tiktok", "facebook", "instagram"):
             if any(r.get("platform") == pl for r in apify_rows):
                 used_platforms.append(pl)
 
-    # 3. Rule-based L0 filter (strict freshness when not using historical mock fixtures without dates)
+    # 3. Rule-based L0 filter + V5.0 dynamic noise shield + A/B reply variant assignment
     eff_age_gate = 0 if args.mock_file else max_age_days
     candidates = []
-    for raw in raw_items:
-        scored = rule_score_comment(raw, max_age_days=eff_age_gate)
+    for raw_idx, raw in enumerate(raw_items):
+        scored = rule_score_comment(
+            raw,
+            max_age_days=eff_age_gate,
+            negative_rules=negative_rules,
+            rule_hits=rule_hits,
+            reply_variant_stats=reply_variant_stats,
+            idx_seed=raw_idx,
+        )
         if scored:
             candidates.append(scored)
 
@@ -1460,11 +2010,14 @@ def run_harvest(args):
     if not args.mock_file:
         candidates = enrich_youtube_author_bios(candidates)
 
-    # 5. AI B2B intent grading + Chinese translation of BOTH comment & video title + natural anti-spam reply
-    candidates = enrich_with_gemini_batch(candidates)
+    # 5. AI B2B intent grading (with live team Few-Shot calibration) + Chinese translation + variant-guided native reply
+    candidates = enrich_with_gemini_batch(candidates, few_shot_examples=few_shot_examples)
 
     # 6. Guaranteed 100% Chinese translation fallback (GTX) so ZERO "[XX原评待AI译]" ever reach D1 or WeChat!
     candidates = ensure_all_translated_zh(candidates, allow_network=(not args.mock_file))
+
+    # 6b. Phase 5B: Auto-chain Phase 3 website contact crawl & DoH MX verification on Grade-A leads
+    candidates = auto_enrich_grade_a_websites(candidates, allow_network=(not args.mock_file))
 
     # Only persist real A & B B2B buyer inquiries into D1 (prioritize Valves & PE/HDPE Pipes, contact-rich & unreplied A-tier first)
     keep_ab = [c for c in candidates if c.get("intentGrade") in ("A", "B")]
@@ -1479,6 +2032,24 @@ def run_harvest(args):
     )
     filtered_c_count = sum(1 for c in candidates if c.get("intentGrade") == "C")
     final_leads = keep_ab
+
+    # Tally A/B yields per Bandit arm, per watchlist, and per opening-script variant
+    wl_ab_counts = {}
+    reply_imp_counts = {}
+    for ld in final_leads:
+        aid = str(ld.get("seedArmId") or "")
+        if aid and aid in arm_metrics:
+            arm_metrics[aid]["abLeads"] += 1
+        wid = str(ld.get("watchlistId") or "")
+        if wid:
+            wl_ab_counts[wid] = wl_ab_counts.get(wid, 0) + 1
+        vk = str(ld.get("replyVariant") or "")
+        lg = str(ld.get("lang") or "en")
+        if vk:
+            reply_imp_counts[(lg, vk)] = reply_imp_counts.get((lg, vk), 0) + 1
+
+    # Autonomous competitor discovery from real Grade A/B buyer inquiries
+    discovered_watchlists = discover_competitors_from_leads(final_leads, watchlists)
 
     run_meta = {
         "triggerSource": args.trigger or "cron",
@@ -1504,10 +2075,42 @@ def run_harvest(args):
                 timeout=30,
             )
             new_s_leads = ingest_result.get("newSTierLeads") or []
+            # Re-attach transient V5 enrichment flags onto returned S-tier leads for PushPlus badges
+            local_by_comment = {(c.get("postUrl") or "", c.get("commentText") or ""): c for c in final_leads}
+            for sld in new_s_leads:
+                ref = local_by_comment.get((sld.get("postUrl") or "", sld.get("commentText") or ""))
+                if ref:
+                    sld["websiteEnriched"] = bool(ref.get("websiteEnriched"))
+                    sld["emailMxValid"] = ref.get("emailMxValid")
+                    sld["replyVariant"] = ref.get("replyVariant") or ""
             print(f"[OK] Ingested into D1: {ingest_result.get('counts')} (filtered C-noise={filtered_c_count})")
         except Exception as e:
             print(f"[ERROR] Failed to ingest leads to {api_base}: {e}")
             raise SystemExit(1)
+
+        # 8. Report V5.0 Bandit arm scorecards, rule hits, reply impressions & auto-discovered watchlists back to D1
+        evo_report_payload = {
+            "armUpdates": list(arm_metrics.values()),
+            "negativeRuleHits": [{"ruleId": k, "hits": v} for k, v in rule_hits.items()],
+            "replyImpressions": [{"lang": lg, "variantKey": vk, "count": cnt} for (lg, vk), cnt in reply_imp_counts.items()],
+            "watchlistUpdates": [{"id": wid, "abLeads": cnt} for wid, cnt in wl_ab_counts.items()],
+            "discoveredWatchlists": discovered_watchlists,
+        }
+        if any(evo_report_payload.values()):
+            try:
+                _, evo_rep = http_json(
+                    f"{api_base}/api/internal/social-evolution/report-run",
+                    method="POST",
+                    headers={"X-OPS-Service-Token": ops_token, "X-OPS-Env": ops_env},
+                    payload=evo_report_payload,
+                    timeout=20,
+                )
+                print(
+                    f"[OK] V5.0 evolution telemetry reported: arms={evo_rep.get('updatedArms', 0)} "
+                    f"negHits={sum(rule_hits.values())} autoWatchlists={len(evo_rep.get('autoDiscoveredWatchlists') or [])}"
+                )
+            except Exception as e:
+                print(f"[WARN] V5.0 evolution report skipped: {e}")
 
     notified = 0
     if config.get("pushplusSTierEnabled", True) and new_s_leads:
@@ -1515,6 +2118,7 @@ def run_harvest(args):
 
     summary = {
         "ok": True,
+        "engineVersion": "v5.0",
         "maxAgeDays": max_age_days,
         "scanned": len(raw_items),
         "candidates": len(candidates),
@@ -1523,6 +2127,9 @@ def run_harvest(args):
         "gradeB": sum(1 for x in final_leads if x["intentGrade"] == "B"),
         "gradeC": filtered_c_count,
         "bioEnriched": sum(1 for x in final_leads if x.get("bioEnriched")),
+        "websiteEnriched": sum(1 for x in final_leads if x.get("websiteEnriched")),
+        "dynamicNoiseBlocked": sum(rule_hits.values()),
+        "autoDiscoveredWatchlists": len(discovered_watchlists),
         "estApifyUsd": est_usd,
         "budgetFused": budget_fused,
         "sTierNotified": notified,

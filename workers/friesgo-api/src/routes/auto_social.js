@@ -12,6 +12,7 @@
 import { randomOpsId, timingSafeEqualStr } from "../../../shared/ops_ledger.js";
 import { requireLegacyMainInternal } from "../auth.js";
 import { batchDedupeCandidates } from "./companies.js";
+import { recordLeadFeedbackReward } from "./evolution.js";
 import { extractCleanDomain, isPublicOrPlatformDomain, json, normalizeCompanyName, nowIso, parseJsonBody, writeAuditLog } from "../utils.js";
 
 function safeStr(v, maxLen = 200) {
@@ -704,6 +705,7 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
       .bind(companyId, leadUid, orgId)
       .run();
 
+    await recordLeadFeedbackReward(env.DB, orgId, lead, "claim");
     await writeAuditLog(env.DB, actor, "SOCIAL_LEAD_CLAIM", "social_harvest_leads", leadUid, `company=${companyId}; platform=${lead.platform}`);
     return json({ ok: true, alreadyClaimed: false, companyId, message: "已一键认领进团队客户库" }, 201, cors);
   }
@@ -717,13 +719,21 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
     if (!VALID_FEEDBACK.has(status)) {
       return json({ ok: false, code: "INVALID_FEEDBACK", error: "无效的反馈状态" }, 400, cors);
     }
+    const leadRow = await env.DB
+      .prepare("SELECT lead_uid, lang, raw_json, feedback_status FROM social_harvest_leads WHERE lead_uid = ? AND org_id = ?")
+      .bind(leadUid, orgId)
+      .first();
+    if (!leadRow) {
+      return json({ ok: false, code: "NOT_FOUND", error: "社媒线索不存在" }, 404, cors);
+    }
     const now = nowIso();
-    const upd = await env.DB
+    await env.DB
       .prepare("UPDATE social_harvest_leads SET feedback_status = ?, feedback_by = ?, feedback_at = ? WHERE lead_uid = ? AND org_id = ?")
       .bind(status, actor.id, now, leadUid, orgId)
       .run();
-    if (!upd.meta || Number(upd.meta.changes || 0) === 0) {
-      return json({ ok: false, code: "NOT_FOUND", error: "社媒线索不存在" }, 404, cors);
+    if (leadRow.feedback_status !== status) {
+      if (status === "valid") await recordLeadFeedbackReward(env.DB, orgId, leadRow, "valid");
+      else if (status.startsWith("noise_")) await recordLeadFeedbackReward(env.DB, orgId, leadRow, "noise");
     }
     return json({ ok: true, leadUid, feedbackStatus: status }, 200, cors);
   }
@@ -793,7 +803,7 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
   if (p === "/api/social-harvest/watchlists" && request.method === "GET") {
     const res = await env.DB
       .prepare(
-        `SELECT id, platform, handle_or_name, profile_url, country_hint, product_category, tier, status, notes, last_harvested_at, total_leads_found, created_at
+        `SELECT id, platform, handle_or_name, profile_url, country_hint, product_category, tier, status, notes, last_harvested_at, total_leads_found, created_by, created_at
          FROM social_harvest_watchlists
          WHERE org_id = ? AND status != 'deleted'
          ORDER BY tier ASC, created_at DESC LIMIT 120`
@@ -837,9 +847,25 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
     return json({ ok: true, id, platform: plat, handleOrName: handle, profileUrl, tier }, 201, cors);
   }
 
-  const wlDelMatch = p.match(/^\/api\/social-harvest\/watchlists\/([^/]+)$/);
-  if (wlDelMatch && request.method === "DELETE") {
-    const wid = decodeURIComponent(wlDelMatch[1] || "").trim();
+  const wlItemMatch = p.match(/^\/api\/social-harvest\/watchlists\/([^/]+)$/);
+  if (wlItemMatch && request.method === "PATCH") {
+    const wid = decodeURIComponent(wlItemMatch[1] || "").trim();
+    const body = await parseJsonBody(request, 4096);
+    const status = safeStr(body.status || "", 24).toLowerCase();
+    if (status !== "active" && status !== "paused") {
+      return json({ ok: false, code: "INVALID_STATUS", error: "监控状态仅支持 active 或 paused" }, 400, cors);
+    }
+    const upd = await env.DB
+      .prepare("UPDATE social_harvest_watchlists SET status = ?, updated_at = ? WHERE id = ? AND org_id = ?")
+      .bind(status, nowIso(), wid, orgId)
+      .run();
+    if (!upd.meta || Number(upd.meta.changes || 0) === 0) {
+      return json({ ok: false, code: "NOT_FOUND", error: "监控项不存在" }, 404, cors);
+    }
+    return json({ ok: true, id: wid, status }, 200, cors);
+  }
+  if (wlItemMatch && request.method === "DELETE") {
+    const wid = decodeURIComponent(wlItemMatch[1] || "").trim();
     const res = await env.DB
       .prepare("DELETE FROM social_harvest_watchlists WHERE id = ? AND org_id = ?")
       .bind(wid, orgId)

@@ -68,6 +68,12 @@
     return { ok: res.ok, status: res.status, data: data };
   }
 
+  var REPLY_VARIANT_LABELS = {
+    spec_expert: "🧪 参数切入型",
+    factory_direct: "🧪 工厂直发价型",
+    pain_switcher: "🧪 痛点替代型",
+  };
+
   var state = {
     grade: "",
     platform: "",
@@ -76,6 +82,7 @@
     includeNoise: false,
     q: "",
     showConfig: false,
+    showEvolution: false,
     summary: null,
   };
 
@@ -94,6 +101,8 @@
   function renderLeadCard(ld) {
     var meta = {};
     try { meta = ld.raw_json ? JSON.parse(ld.raw_json) : {}; } catch (e) { meta = {}; }
+    var rvKey = meta.replyVariant || "";
+    var rvLang = ld.lang || "en";
     var gradeBg = ld.intent_grade === "A" ? "background:var(--orange);color:#fff" : "background:var(--surface2)";
     var waHtml = "";
     var rawPhone = ld.contact_whatsapp || ld.contact_phone || "";
@@ -107,7 +116,7 @@
         var msgUse = ld.suggested_reply || wi.msg;
         var waHref = "https://wa.me/" + wi.digits + "?text=" + encodeURIComponent(msgUse);
         waHtml =
-          '<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="' + esc(waHref) + '" title="' +
+          '<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="' + esc(waHref) + '" data-sh-wa-track="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" title="' +
           esc("母语直聊 WhatsApp（" + wi.formatted + (wi.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
           '" style="min-height:26px;padding:2px 10px;font-size:12px">💬 母语直聊 WhatsApp</a>';
       }
@@ -136,9 +145,13 @@
       '    <span class="action-tag" style="margin-left:0;' + gradeBg + '">' + esc(GRADE_LABELS[ld.intent_grade] || ld.intent_grade) + " (" + esc(ld.intent_score) + ")</span>" +
       '    <span class="fta-tag" style="margin-left:0">' + esc(PLAT_LABELS[ld.platform] || ld.platform) + "</span>" +
       '    <span class="meta-pill" style="padding:1px 7px">' + esc(ld.country_cn || ld.country_en) + " · " + esc(String(ld.lang || "en").toUpperCase()) + "</span>" +
+      (ld.product_category === "valve_pipe" ? '<span class="meta-pill" style="padding:1px 7px;background:#fef3c7;color:#92400e">🔧 阀门/PE管道</span>' : "") +
       (meta.replyCount === 0 ? '<span class="action-tag" style="margin-left:0;background:var(--good);color:#fff">⚡ 原厂家未回复</span>' : "") +
       (meta.signalKind === "pain_point" ? '<span class="action-tag" style="margin-left:0;background:var(--danger);color:#fff">🎯 痛点撬墙角</span>' : "") +
       (meta.bioEnriched ? '<span class="meta-pill" style="padding:1px 7px;color:var(--good)">🔗 主页Bio已挖号</span>' : "") +
+      (meta.websiteEnriched ? '<span class="meta-pill" style="padding:1px 7px;color:#5b21b6">🌐 官网已背调</span>' : "") +
+      (meta.emailMxValid ? '<span class="meta-pill" style="padding:1px 7px;color:var(--good)">✅ MX验活</span>' : "") +
+      (rvKey && REPLY_VARIANT_LABELS[rvKey] ? '<span class="meta-pill" style="padding:1px 7px">' + esc(REPLY_VARIANT_LABELS[rvKey]) + "</span>" : "") +
       (ld.watchlist_handle ? '<span class="meta-pill" style="padding:1px 7px">👁️ 竞品：' + esc(ld.watchlist_handle) + "</span>" : "") +
       '    <span class="src-ok">' + esc(formatRelativeAge(ld.published_at || ld.first_seen_at)) + "</span>" +
       "  </div>" +
@@ -153,7 +166,7 @@
       (ld.suggested_reply
         ? '<div style="font-size:12px;padding:6px 8px;border-radius:8px;background:var(--surface2);margin-bottom:7px;word-break:break-word"><b>💬 推荐母语首句：</b>' +
           esc(ld.suggested_reply) +
-          ' <button type="button" class="pill" data-sh-copy="' + esc(ld.suggested_reply) + '" style="min-height:22px;padding:1px 7px;font-size:11px;margin-left:6px">复制</button></div>'
+          ' <button type="button" class="pill" data-sh-copy="' + esc(ld.suggested_reply) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:22px;padding:1px 7px;font-size:11px;margin-left:6px">复制</button></div>'
         : "") +
       '  <div class="pills" style="gap:6px;flex-wrap:wrap">' +
       claimBtn +
@@ -285,6 +298,210 @@
     });
   }
 
+  async function renderEvolutionDrawer(hostEl, refreshAll) {
+    hostEl.innerHTML = '<div style="padding:10px;color:var(--muted);font-size:12.5px">正在加载 V5.0 AI 自进化控制台（Bandit 词库权重、去噪黑名单、竞品自动发现与话术 A/B 榜）…</div>';
+    var res = await apiCall("GET", "/api/social-evolution/dashboard");
+    if (!res.ok || !res.data || !res.data.ok) {
+      hostEl.innerHTML = '<div style="padding:10px;color:var(--danger);font-size:12.5px">加载 AI 进化控制台失败：' + esc((res.data && res.data.error) || res.status) + "</div>";
+      return;
+    }
+    var k = res.data.kpis || {};
+    var arms = res.data.arms || [];
+    var rules = res.data.negativeRules || [];
+    var variants = res.data.replyVariants || [];
+    var wls = res.data.watchlists || [];
+    var logs = res.data.logs || [];
+
+    var ARM_PLAT = { youtube: "▶️ YT", tiktok: "🎵 TT", facebook_ads: "📘 FB广告库" };
+    var ARM_ORIGIN = { builtin: "内置", ai_mutant: "🧬 AI裂变", manual: "👤 人工" };
+    var ARM_STATUS = { pinned: "📌 置顶", active: "✅ 活跃", probation: "🧪 试跑", retired: "❄️ 冻结" };
+
+    hostEl.innerHTML =
+      '<div class="card" style="padding:12px;margin-bottom:10px;background:var(--surface2)">' +
+      '  <div style="font-weight:800;font-size:13.5px;margin-bottom:8px">🧠 FriesGo V5.0 AI 获客自进化控制台（80% 奖励高产 + 20% 探索新词 · 阀门/PE管道 ≥ 75% 锚点）</div>' +
+      '  <div class="pills" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
+      '    <span class="meta-pill">🏆 活跃/置顶词：<b>' + esc(k.activeArms) + "</b>（置顶 " + esc(k.pinnedArms) + "）</span>" +
+      '    <span class="meta-pill">🧬 AI裂变试跑：<b>' + esc(k.probationMutants) + "</b></span>" +
+      '    <span class="meta-pill">❄️ 自动淘汰：<b>' + esc(k.retiredArms) + "</b></span>" +
+      '    <span class="meta-pill">🤖 自动收录竞品：<b>' + esc(k.autoDiscoveredWatchlists) + "</b></span>" +
+      '    <span class="meta-pill">🛡️ 去噪黑名单：<b>' + esc(k.activeNegativeRules) + "</b>（已拦截 " + esc(k.totalNoiseBlocked) + " 次）</span>" +
+      '    <span class="meta-pill">💵 单条有效成本：<b>$' + esc(Number(k.costPerAbLeadUsd || 0).toFixed(3)) + "</b></span>" +
+      "  </div>" +
+
+      '  <div style="font-weight:800;font-size:12.5px;margin:8px 0 6px">🏆 种子词 / 行业标签 / FB 广告库 Bandit 排行榜（展示前 20 条，支持一键置顶或冻结）</div>' +
+      '  <div class="pills" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+      '    <select id="evoArmPlat" style="min-height:28px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px">' +
+      '      <option value="youtube">▶️ YouTube 关键词</option><option value="tiktok">🎵 TikTok 关键词/标签</option><option value="facebook_ads">📘 Facebook 广告库</option>' +
+      "    </select>" +
+      '    <select id="evoArmType" style="min-height:28px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px">' +
+      '      <option value="keyword">关键词</option><option value="hashtag">标签(逗号分隔)</option><option value="ad_keyword">FB广告词</option>' +
+      "    </select>" +
+      '    <input id="evoArmQuery" type="text" placeholder="新增高精准阀门/PE管道词（如 PE100 SDR11 pipe）" style="flex:1;min-width:170px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px">' +
+      '    <input id="evoArmLang" type="text" value="en" placeholder="语种" style="width:46px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px">' +
+      '    <button type="button" class="pill primary" id="btnEvoAddArm" style="min-height:28px;padding:2px 10px;font-size:12px">📌 新增并置顶</button>' +
+      "  </div>" +
+      '  <div style="display:grid;gap:4px;max-height:230px;overflow:auto;font-size:12px;margin-bottom:10px">' +
+      arms
+        .slice(0, 20)
+        .map(function (a) {
+          var isPinned = a.status === "pinned";
+          var isRetired = a.status === "retired";
+          return (
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface)">' +
+            '  <div style="min-width:0;overflow:hidden;text-overflow:ellipsis">' +
+            "    <b>" + esc(ARM_PLAT[a.platform] || a.platform) + "</b> · " + esc(a.query_text) +
+            '    <span style="color:var(--muted);margin-left:6px">[' + esc(String(a.lang || "").toUpperCase()) + " · " + esc(ARM_ORIGIN[a.origin] || a.origin) + " · " + esc(ARM_STATUS[a.status] || a.status) + "]</span>" +
+            '    <span style="margin-left:6px">权重 <b>' + esc(a.bandit_score) + "</b> · 跑" + esc(a.runs_count) + "次 · AB=" + esc(a.ab_leads) + " · 有效=" + esc(a.valid_leads) + " · 噪=" + esc(a.noise_leads) + "</span>" +
+            "  </div>" +
+            '  <div class="pills" style="gap:4px;flex-shrink:0">' +
+            (!isPinned ? '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="pinned" style="min-height:22px;padding:1px 6px;font-size:11px">置顶</button>' : '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="active" style="min-height:22px;padding:1px 6px;font-size:11px">取消置顶</button>') +
+            (!isRetired ? '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="retired" style="min-height:22px;padding:1px 6px;font-size:11px">冻结</button>' : '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="active" style="min-height:22px;padding:1px 6px;font-size:11px">恢复</button>') +
+            "  </div>" +
+            "</div>"
+          );
+        })
+        .join("") +
+      "  </div>" +
+
+      '  <div style="font-weight:800;font-size:12.5px;margin:8px 0 6px">🛡️ 自进化动态去噪黑名单（AI 总结 + 人工规则，支持一键停用回滚）</div>' +
+      '  <div class="pills" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
+      '    <input id="evoNegPat" type="text" placeholder="添加屏蔽词（如 washing machine / 汽车气门）" style="flex:1;min-width:170px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px">' +
+      '    <input id="evoNegReason" type="text" placeholder="原因备注" style="min-width:130px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px">' +
+      '    <button type="button" class="pill primary" id="btnEvoAddNeg" style="min-height:28px;padding:2px 10px;font-size:12px">＋ 添加屏蔽</button>' +
+      "  </div>" +
+      '  <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;margin-bottom:10px">' +
+      rules
+        .slice(0, 20)
+        .map(function (r) {
+          var active = r.status === "active";
+          return (
+            '<span class="meta-pill" style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;' + (active ? "" : "opacity:.55") + '">' +
+            "  <b>" + esc(r.pattern) + "</b>" +
+            '  <span style="color:var(--muted)">(' + esc(r.origin === "ai_evolved" ? "AI" : r.origin === "manual" ? "人工" : "内置") + " · 拦" + esc(r.hit_count) + "次)</span>" +
+            '  <button type="button" class="pill" data-evo-neg="' + esc(r.rule_id) + '" data-evo-neg-st="' + (active ? "disabled" : "active") + '" style="min-height:20px;padding:0 6px;font-size:10.5px">' + (active ? "停用" : "启用") + "</button>" +
+            "</span>"
+          );
+        })
+        .join("") +
+      "  </div>" +
+
+      '  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:12px">' +
+      '    <div style="padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)">' +
+      '      <div style="font-weight:800;margin-bottom:5px">🧪 破冰话术 A/B 胜率榜</div>' +
+      (variants.length
+        ? variants
+            .map(function (v) {
+              return (
+                '<div style="padding:3px 0;border-bottom:1px dashed var(--line)"><b>' +
+                esc(REPLY_VARIANT_LABELS[v.variant_key] || v.variant_key) +
+                "</b> · 胜率分 <b>" + esc(v.avg_win_score) + "</b>（曝" + esc(v.impressions) + " / WA点" + esc(v.wa_clicks) + " / 复制" + esc(v.copy_clicks) + " / 认领" + esc(v.claimed_count) + "）</div>"
+              );
+            })
+            .join("")
+        : '<div style="color:var(--muted)">业务员点击 WhatsApp / 复制首句 / 认领后自动累计 A/B 胜率并动态收敛。</div>') +
+      "    </div>" +
+      '    <div style="padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)">' +
+      '      <div style="font-weight:800;margin-bottom:5px">🤖 自动收录竞品池（' + esc(wls.length) + "）</div>" +
+      (wls.length
+        ? wls
+            .slice(0, 6)
+            .map(function (wl) {
+              var isAuto = wl.created_by === "auto_discovered";
+              var isPaused = wl.status === "paused";
+              return (
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 0;border-bottom:1px dashed var(--line)">' +
+                '  <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + (isAuto ? "🤖" : "👤") + " " + esc(wl.handle_or_name) + " (" + esc(wl.total_leads_found) + "线索)</span>" +
+                '  <button type="button" class="pill" data-evo-wl="' + esc(wl.id) + '" data-evo-wl-st="' + (isPaused ? "active" : "paused") + '" style="min-height:20px;padding:0 6px;font-size:10.5px">' + (isPaused ? "恢复" : "暂停") + "</button>" +
+                "</div>"
+              );
+            })
+            .join("")
+        : '<div style="color:var(--muted)">一旦抓取命中高买盘视频或 FB 竞品广告，系统将自动收录同行主页到此处每 6 小时蹲守。</div>') +
+      "    </div>" +
+      "  </div>" +
+
+      (logs.length
+        ? '<div style="margin-top:8px;font-size:11.5px;color:var(--muted)"><b>📜 最近进化日志：</b>' +
+          logs
+            .slice(0, 3)
+            .map(function (lg) {
+              return "<div>• [" + esc(String(lg.created_at || "").slice(0, 16).replace("T", " ")) + "] " + esc(lg.summary_md) + "</div>";
+            })
+            .join("") +
+          "</div>"
+        : "") +
+      "</div>";
+
+    var addArmBtn = d.getElementById("btnEvoAddArm");
+    if (addArmBtn) {
+      addArmBtn.addEventListener("click", async function () {
+        var q = ((d.getElementById("evoArmQuery") || {}).value || "").trim();
+        var plat = (d.getElementById("evoArmPlat") || {}).value || "youtube";
+        var atype = (d.getElementById("evoArmType") || {}).value || "keyword";
+        var lg = ((d.getElementById("evoArmLang") || {}).value || "en").trim().toLowerCase() || "en";
+        if (!q) {
+          if (w.showToast) w.showToast("请先输入抓取关键词或标签");
+          return;
+        }
+        addArmBtn.disabled = true;
+        var r = await apiCall("POST", "/api/social-evolution/arms", { platform: plat, armType: atype, queryText: q, lang: lg, productCategory: "valve_pipe", pinned: true });
+        addArmBtn.disabled = false;
+        if (w.showToast) w.showToast(r.ok ? "📌 已添加并置顶该高优抓取词" : ("添加失败：" + ((r.data && r.data.error) || r.status)));
+        if (r.ok) renderEvolutionDrawer(hostEl, refreshAll);
+      });
+    }
+
+    hostEl.querySelectorAll("button[data-evo-arm]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var aid = btn.getAttribute("data-evo-arm");
+        var st = btn.getAttribute("data-evo-st");
+        btn.disabled = true;
+        var r = await apiCall("PATCH", "/api/social-evolution/arms/" + encodeURIComponent(aid), { status: st });
+        if (r.ok) renderEvolutionDrawer(hostEl, refreshAll);
+        else btn.disabled = false;
+      });
+    });
+
+    var addNegBtn = d.getElementById("btnEvoAddNeg");
+    if (addNegBtn) {
+      addNegBtn.addEventListener("click", async function () {
+        var pat = ((d.getElementById("evoNegPat") || {}).value || "").trim();
+        var reason = ((d.getElementById("evoNegReason") || {}).value || "").trim();
+        if (!pat) {
+          if (w.showToast) w.showToast("请先输入噪声屏蔽词");
+          return;
+        }
+        addNegBtn.disabled = true;
+        var r = await apiCall("POST", "/api/social-evolution/negative-rules", { scope: "both", pattern: pat, reason: reason || "人工添加防噪声屏蔽词" });
+        addNegBtn.disabled = false;
+        if (w.showToast) w.showToast(r.ok ? "🛡️ 动态黑名单已立即生效" : ("添加失败：" + ((r.data && r.data.error) || r.status)));
+        if (r.ok) renderEvolutionDrawer(hostEl, refreshAll);
+      });
+    }
+
+    hostEl.querySelectorAll("button[data-evo-neg]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var rid = btn.getAttribute("data-evo-neg");
+        var st = btn.getAttribute("data-evo-neg-st");
+        btn.disabled = true;
+        var r = await apiCall("PATCH", "/api/social-evolution/negative-rules/" + encodeURIComponent(rid), { status: st });
+        if (r.ok) renderEvolutionDrawer(hostEl, refreshAll);
+        else btn.disabled = false;
+      });
+    });
+
+    hostEl.querySelectorAll("button[data-evo-wl]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        var wid = btn.getAttribute("data-evo-wl");
+        var st = btn.getAttribute("data-evo-wl-st");
+        btn.disabled = true;
+        var r = await apiCall("PATCH", "/api/social-harvest/watchlists/" + encodeURIComponent(wid), { status: st });
+        if (r.ok) renderEvolutionDrawer(hostEl, refreshAll);
+        else btn.disabled = false;
+      });
+    });
+  }
+
   async function renderAutoSocialTab(container) {
     if (!getAuthToken()) {
       container.innerHTML =
@@ -317,8 +534,10 @@
       '  <input id="shFltQ" type="text" value="' + esc(state.q) + '" placeholder="搜中文译文、原评论、手机号、产品或国家…" style="flex:1;min-width:170px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="shFltContact"' + (state.hasContact ? " checked" : "") + "> 仅看有电话/WhatsApp/邮箱</label>" +
       '  <button type="button" class="pill primary" id="btnShSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">筛选</button>' +
+      '  <button type="button" class="pill" id="btnShToggleEvo" style="min-height:32px;padding:4px 10px;font-size:12.5px">🧠 AI 进化控制台</button>' +
       '  <button type="button" class="pill" id="btnShToggleCfg" style="min-height:32px;padding:4px 10px;font-size:12.5px">⚙️ 调度与竞品名单</button>' +
       "</div>" +
+      '<div id="fgShEvoDrawer" hidden></div>' +
       '<div id="fgShCfgDrawer" hidden></div>' +
       '<div id="fgShLeadsList" style="display:grid;gap:8px"><div style="padding:14px;color:var(--muted)">正在加载社媒自动线索…</div></div>';
 
@@ -365,7 +584,7 @@
       var rows = (listRes.data && listRes.data.leads) || [];
       if (!rows.length) {
         listEl.innerHTML =
-          '<div style="padding:18px;color:var(--muted);text-align:center">当前条件下暂无自动抓回的社媒线索。<br>点上方「⚙️ 调度与竞品名单」可配置竞品主页并查看 23 国 T1 自动抓取计划。</div>';
+          '<div style="padding:18px;color:var(--muted);text-align:center">当前条件下暂无自动抓回的社媒线索。<br>点上方「🧠 AI 进化控制台」查看动态词库权重，或点「⚙️ 调度与竞品名单」添加竞品主页。</div>';
         return;
       }
       listEl.innerHTML =
@@ -395,7 +614,7 @@
           btn.disabled = true;
           var fr = await apiCall("POST", "/api/social-harvest/leads/" + encodeURIComponent(uid) + "/feedback", { status: val });
           if (fr.ok) {
-            if (w.showToast) w.showToast(val === "valid" ? "👍 已标记有效线索（用于反哺加权）" : "🔇 已折叠该条噪音并记录样本");
+            if (w.showToast) w.showToast(val === "valid" ? "👍 已标记有效线索（已实时反哺 AI 与 Bandit 加权）" : "🔇 已折叠该条噪音并反哺 AI 去噪学习");
             loadSummaryAndLeads();
           } else {
             btn.disabled = false;
@@ -406,11 +625,22 @@
       listEl.querySelectorAll("button[data-sh-copy]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var txt = btn.getAttribute("data-sh-copy") || "";
+          var rv = btn.getAttribute("data-sh-rv") || "";
+          var lg = btn.getAttribute("data-sh-lang") || "en";
+          if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "copy" }).catch(function () {});
           if (navigator.clipboard && txt) {
             navigator.clipboard.writeText(txt).then(function () {
               if (w.showToast) w.showToast("已复制推荐母语首句");
             }).catch(function () {});
           }
+        });
+      });
+
+      listEl.querySelectorAll("a[data-sh-wa-track]").forEach(function (lnk) {
+        lnk.addEventListener("click", function () {
+          var rv = lnk.getAttribute("data-sh-wa-track") || "";
+          var lg = lnk.getAttribute("data-sh-lang") || "en";
+          if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "wa_click" }).catch(function () {});
         });
       });
     }
@@ -431,6 +661,16 @@
       if (ev.key === "Enter") applyFilters();
     });
 
+    var evoBtn = d.getElementById("btnShToggleEvo");
+    var evoHost = d.getElementById("fgShEvoDrawer");
+    if (evoBtn && evoHost) {
+      evoBtn.addEventListener("click", function () {
+        state.showEvolution = !state.showEvolution;
+        evoHost.hidden = !state.showEvolution;
+        if (state.showEvolution) renderEvolutionDrawer(evoHost, loadSummaryAndLeads);
+      });
+    }
+
     var cfgBtn = d.getElementById("btnShToggleCfg");
     var cfgHost = d.getElementById("fgShCfgDrawer");
     if (cfgBtn && cfgHost) {
@@ -445,7 +685,7 @@
   }
 
   w.FG_AUTO_SOCIAL = {
-    VERSION: "4.0.0-phase2",
+    VERSION: "5.0.0-flywheel",
     renderTab: renderAutoSocialTab,
   };
 })(window, document);

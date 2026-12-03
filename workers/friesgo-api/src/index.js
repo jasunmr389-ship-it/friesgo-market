@@ -8,6 +8,7 @@ import { handleAutoSocialRoutes } from "./routes/auto_social.js";
 import { handleCompanyRoutes } from "./routes/companies.js";
 import { handleEnrichmentRoutes } from "./routes/enrichment.js";
 import { handleEventRoutes } from "./routes/events.js";
+import { handleEvolutionRoutes } from "./routes/evolution.js";
 import { handleFeedbackRoutes } from "./routes/feedback.js";
 import { handleGmapsRoutes } from "./routes/gmaps.js";
 import { handleIntelWarehouseRoutes } from "./routes/intel_warehouse.js";
@@ -59,6 +60,11 @@ export default {
       return handleAutoSocialRoutes(request, env, cors, url);
     }
 
+    // Internal V5.0 Self-Evolving Flywheel routes (protected by X-OPS-Service-Token)
+    if (url.pathname.startsWith("/api/internal/social-evolution/")) {
+      return handleEvolutionRoutes(request, env, cors, url);
+    }
+
     // Public health endpoint (exposes zero secrets/private data; actively verifies DB schema & maintenance gate)
     if (url.pathname === "/api/health" && request.method === "GET") {
       const hasDb = Boolean(env && env.DB);
@@ -101,15 +107,17 @@ export default {
           ok: ready,
           service: "friesgo-api",
           version:
-            schemaProbe.schemaVersion >= 8 && v3Enabled
-              ? "v4.0"
-              : schemaProbe.schemaVersion >= 7 && v3Enabled
-                ? "v3.2"
-                : schemaProbe.schemaVersion >= 6 && v3Enabled
-                  ? "v3.1"
-                  : schemaProbe.schemaVersion >= 4 && v3Enabled
-                    ? "v3.0-slice1"
-                    : "v2.1-m2a",
+            schemaProbe.schemaVersion >= 11 && v3Enabled
+              ? "v5.0"
+              : schemaProbe.schemaVersion >= 8 && v3Enabled
+                ? "v4.0"
+                : schemaProbe.schemaVersion >= 7 && v3Enabled
+                  ? "v3.2"
+                  : schemaProbe.schemaVersion >= 6 && v3Enabled
+                    ? "v3.1"
+                    : schemaProbe.schemaVersion >= 4 && v3Enabled
+                      ? "v3.0-slice1"
+                      : "v2.1-m2a",
           v3Slice1Enabled: v3Enabled,
           v31AiAssistEnabled,
           opsDbBound: Boolean(env && env.OPS_DB),
@@ -174,6 +182,7 @@ export default {
         handleAuthRoutes,
         handleIntelWarehouseRoutes,
         handleAutoSocialRoutes,
+        handleEvolutionRoutes,
         handleEnrichmentRoutes,
         handleOutreachRoiRoutes,
         ...(v3Enabled ? [handleV3WorkspaceRoutes] : []),

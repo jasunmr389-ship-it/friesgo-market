@@ -120,6 +120,9 @@ jobs:
       - name: Run V4.0 Phase 4 Secondary-Domain Outreach, Webhook Tracking & Multi-Channel ROI Gate
         run: node tests/v4-phase4-roi-outreach-verify.js
 
+      - name: Run V5.0 Self-Evolving Social Flywheel, Bandit Arms, Noise Shield & Weekly Evolution Gate
+        run: node tests/v5-self-evolving-flywheel-verify.js
+
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js
 

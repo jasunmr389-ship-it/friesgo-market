@@ -344,7 +344,32 @@ export async function probeSchemaHealth(db, env = null) {
       if (!tableSet.has("outreach_sends")) missingV10.push("outreach_sends");
     }
 
-    const expectedVersion = v10Detected ? 10 : v9Detected ? 9 : v8Detected ? 8 : v7Detected ? 7 : v6Detected ? 6 : v5Detected ? 5 : v4Present ? 4 : EXPECTED_SCHEMA_VERSION;
+    const v11Tables = ["social_seed_arms", "social_negative_rules", "social_reply_variants", "social_evolution_logs"];
+    const v11Detected = v11Tables.some((t) => tableSet.has(t));
+    const missingV11 = [];
+    if (v11Detected && v10Detected && v9Detected && v8Detected && v7Detected && v6Detected && v5Detected && v4Present) {
+      for (const t of v11Tables) {
+        if (!tableSet.has(t)) missingV11.push(t);
+      }
+    }
+
+    const expectedVersion = v11Detected
+      ? 11
+      : v10Detected
+        ? 10
+        : v9Detected
+          ? 9
+          : v8Detected
+            ? 8
+            : v7Detected
+              ? 7
+              : v6Detected
+                ? 6
+                : v5Detected
+                  ? 5
+                  : v4Present
+                    ? 4
+                    : EXPECTED_SCHEMA_VERSION;
     let detectedVersion = 1;
     if (!missingV2.length) {
       detectedVersion = 2;
@@ -362,7 +387,10 @@ export async function probeSchemaHealth(db, env = null) {
                   detectedVersion = 8;
                   if (v9Detected && !missingV9.length) {
                     detectedVersion = 9;
-                    if (v10Detected && !missingV10.length) detectedVersion = 10;
+                    if (v10Detected && !missingV10.length) {
+                      detectedVersion = 10;
+                      if (v11Detected && !missingV11.length) detectedVersion = 11;
+                    }
                   }
                 }
               }
@@ -382,6 +410,7 @@ export async function probeSchemaHealth(db, env = null) {
       ...(v8Detected ? missingV8 : []),
       ...(v9Detected ? missingV9 : []),
       ...(v10Detected ? missingV10 : []),
+      ...(v11Detected ? missingV11 : []),
     ];
     return {
       schemaVersion: detectedVersion,
