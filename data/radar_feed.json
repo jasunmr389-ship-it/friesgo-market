@@ -1,9 +1,9 @@
 {
-  "updatedIso": "2026-12-03T21:19:48Z",
-  "fetchAttemptIso": "2026-12-03T21:19:48Z",
-  "updatedCn": "2026-12-04 05:19 北京时间",
+  "updatedIso": "2026-12-03T22:01:13Z",
+  "fetchAttemptIso": "2026-12-03T22:01:13Z",
+  "updatedCn": "2026-12-04 06:01 北京时间",
   "updatedDate": "2026-12-04",
-  "contentSha256": "73ca762552299ce0f6682a9cc3d1122958c9faf7c74df00c31c07bcb657725ca",
+  "contentSha256": "b8a7cb553b2140cf61205546c0eca5f17f39cbb9ffd83966c86d4852c4ac6b3e",
   "aiEnriched": true,
   "degradedSources": [],
   "sourcesStatus": {
@@ -11,7 +11,7 @@
       "ok": true,
       "sourceState": "ok_nonempty",
       "count": 3,
-      "lastOk": "2026-12-04 05:19 北京时间",
+      "lastOk": "2026-12-04 06:01 北京时间",
       "staleFallback": false,
       "error": ""
     },
@@ -19,25 +19,25 @@
       "ok": true,
       "sourceState": "ok_nonempty",
       "count": 20,
-      "lastOk": "2026-12-04 05:19 北京时间",
+      "lastOk": "2026-12-04 06:01 北京时间",
       "staleFallback": false,
       "error": ""
     },
     "gnews": {
       "ok": true,
       "sourceState": "ok_nonempty",
-      "count": 57,
-      "lastOk": "2026-12-04 05:19 北京时间",
+      "count": 55,
+      "lastOk": "2026-12-04 06:01 北京时间",
       "staleFallback": false,
       "error": ""
     }
   },
   "stats": {
-    "total": 80,
+    "total": 78,
     "award": 0,
     "design": 6,
     "loan": 14,
-    "news": 57,
+    "news": 55,
     "weather": 3
   },
   "items": [
@@ -794,33 +794,6 @@
     {
       "id": "news_2",
       "cat": "news",
-      "catLabel": "线索 · 新建厂房/扩产",
-      "severity": "Normal",
-      "severityLabel": "线索 · 新建厂房/扩产",
-      "country": "Singapore",
-      "countryCn": "新加坡",
-      "region": "东南亚",
-      "lang": "en",
-      "date": "2026-12-03",
-      "ageDays": 0,
-      "title": "From Batam to China and Vietnam: How Sembcorp took Singapore’s industrial park playbook abroad",
-      "titleCn": "胜科工业园区开发模式向海外推广",
-      "summary": "来源：The Straits Times",
-      "amount": "",
-      "entity": "",
-      "productsCn": "钢结构厂房、彩钢瓦、高强紧固件 & 厂房机电",
-      "productsEn": "prefabricated steel structures, structural fasteners & factory MEP equipment",
-      "angleCn": "关注其海外工业园区基础设施建设供应链。",
-      "source": "The Straits Times",
-      "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxNQ2ZQNkxJdGFENk5uNmp2TmlNc2FlZXFWNThrVVh1VkZBVFF0WkFCTmdCTmxQTFJvYm5NUVNqLWJJeDJocVhxd2NrU2ROYlpRaHBSU2pmM19QVDFBSElsbUdURWhOekNGQU1fNU1RbHIwSWQ0STF0Rm1YS015VnRvOEZ5dTgwS0FCMW5kNTZyeWRPSGk4SnVwdXZ1bzIzTmdZSlpnZTVNYjBkelg3enprMUllSlp6UE5DY0tiTDM2RGVNU2RNQnJWQU53?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_3",
-      "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
       "severityLabel": "线索 · 中资总包项目",
@@ -842,7 +815,7 @@
       "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE03RWV5OFdDU1c0RTRYTzN0OTlJak1tOEFSd0tBNi1kRDlMbm5DQnBqdmsxMzY0YzZENnN4Ml8xNHlrU1JXOV9waF9uTXptQmM5eTlJZDhfbGtvZ2NwYlJnd0JXaUF2T0c2eFotZkZYenpHQQ?oc=5"
     },
     {
-      "id": "news_4",
+      "id": "news_3",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -865,7 +838,7 @@
       "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNLXNIa0h5UG0wckQydmw2SXJfVF85Smd2RFNjT2U4bDJYVE5yZTJuY3luVVJXb2Y3VkFvdy11cC11dHlLVlpBQm5saWtIQ1ZrZkQxR2xCdjJUTzFJUDl0ZTgwYlBpYThYM1lpa1dvSVZYQnc3MkNWWkJrazFpZmtRR3I4eDBMaU1m?oc=5"
     },
     {
-      "id": "news_5",
+      "id": "news_4",
       "cat": "news",
       "catLabel": "线索 · 印尼语本土工业园与能源",
       "severity": "Normal",
@@ -892,7 +865,7 @@
       ]
     },
     {
-      "id": "news_6",
+      "id": "news_5",
       "cat": "news",
       "catLabel": "线索 · 巴西葡语本土建厂与能源",
       "severity": "Normal",
@@ -919,7 +892,61 @@
       ]
     },
     {
+      "id": "news_6",
+      "cat": "news",
+      "catLabel": "线索 · 中亚俄语本土建厂与热力",
+      "severity": "Normal",
+      "severityLabel": "线索 · 中亚俄语本土建厂与热力",
+      "country": "Kazakhstan",
+      "countryCn": "哈萨克斯坦",
+      "region": "中亚",
+      "lang": "ru",
+      "date": "2026-12-03",
+      "ageDays": 0,
+      "title": "Китай примет участие в модернизации ТЭЦ в Семее",
+      "titleCn": "哈萨克斯坦塞梅尔热电厂现代化改造",
+      "summary": "来源：Kursiv Media",
+      "amount": "",
+      "entity": "",
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "建议跟进热电厂改造项目，重点对接阀门与管道钢结构供应商。",
+      "source": "Kursiv Media",
+      "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQLVJtczA2VnZicU90Rnl0clNCREVXNU1ld2VsWXI1ck85MHhaaXNKbzNZczRaT2Q0RmFEZlJ0dURxaHVLVDZJWFhPMFJ0engwaHY4ZG5iT09La3RXZHM0dUZzT3J4OXNSTmNxd2hhcHdCNDZPb0d5UDQwUGxFUjZiY0hBRU1abGEySmxxTUF6OEVGVXFUU3phdmFJS2c?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
       "id": "news_7",
+      "cat": "news",
+      "catLabel": "线索 · 中亚俄语本土建厂与热力",
+      "severity": "Normal",
+      "severityLabel": "线索 · 中亚俄语本土建厂与热力",
+      "country": "Kazakhstan",
+      "countryCn": "哈萨克斯坦",
+      "region": "中亚",
+      "lang": "ru",
+      "date": "2026-12-03",
+      "ageDays": 0,
+      "title": "Казахстан и Китай договорились о модернизации ТЭЦ-1 в Семее",
+      "titleCn": "哈萨克斯坦推进塞梅尔一号热电厂升级",
+      "summary": "来源：Vlast.kz",
+      "amount": "",
+      "entity": "",
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "关注项目设备采购进展，适时推荐高压阀门与水泵产品。",
+      "source": "Vlast.kz",
+      "url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxPSmlMOGwyem9YVFdOaktnS080RWtOSWR5OHNnODFBRDhucEpCZ2VEMkVHTHZLUGhTSDFRTEpiclVYWVVUZV9ZV0UxTHBoRUFSZWpOcUVmdW1JVGIxSzF2RDdmSk9TcEJIVlVsN0pBcXM4Tmlka1JLWERSaWVESFFBVENUNUFFUUVNZXZ6bHBLR1h3OXZTZnFyX2ZR0gGfAUFVX3lxTE5GSXZhR3NrZVNpTmoyODVMcldOXy10UDl4UGlBbXNnLUVuYnJzYnA2TXJzVkM2bFdSRElrZ2VXV29nYUpWdlNsckZOVUFiZFZyQld4REJ3ZjRmbHNVZlpncy1sS2RYQVEtTmxTOWp1dnFnVkpCRVVEeFBaX3hBZkl0ZVlnTGY5T0M1emQzcVJNY2lLSUg2dUZaNGFrV2E5WQ?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_8",
       "cat": "news",
       "catLabel": "线索 · 国际开发项目立项",
       "severity": "High",
@@ -946,7 +973,7 @@
       ]
     },
     {
-      "id": "news_8",
+      "id": "news_9",
       "cat": "news",
       "catLabel": "线索 · ADB亚行基建",
       "severity": "High",
@@ -967,33 +994,6 @@
       "angleCn": "关注地方城建规划，寻找市政水务及钢结构管网改造的供应商入围机会",
       "source": "Asian Development Bank",
       "url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxNTFA0UjhSZFRvZ2h3X3dPLUhlcGNfMWg2TzRFVVQxeWVtRHQ4SVVLckMxa3RzNTZpOEc3allHdUFXRUhJa05Hd2s2dWpvd3hfV0lyR0t5TDBnY2xwSnFfNmlGakZITlBzMzdDVC03aUktZnhZX1pBaFR5bDliSXVJbERHTXhCTGxUYWNpRXBhN0dxLThjVnVGSW85YXJHV2VyUUUzdUw2T245UW1yZEVlektR?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_9",
-      "cat": "news",
-      "catLabel": "线索 · 国际开发项目立项",
-      "severity": "High",
-      "severityLabel": "💰 $150m",
-      "country": "Global",
-      "countryCn": "全球新兴市场",
-      "region": "全球",
-      "lang": "en",
-      "date": "2026-12-02",
-      "ageDays": 1,
-      "title": "Asian Development Bank approves US$150m for water and sanitation in Bangladeshi towns",
-      "titleCn": "亚行为孟加拉国城镇水务提供资金",
-      "summary": "来源：Smart Water Magazine",
-      "amount": "$150m",
-      "entity": "",
-      "productsCn": "工业阀门、离心/排涝水泵、管道法兰 & 控制柜",
-      "productsEn": "industrial waterworks valves, heavy-duty pumps, pipe fittings & control panels",
-      "angleCn": "建议推介水处理设备及给排水阀门产品。",
-      "source": "Smart Water Magazine",
-      "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxPbUFya1AxNGNQdkg2Y0RFcGJFS09Ic0VpamdRVEJNQUl5WV85S3Y1aUVRdW95RTBBcW52cjBSR1JZTDE1UGtGQWVlc3A5S3lIMmkzZXNiTjhCSFJyeTdNVWdCY2F6Q09ZbTRCLV9fV21HZkNSel91UV9KbTVCNlBySldTOXI2eWVaeXRyaHgxVVRKeXNWQU5uSzF1LThHR0VrVWZYRjljU0NJRXJ1MjgtLVRkUlZ3NXJaWEJqN3EwVVFWaDFtRzVSSw?oc=5",
       "aiFields": [
         "titleCn",
         "angleCn"
@@ -1038,6 +1038,33 @@
       "lang": "ar",
       "date": "2026-12-02",
       "ageDays": 1,
+      "title": "بيان صادر عن وزارة الصناعة: وزير الصناعة يشهد مراسم توقيع مذكرة تفاهم بين شركة فوتون إكس المصرية وشركة مقياس السعودية لإتاحة شهادات المطابقة للمصانع العاملة في مصر والراغبة في التصدير لأسواق السعودية ودول الخليج م. خالد هاشم: 1. مذكرة التفاهم تمثل خطوة مهمة للحفاظ على تنافسية الصناعة المصرية وتعزيز صادراتها لأسواق الخليج من خلال إجراء الاختبارات بمعامل فوتون إكس دون الحاجة إلى إرسال العينات للخارج أو تحمل عناء السفر لاستخراج الشهادات 2. الإعلان قريباً عن منصة جديدة للمعامل لربط المنشآت الصناعية المصرية بمختلف معامل التحليل والقياس والمعايرة وجهات منح الشهادات والتفتيش شهد المهندس خالد هاشم، وزير الصناعة مراسم توقيع مذكرة تفاهم مدتها 3 سنوات بين شركة فوتون إكس المصرية وشركة مقياس السعودية لإتاحة شهادات المطابقة للمصانع العاملة في مصر والراغبة في التصدير لأسواق السعودية ودول الخليج، وقد وقع المذكرة كلٌ من المهندس محمد مجدي العربي، العضو المنتدب والمدير التنفيذي لشركة فوتون إكس، والمهندس/ عادل الغامدي، الرئيس التنفيذي لشركة مقياس السعودية، وحضر مراسم التوقيع المهندس/ محمد محمود العرب",
+      "titleCn": "埃及与沙特企业合作共建检测认证平台",
+      "summary": "来源：Facebook",
+      "amount": "",
+      "entity": "",
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "了解其对输埃工业品的合规要求，提前做好阀门电缆认证准备。",
+      "source": "Facebook",
+      "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTE0wSGdlczlUZ001NFJxcVBnTUdmb0xodmlPT3NZRXhsSWZHcy0ycmdTaHN5MDZLVFlCbkduLW84QmhPckg3Zk1tNWgxNF9qOUhueW90dEpYU0g0amtmQlRHM2IwN0ZZY2xWd2pkYWVBejBrT2M?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_12",
+      "cat": "news",
+      "catLabel": "线索 · 埃及阿拉伯语本土基建",
+      "severity": "Normal",
+      "severityLabel": "线索 · 埃及阿拉伯语本土基建",
+      "country": "Egypt",
+      "countryCn": "埃及",
+      "region": "中东/北非",
+      "lang": "ar",
+      "date": "2026-12-02",
+      "ageDays": 1,
       "title": "وزير الصناعة: إتاحة شهادات المطابقة للمصانع المصرية من داخل مصر لتعزيز الصادرات",
       "titleCn": "埃及工业部推行本地工厂符合性证书以促进出口",
       "summary": "来源：اليوم السابع",
@@ -1054,7 +1081,34 @@
       ]
     },
     {
-      "id": "news_12",
+      "id": "news_13",
+      "cat": "news",
+      "catLabel": "线索 · 泰语本土建厂与工业园",
+      "severity": "Normal",
+      "severityLabel": "线索 · 泰语本土建厂与工业园",
+      "country": "Thailand",
+      "countryCn": "泰国",
+      "region": "东南亚",
+      "lang": "th",
+      "date": "2026-12-02",
+      "ageDays": 1,
+      "title": "SSP ลุ้นโตสนั่น ลุย COD โรงไฟฟ้ายาว",
+      "titleCn": "泰国SSP推进新能源电厂持续并网",
+      "summary": "来源：Share2Trade",
+      "amount": "",
+      "entity": "",
+      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
+      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
+      "angleCn": "关注其电站项目建设进度，寻找机械设备与电缆配套机会。",
+      "source": "Share2Trade",
+      "url": "https://news.google.com/rss/articles/CBMiigNBVV95cUxOdXVyQlQyUnREeERzZW9IV3A3S2pBT2tlempScGdfRl9hVjVaeUtlbkl4ZFhpZy1VODAyeV81NTJ3ZFdKeDFnSHoyeFdFS3NQVkNheTltclhFOW5xTExFQ2hRamVtSVNlVHcwMVJ3Y1dISk1NQTJGcUp2NExQc0gybDBKa1ZES0t1cl9QNVlCZTAxTEpqVDFqeklSTEJmV01MeTFPdVJuUG9mWm5KRkg1QkNETUN6MmUwenR4SzMxckhGd2NMVXJpeHg1T1RKU1duN1NmMzk0OEo5MThKQ0dGS2k3d2psdHBud2VmeFRjNUEwd0M0WkN3SktnYlBrNC01MkdiMWhQWXIzMm1KZm52NDNxNjU0MFpzcUVJYzVKZXc4MlZrdmo3Wkd0Y0xldUlIVUFONDZ5MmxUVW1PVDJQRFVBbURmWndkc0xqN3BGUUZJM2VubndlRGZ3NjFzUUcyWEFpaDBPdmxBeEFLRlU1SjRqVmVxNUxhcFJiQ2Nacm9xSXJmR0pORGZn?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_14",
       "cat": "news",
       "catLabel": "线索 · 印尼语本土工业园与能源",
       "severity": "Normal",
@@ -1081,34 +1135,7 @@
       ]
     },
     {
-      "id": "news_13",
-      "cat": "news",
-      "catLabel": "线索 · 中亚俄语本土建厂与热力",
-      "severity": "Normal",
-      "severityLabel": "线索 · 中亚俄语本土建厂与热力",
-      "country": "Kazakhstan",
-      "countryCn": "哈萨克斯坦",
-      "region": "中亚",
-      "lang": "ru",
-      "date": "2026-12-02",
-      "ageDays": 1,
-      "title": "В Грузии объявили тендер на разработку генплана аэропорта Тбилиси в Вазиани",
-      "titleCn": "格鲁吉亚招标第比利斯机场规划",
-      "summary": "来源：Вестник Кавказа",
-      "amount": "",
-      "entity": "",
-      "productsCn": "基建钢结构、施工机电、工业泵阀、照明电缆 & 五金工具",
-      "productsEn": "steel structures, construction hardware, industrial pumps/valves & power cables",
-      "angleCn": "关注机场建设带动的钢构与机电设备需求。",
-      "source": "Вестник Кавказа",
-      "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE85dktsSXNNZzlVNHJYWERCblNtMFJzencwUXFCNnR4R1V0akJvRmd4YUdjYUprOUs1NzdlY0w4NFc1ZGVMeGlXLVRR0gFKQVVfeXFMTzl2S2xJc01nOVU0clhYREJuU20wUnN6dzBRcUI2dHhHVXRqQm9GZ3hhR2NhSms5SzU3N2VjTDg0VzVkZUx4aVctVFE?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_14",
+      "id": "news_15",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -1131,7 +1158,7 @@
       "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE05U0FMajV5RnB6T0xCLXROV2EycUVUVjRfMlFqUXhtYlN3ZmktZ09lMWxaTHpWNVZCWnhrMU1WRlF2UFhXTnpIUWtDVEZKSlVWcG5hWGZid0xVeEltQzlRYjZn?oc=5"
     },
     {
-      "id": "news_15",
+      "id": "news_16",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -1152,29 +1179,6 @@
       "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "source": "证券之星",
       "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE5OWk9FcXNtZ0oxLTVPeHRtdFk3ajI0OHZNdV81T0liaEhXeVNNSW01dzlwdW5reFJKMWx4RFZkbm5yNXdINm5VMDloT3pGcTZIUThyeUh3ZzhHTlZBREFfbQ?oc=5"
-    },
-    {
-      "id": "news_16",
-      "cat": "news",
-      "catLabel": "线索 · 中资总包项目",
-      "severity": "High",
-      "severityLabel": "💰 3132.78亿元",
-      "country": "Global",
-      "countryCn": "全球新兴市场",
-      "region": "全球",
-      "lang": "zh",
-      "date": "2026-12-01",
-      "ageDays": 2,
-      "title": "中国化学2026累计签约3132.78亿元（附项目清单）",
-      "titleCn": "中国化学2026累计签约3132.78亿元（附项目清单）",
-      "summary": "来源：流程工业",
-      "amount": "3132.78亿元",
-      "entity": "中国化学2026累计",
-      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
-      "productsEn": "industrial valves, pumps, power cables & structural hardware",
-      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 工业泵阀、电力电缆、钢结构与工业五金配套",
-      "source": "流程工业",
-      "url": "https://news.google.com/rss/articles/CBMiT0FVX3lxTFBRRGNjY0hvWDZTREpRN29DYjVXTW1tUzBOb0pqVGw1NGdGU1QwcS15UmlRdjNoQm1hOUhNVlZ5d0JkQVNFS3dCX2R3bGJXNGM?oc=5"
     },
     {
       "id": "news_17",
@@ -1206,6 +1210,60 @@
     {
       "id": "news_18",
       "cat": "news",
+      "catLabel": "线索 · 土耳其语本土工业园与招标",
+      "severity": "Normal",
+      "severityLabel": "线索 · 土耳其语本土工业园与招标",
+      "country": "Turkey (Türkiye)",
+      "countryCn": "土耳其",
+      "region": "欧亚",
+      "lang": "tr",
+      "date": "2026-12-01",
+      "ageDays": 2,
+      "title": "Kamu İhale eğitiminde dijital dönem başladı",
+      "titleCn": "土耳其开启公共采购数字化培训新阶段",
+      "summary": "来源：TRT Haber",
+      "amount": "",
+      "entity": "",
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "建议研究其线上采购平台规则，规范对接当地五金机械需求。",
+      "source": "TRT Haber",
+      "url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxORm10UXQtSV96Q2hYR3NfdUhmRjc5VG81TWlBSWo4Tm5UeXRhTUo0aUw4V2JlM2NBNEFMcUczYV9PZkFvcnZoSVRZelhnVk5nQ3RFSFZTdEVBQkNnbkNOMnJlLTZyTE5NLWk3S094YnE5N0h6elpTRkx1X09oXzRNWFlfMm1zLXk3UWdUQlJxS0ZqMm1JSWxpdF9R?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_19",
+      "cat": "news",
+      "catLabel": "线索 · 国际开发项目立项",
+      "severity": "Normal",
+      "severityLabel": "线索 · 国际开发项目立项",
+      "country": "Global",
+      "countryCn": "全球新兴市场",
+      "region": "全球",
+      "lang": "en",
+      "date": "2026-12-01",
+      "ageDays": 2,
+      "title": "Cabinet approves ADB financing and grant for agri-industrial programme",
+      "titleCn": "内阁批准亚行农工项目贷款与赠款",
+      "summary": "来源：Newswire",
+      "amount": "",
+      "entity": "",
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "跟进亚行农业项目进展，主推农机及灌溉水泵设备。",
+      "source": "Newswire",
+      "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxNcmJYS0lXRUxUT3dvaTdnRGdiZFpRajRuLUtUVVJVdWpCNFE5YnJVWWMyVERiNVAxTnhiX3VVbFFyeEI3aXlKLUQzQTlYalQ1TkZ3RnlfNWFzUk12aXVtcXFaZG0tc3g5OFZMWE1uNGRrUDhTbnhlc0QyY1lzNklUaVY2b2dvT3IzQUN6cTBGaTU0SEVJYTVqMlBRdlNQVWVjVzF2SEJjdGFyZw?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_20",
+      "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
       "severityLabel": "线索 · 中资总包项目",
@@ -1227,7 +1285,7 @@
       "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE5Uc1RjNTdHR2JGclpFam9PVlJ1eUtyX0xDS1NoblB1YkxxVGZ4RDY1OWNOOHNKRzNNWDYzLWhUWDdTLUlDT0xsMlh6VDNFVHFS?oc=5"
     },
     {
-      "id": "news_19",
+      "id": "news_21",
       "cat": "news",
       "catLabel": "线索 · 越南语本土建厂与招标",
       "severity": "Normal",
@@ -1254,34 +1312,7 @@
       ]
     },
     {
-      "id": "news_20",
-      "cat": "news",
-      "catLabel": "线索 · 泰语本土建厂与工业园",
-      "severity": "Normal",
-      "severityLabel": "线索 · 泰语本土建厂与工业园",
-      "country": "Thailand",
-      "countryCn": "泰国",
-      "region": "东南亚",
-      "lang": "th",
-      "date": "2026-11-30",
-      "ageDays": 3,
-      "title": "กัมพูชาและฝรั่งเศส เริ่มโครงการโรงไฟฟ้าพลังน้ำขนาด 800 เมกะวัตต์",
-      "titleCn": "柬埔寨与法国启动水电站项目",
-      "summary": "来源：กรมส่งเสริมการค้าระหว่างประเทศ (DITP)",
-      "amount": "",
-      "entity": "",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "可切入水电站建设所需的水泵和阀门供应。",
-      "source": "กรมส่งเสริมการค้าระหว่างประเทศ (DITP)",
-      "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE1VWnBhc1F2WTZ6V25XNnVfb3ZWdlRlYWMwdXYtRzdVYlR4aGNINjk1OFRoNlllM3Zvc2xJb3dTTVlUMnJ6N0h3eldBLWpxMUQxaTBzc284Vm5CUzZfVEJxWjN3?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_21",
+      "id": "news_22",
       "cat": "news",
       "catLabel": "线索 · 印尼语本土工业园与能源",
       "severity": "Normal",
@@ -1308,7 +1339,7 @@
       ]
     },
     {
-      "id": "news_22",
+      "id": "news_23",
       "cat": "news",
       "catLabel": "线索 · 巴西葡语本土建厂与能源",
       "severity": "Normal",
@@ -1335,7 +1366,7 @@
       ]
     },
     {
-      "id": "news_23",
+      "id": "news_24",
       "cat": "news",
       "catLabel": "线索 · 中亚俄语本土建厂与热力",
       "severity": "Normal",
@@ -1362,7 +1393,7 @@
       ]
     },
     {
-      "id": "news_24",
+      "id": "news_25",
       "cat": "news",
       "catLabel": "线索 · 北非法语本土工业与淡化",
       "severity": "Normal",
@@ -1389,7 +1420,7 @@
       ]
     },
     {
-      "id": "news_25",
+      "id": "news_26",
       "cat": "news",
       "catLabel": "线索 · 土耳其语本土工业园与招标",
       "severity": "Normal",
@@ -1410,33 +1441,6 @@
       "angleCn": "此为体育赛事版权新闻，不涉及工业品采购业务",
       "source": "Cumhuriyet",
       "url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxQZHhqa1ZDQmFZSG1kbElCNFE4a2xEa0ZxVW9GdHd5Z1F4N290MDlFRFYxR2k4d1Y0VEd1REpqMGxOaUhkRk5UZlVqNUdIRkJsUTJzSmtiWmo1SXhxdUJnMG9JblEzTEtsLURNdkJPdzFZcGlvVVUxaDVyTGFVNzN5b2RZWGZEekEyNWFkUVFqTzctUUhFa1o5djRnSWdvWVFHTWRz?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_26",
-      "cat": "news",
-      "catLabel": "线索 · 土耳其语本土工业园与招标",
-      "severity": "Normal",
-      "severityLabel": "线索 · 土耳其语本土工业园与招标",
-      "country": "Turkey (Türkiye)",
-      "countryCn": "土耳其",
-      "region": "欧亚",
-      "lang": "tr",
-      "date": "2026-11-30",
-      "ageDays": 3,
-      "title": "Süper Lig'in yeni yayın ihalesini BeIN Media kazandı",
-      "titleCn": "贝恩资本赢得土耳其超级联赛新转播权",
-      "summary": "来源：BBC",
-      "amount": "",
-      "entity": "",
-      "productsCn": "基建钢结构、施工机电、工业泵阀、照明电缆 & 五金工具",
-      "productsEn": "steel structures, construction hardware, industrial pumps/valves & power cables",
-      "angleCn": "此为媒体版权商业新闻，暂无工业品切入点",
-      "source": "BBC",
-      "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE9CVk9HcDkxS0NoR0Rpa2lJRWtHNElkZUN6QURFQjVVVC13cHpCRDlzcG0wcXVzSkluZmVRREE4XzBZNzZPVUh5NVByOW9WQkwyNEczdTVMZTM4LWhlUVHSAWNBVV95cUxQVXYydm1RMDhUU1ptMUV5VG1BZTRZZDFrWVVpTHJLWGJFLW9ud2tTQzVQNjZvX0t4UklhbVpiTDRqSUNnUjdUVlNVSEltOURCbVloaldYeXpxbEM5SXNrYk1wdG8?oc=5",
       "aiFields": [
         "titleCn",
         "angleCn"
@@ -1473,24 +1477,24 @@
       "id": "news_28",
       "cat": "news",
       "catLabel": "线索 · 国际开发项目立项",
-      "severity": "Normal",
-      "severityLabel": "线索 · 国际开发项目立项",
-      "country": "Mauritania",
-      "countryCn": "毛里塔尼亚",
-      "region": "非洲",
-      "lang": "fr",
+      "severity": "High",
+      "severityLabel": "💰 $468 Million",
+      "country": "Pakistan",
+      "countryCn": "巴基斯坦",
+      "region": "南亚",
+      "lang": "en",
       "date": "2026-11-27",
       "ageDays": 6,
-      "title": "Mauritania: African Development Bank Group approves financing to connect 154,500 rural residents to electricity",
-      "titleCn": "非洲开发银行资助毛里塔尼亚农村电力连接",
-      "summary": "来源：African Development Bank Group",
-      "amount": "",
+      "title": "ADB Approves $468 Million Financing Package to Boost Resilient Agriculture in Pakistan’s Provinces",
+      "titleCn": "巴基斯坦获亚行4.68亿美元农业韧性贷款",
+      "summary": "来源：Asian Development Bank",
+      "amount": "$468 Million",
       "entity": "",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "农村电网改造项目会产生电缆和电力金具需求",
-      "source": "African Development Bank Group",
-      "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxNWE9YTXd2dzlocE1TT1NSQzdCdHlnb1NUQ1dIX1JvdllycE9ta3F2T1RHeXZndWhMblFBYzBlZXlyOFlDSXRXZ29HTkVNa1N6SVVUWGVCeHBvY1MyTmdRUlp3THUtVWx4Tm1BclZDNThQQkhweFRoMHJCbjQyQUZoek55b2xqd0ZiR2JXcDZuUkJQMUIwRHVzWFQ2WHBtb2d0dHJTdmhqSU90dkpXZUFDbg?oc=5",
+      "productsCn": "农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具",
+      "productsEn": "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
+      "angleCn": "结合农业升级需求，精准推介农机具与水利水泵。",
+      "source": "Asian Development Bank",
+      "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPYldLSmZLYlI4dlI3eHFpUnR1LU50aFZVM0ZXZTN4WThaeWh3a3h6YVZDNWJnaTQ0N3V4MXNTbC1IbFVHMW14NzhNM3BGdTdUa203cEdKR3pRTkcyRzRjQ2Q0RzlILWtremZVbExXaTl5SDI0QW1LcFNITlJXYXZ6N0ZibktRWUZCRU1xRmNtZ2FBWWJhbjh4MFgzejVuV0pXUlJIdC0wbmdRNkxBbndGMVZxNnM?oc=5",
       "aiFields": [
         "titleCn",
         "angleCn"
@@ -1498,6 +1502,33 @@
     },
     {
       "id": "news_29",
+      "cat": "news",
+      "catLabel": "线索 · ADB亚行基建",
+      "severity": "Normal",
+      "severityLabel": "线索 · ADB亚行基建",
+      "country": "Global",
+      "countryCn": "全球新兴市场",
+      "region": "全球",
+      "lang": "en",
+      "date": "2026-11-27",
+      "ageDays": 6,
+      "title": "59269-001: RGB Energy-Efficient Beverage Production and Cold Chain Infrastructure Project",
+      "titleCn": "高效饮料生产与冷链基础设施项目",
+      "summary": "来源：Asian Development Bank",
+      "amount": "",
+      "entity": "",
+      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
+      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
+      "angleCn": "重点关注冷链厂房的钢结构及制冷系统配套阀门。",
+      "source": "Asian Development Bank",
+      "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE43dFp6anNhWURSWFFVWmdaRkpCdEw3LVZzNnVtTWszVUQ0Q2lRS1NFLXBHRHl1V0xDRjh4OGFuSDBXYjVuajE3bWJmQXA5R00xVDNucXFB?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_30",
       "cat": "news",
       "catLabel": "线索 · 国际开发项目立项",
       "severity": "High",
@@ -1524,7 +1555,7 @@
       ]
     },
     {
-      "id": "news_30",
+      "id": "news_31",
       "cat": "news",
       "catLabel": "线索 · ADB亚行基建",
       "severity": "High",
@@ -1551,7 +1582,7 @@
       ]
     },
     {
-      "id": "news_31",
+      "id": "news_32",
       "cat": "news",
       "catLabel": "线索 · 拉美西语本土建厂与矿业",
       "severity": "Normal",
@@ -1579,7 +1610,34 @@
       ]
     },
     {
-      "id": "news_32",
+      "id": "news_33",
+      "cat": "news",
+      "catLabel": "线索 · 拉美西语本土建厂与矿业",
+      "severity": "Normal",
+      "severityLabel": "线索 · 拉美西语本土建厂与矿业",
+      "country": "Mexico",
+      "countryCn": "墨西哥",
+      "region": "拉美",
+      "lang": "es",
+      "date": "2026-11-26",
+      "ageDays": 7,
+      "title": "Banobras fija nueva fecha de fallo para licitación del Corredor del Golfo de México con Ley APP",
+      "titleCn": "墨西哥国家银行推迟海湾走廊招标",
+      "summary": "来源：El Economista",
+      "amount": "",
+      "entity": "",
+      "productsCn": "基建钢结构、施工机电、工业泵阀、照明电缆 & 五金工具",
+      "productsEn": "steel structures, construction hardware, industrial pumps/valves & power cables",
+      "angleCn": "持续跟踪交通走廊基建进度，寻找钢结构与机械供应机会。",
+      "source": "El Economista",
+      "url": "https://news.google.com/rss/articles/CBMizwFBVV95cUxPNVl6TVlRU2pqTFU3WFVyT3ZVczZvc0pzU1BYMEFRYWlsY3hSRG1xUTVLUWFUVnRobUtoS2daTk5pcTA2dEpLcFh1aTR1TVA1VzdhcFlIa2YzUVhxN0hrelFXMnk2di1acFRUdTQ0LWRfV1lfbW9NRWRNLUwzVkpNR2pIQmI3OHJJTmJNclphQkN1Q0tLZDBuY3ZyT2xkU2xxaUpoTXI5MDR5ODU4c01BZEtTNTJHLTFaTm5MVDlVcE00cjhJbXBEbml2UkNVUmvSAdQBQVVfeXFMTm9RYWtSUTJKRzctQnI2Y2J3b0V0MEVpNmVJZEhNZC14T2tIQnRqeXZxYndfNFpzZHA4MzMtVXc4LXd5X0UwM0Q0dnJnaE5pXzhZMVFiWmZQWlIxNUxMRmRTNlVNUHQ4NFY0eWxQQ21kQWZlSjduZnN2dTNFWnQ0cmJxeEFsQ2RIQ0pIVnVoTGJCTEdROVRMU1VRcW5GNEhpZnFwMVlJZUhIY3dYNXYxYXBVTlVFZC00Qk1pejZXUUx3Y1J2ZUVzQTFkTzBmQ3JtS1hEVHU?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_34",
       "cat": "news",
       "catLabel": "线索 · ADB亚行基建",
       "severity": "Normal",
@@ -1606,7 +1664,7 @@
       ]
     },
     {
-      "id": "news_33",
+      "id": "news_35",
       "cat": "news",
       "catLabel": "线索 · ADB亚行基建",
       "severity": "High",
@@ -1633,34 +1691,7 @@
       ]
     },
     {
-      "id": "news_34",
-      "cat": "news",
-      "catLabel": "线索 · ADB亚行基建",
-      "severity": "Normal",
-      "severityLabel": "线索 · ADB亚行基建",
-      "country": "Philippines",
-      "countryCn": "菲律宾",
-      "region": "东南亚",
-      "lang": "en",
-      "date": "2026-11-25",
-      "ageDays": 8,
-      "title": "ADB to Support Power Interconnection Masterplan for Brunei Darussalam, Indonesia, Malaysia, and the Philippines",
-      "titleCn": "亚行支持东盟四国电力互联规划",
-      "summary": "来源：Asian Development Bank",
-      "amount": "",
-      "entity": "",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "重点关注跨国电网建设中的电缆供应机会。",
-      "source": "Asian Development Bank",
-      "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxQbVJtS0YzNFFNcFh6N1lEOHpRZW54dno4c2d5dVF2Q3pqano2UnNlaU50ZmpJdlBGX25yVlh4LXFtS2JFNXg4TEpBNDJWWjF2OTItbVF5dTMySC1ZeEZLNEFxTmtVY3R1Z0dDanJqY3lqZHh2eXY1SjZNMm1rRTVWVGtab2dhQ1V4eUd3WGxMaXN0VXNVZEtNeFNvX25GeF9xWmt6LTBBU3p1X0U?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_35",
+      "id": "news_36",
       "cat": "news",
       "catLabel": "线索 · ADB亚行基建",
       "severity": "Normal",
@@ -1687,7 +1718,7 @@
       ]
     },
     {
-      "id": "news_36",
+      "id": "news_37",
       "cat": "news",
       "catLabel": "线索 · 巴西葡语本土建厂与能源",
       "severity": "Normal",
@@ -1714,61 +1745,7 @@
       ]
     },
     {
-      "id": "news_37",
-      "cat": "news",
-      "catLabel": "线索 · 国际开发项目立项",
-      "severity": "Normal",
-      "severityLabel": "线索 · 国际开发项目立项",
-      "country": "Kyrgyz Republic",
-      "countryCn": "吉尔吉斯斯坦",
-      "region": "中亚",
-      "lang": "ru",
-      "date": "2026-11-24",
-      "ageDays": 9,
-      "title": "ADB approves financing for 15-MW floating solar project in Kyrgyzstan",
-      "titleCn": "亚行批准吉尔吉斯斯坦15兆瓦浮动光伏项目",
-      "summary": "来源：Renewables Now",
-      "amount": "",
-      "entity": "",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "关注光伏支架钢结构及配套水上电缆供应商资质。",
-      "source": "Renewables Now",
-      "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxOb2sxV0lDUXBsTVA4SmZudncyQWt1YTc2THNYUTNLMkNoVUY0TE1FcWdhU3NBNVkzOXpFOTZBY0dGTXpsNlo4Q1pPWERNRF95SFJJY3FzVHcyYzJSQUpLZGZWdk1fdlRKaWNpOUdYTUlueWZDYW5oSXNNQTZsbUVDMWFfZklmMGNlUnJXT3JvQUM1aHJiUEE0V2pVNFVHeXRpT01MWlhzd2c4N3J0elE?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
       "id": "news_38",
-      "cat": "news",
-      "catLabel": "线索 · 国际开发项目立项",
-      "severity": "Normal",
-      "severityLabel": "线索 · 国际开发项目立项",
-      "country": "Global",
-      "countryCn": "全球新兴市场",
-      "region": "全球",
-      "lang": "en",
-      "date": "2026-11-24",
-      "ageDays": 9,
-      "title": "Masato Kanda Begins New Term as ADB President, Pledges Stronger Regional Links",
-      "titleCn": "神田真人就任亚行行长",
-      "summary": "来源：Asian Development Bank",
-      "amount": "",
-      "entity": "",
-      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
-      "productsEn": "industrial valves, pumps, power cables & structural hardware",
-      "angleCn": "关注亚行后续区域基建项目的资金投向。",
-      "source": "Asian Development Bank",
-      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxQYUFVQ1VnRGhXbGtJYXlfYTVMMWpZeVZBZHYtb0lxVTQtYjhFU1lxajlVZVJGUEppVlRPSWdFaUZIdmtOeEVBN3ZQTzFuZTgwZHJaRG9jaU40RmVudHJPVFRfa0JBaVh3ZHN0TmRlS2J5Mi1aNGlkbjI3WFVMUDlLVlhzRXlPMWJKdldtZnl0d09WN3AyX3hlOHNQd1MyR2FD?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_39",
       "cat": "news",
       "catLabel": "线索 · EBRD热力与基建",
       "severity": "Normal",
@@ -1795,7 +1772,7 @@
       ]
     },
     {
-      "id": "news_40",
+      "id": "news_39",
       "cat": "news",
       "catLabel": "线索 · ADB亚行基建",
       "severity": "Normal",
@@ -1822,89 +1799,34 @@
       ]
     },
     {
-      "id": "news_41",
+      "id": "news_40",
       "cat": "news",
-      "catLabel": "线索 · 拉美西语本土建厂与矿业",
+      "catLabel": "线索 · 泰语本土建厂与工业园",
       "severity": "Normal",
-      "severityLabel": "线索 · 拉美西语本土建厂与矿业",
-      "country": "Mexico",
-      "countryCn": "墨西哥",
-      "region": "拉美",
-      "lang": "es",
+      "severityLabel": "线索 · 泰语本土建厂与工业园",
+      "country": "Thailand",
+      "countryCn": "泰国",
+      "region": "东南亚",
+      "lang": "th",
       "date": "2026-11-23",
       "ageDays": 10,
-      "title": "ICA gana contrato para tren Querétaro-Saltillo",
-      "titleCn": "墨西哥获得克雷塔罗铁路合同",
-      "summary": "来源：Milenio",
-      "amount": "",
-      "entity": "ICA",
-      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
-      "productsEn": "industrial valves, pumps, power cables & structural hardware",
-      "angleCn": "可对接中标企业咨询钢结构及机械配套。",
-      "source": "Milenio",
-      "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQaXExMm5OWkF5N1U5THFKeWZZZzMwZHlsQUg2d3V0R2tFemd3NWxjWVVDcFRzUGhZTlBuNG9udGxobGFvTUd3eGRSWVFuY1h6eUdSSlprVllSOWw0bmVBRWNVSlM1MEVyVmZOUjlNcjZ5M1FLRUp4M05uZEhDRldXaE1mS3FQRldi0gGIAUFVX3lxTE1pdzVRNFllZDdjTDhISGRva2Mwa2NxR2lsNzJsQ2VSRDF2YnBTaEJkN3BzQmRQdklNZk5uaGlDajVIVmEtYThsNTJ1ZlY1UHZuMnRieUduMFNqY2JsSUh3bFNmTXF5SGF4S2xkbDlRbHE5VWlzWEhjSWNiU08yZ3o1bkxESXl4Mmk?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn",
-        "entity"
-      ]
-    },
-    {
-      "id": "news_42",
-      "cat": "news",
-      "catLabel": "线索 · 中亚俄语本土建厂与热力",
-      "severity": "Normal",
-      "severityLabel": "线索 · 中亚俄语本土建厂与热力",
-      "country": "Kazakhstan",
-      "countryCn": "哈萨克斯坦",
-      "region": "中亚",
-      "lang": "ru",
-      "date": "2026-11-23",
-      "ageDays": 10,
-      "title": "Роторы турбин новосибирских ТЭЦ стали полностью ремонтировать в регионе",
-      "titleCn": "哈萨克斯坦热电厂涡轮机本地大修",
-      "summary": "来源：Континент Сибирь Online",
-      "amount": "",
-      "entity": "",
-      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
-      "productsEn": "industrial valves, pumps, power cables & structural hardware",
-      "angleCn": "了解其电厂机械配件及阀门替代供应商。",
-      "source": "Континент Сибирь Online",
-      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxPQkM1VFp3NFFNSHdTYjFDdHNmb0FQQjdQM0N0aDh4c3NhRVREbGxoUDdIWFJJMF9LVUozeHJIR18tbzBIWVM2Ul80aUxubVF6YlUyZHJrZmRLN2JMVWR3Q3NPNFRzdFdyZG9uMGVYbGNQM0laNTVOc3BrR1Vlcl91LXlkQ2dLUFBYVE5nVWE5VXBPemJSelJka09OaExqOG440gGmAUFVX3lxTE1Bb0s3MGZJazRmVjdndmZBUlFxdjQxb05ldndiWE1xZ2ZwSlFTX29iX0hDTUxGWWFKUmNKQkJ4RGxjNnE4cEl2cVlNc2dFY2dCaWY3Rkhyc2lubklXR2VudlZFRTJqVnZqa3M1QlVDR3FKNjJEZFg5a19ERGFtb2hJYlljc2lscXRpNzJwQTVONHN2YUFkYWJKX2czOHUzOWRJenE0WkE?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn"
-      ]
-    },
-    {
-      "id": "news_43",
-      "cat": "news",
-      "catLabel": "线索 · 埃及阿拉伯语本土基建",
-      "severity": "Normal",
-      "severityLabel": "线索 · 埃及阿拉伯语本土基建",
-      "country": "Egypt",
-      "countryCn": "埃及",
-      "region": "中东/北非",
-      "lang": "ar",
-      "date": "2026-11-21",
-      "ageDays": 12,
-      "title": "الإسكندرية تطرح مناقصة لإصلاح لوحات الكهرباء بميدان محطة مصر",
-      "titleCn": "埃及亚历山大招标修复电控面板",
-      "summary": "来源：جريدة المال",
+      "title": "GPSCศึกษาร่วมทุนโรงไฟฟ้าSMRในจีน เตรียมความพร้อมสู่การลงทุนไทยในอนาคต",
+      "titleCn": "泰国GPSC研究在中国投资SMR核电",
+      "summary": "来源：ผู้จัดการออนไลน์",
       "amount": "",
       "entity": "",
       "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
       "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "可对接当地电气柜及五金配件维修项目供应商。",
-      "source": "جريدة المال",
-      "url": "https://news.google.com/rss/articles/CBMitgNBVV95cUxQVlpDQlphM1Zud1RVaHhPTzloNEdSek9McTJPWXp1RW84am1FdWFlWXBPd3d6RVRUQ05uc0N1dzE3UHV4MkZFSjR2UDFzRkFQUTNyVWVCWURzdkd0Um1qTkpUOUJnSF9DeFIyS292NDNCY09MQV9JV3ZVM3hqa3pMRWs0M3psbTB5aVRHdmN6QnJsOGV6eE9XRTBKT2RsaUhBTEJUbC01aFg2SzgzMk0zSXMzVVZDbTFKZEpMMWducFYyMVlsZFZGZHBlWVV3LXMyb0cxVUhoa0d4T0I0bjUxSm8yM1dKSTRwUHM1VkVDSFYwV3owOFR2WHk2WjhvZ3VQTHJ6YTdYLTFqcHJ2N01WSENOOXpRdmg2MnBVMG1WNm40bDhFTWNJc0JTTXRfbUlJRGFJbC05bUJNelR4ck9JYnB6MEJMajZNVUtnMXlld2RWMmdMQUkxLWNvUE93ODVLRmFNNV90QW1CZjM1R3B2dDNlVWFPdVctcGRxdGRwR0o0Zmh5dEF5NGYxLU1PQTBIblo4RHJvVGw0TnFrR1V1V2RBWHhqeTE4ejRMR3RHNFpxVFdEb2c?oc=5",
+      "angleCn": "关注前沿电力技术合作，发掘高温阀门与特种电缆需求。",
+      "source": "ผู้จัดการออนไลน์",
+      "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE9sWXJyNlFGYV9XejhHbHpLcGZzWGU1Q1JUcGtsV0dLNDVORXRJb3JCZ0NHT1BsRWhMWThQVVRZN3VGenowZWtlZmNqU1MxalpadWM4UV9xZW1RSElnTVh4Zg?oc=5",
       "aiFields": [
         "titleCn",
         "angleCn"
       ]
     },
     {
-      "id": "news_44",
+      "id": "news_41",
       "cat": "news",
       "catLabel": "线索 · 越南语本土建厂与招标",
       "severity": "Normal",
@@ -1931,7 +1853,7 @@
       ]
     },
     {
-      "id": "news_45",
+      "id": "news_42",
       "cat": "news",
       "catLabel": "线索 · 沙特阿拉伯语本土工业",
       "severity": "Normal",
@@ -1958,7 +1880,7 @@
       ]
     },
     {
-      "id": "news_46",
+      "id": "news_43",
       "cat": "news",
       "catLabel": "线索 · 沙特阿拉伯语本土工业",
       "severity": "Normal",
@@ -1985,7 +1907,7 @@
       ]
     },
     {
-      "id": "news_47",
+      "id": "news_44",
       "cat": "news",
       "catLabel": "线索 · 沙特阿拉伯语本土工业",
       "severity": "Normal",
@@ -2012,35 +1934,7 @@
       ]
     },
     {
-      "id": "news_48",
-      "cat": "news",
-      "catLabel": "线索 · 泰语本土建厂与工业园",
-      "severity": "Normal",
-      "severityLabel": "线索 · 泰语本土建厂与工业园",
-      "country": "Thailand",
-      "countryCn": "泰国",
-      "region": "东南亚",
-      "lang": "th",
-      "date": "2026-11-20",
-      "ageDays": 13,
-      "title": "BGRIM ปักหมุดความสำเร็จในเกาหลีใต้ COD โรงไฟฟ้าพลังงานลม Nakwol ลุยขยายพอร์ตพลังงานสะอาด",
-      "titleCn": "泰国BGRIM风电项目并网发电",
-      "summary": "来源：Share2Trade",
-      "amount": "",
-      "entity": "BGRIM",
-      "productsCn": "电力电缆、配电变压器、开关柜 & 柴油发电机组",
-      "productsEn": "power cables, distribution transformers, switchgear & backup diesel generators",
-      "angleCn": "可联系业主探讨后续新能源项目的设备合作。",
-      "source": "Share2Trade",
-      "url": "https://news.google.com/rss/articles/CBMipgdBVV95cUxQbHE0NkFQYzNXV2dqY2pfM0dpYUpkb1lvUktTSW1OLTBfbkFydDF6ZkxSeWVaMzJiSU1JU1Btempnakhvd1lyRWY3VktzS3E3UjRJVEpSYlRGNE1tWlptNTJia013c1cyRDNGZlNrMGRiV1piUnN0dV9DenpQdTBvOGFCNXFST1dDNXBjel8tTThHWjAyYlc3ek5qM2tUR2xWSm5WVmZkT0dBM1czVTFWOVBEOGVTYjFWWUxFak42eWtzbnZRMEhYWTFnT3hhanMxRk94RmZfV1h6U05vakw2LTltVElaeG1kajY2aFVqZG5hNGR6cnE3Zk9RVVJ0ZWJLZzE5Nm5rTzUxMkZhOXVpT2taY0dYWjlSZDFWRUJNYVJVMmRfMEkzZzgxTjF5M2ZDOFNIanRtSGxRV3duaFV1YjNfWHN3M2VUU2pWTURQakxISXVfMU5IYkxGWVJ0WkFYWkZuUVlkbWNNSi1fZnJLVkE2QmF2YmUwR2wybWlEaVc1SFJaYU5INEFIOHVLTWpoSmZJa180MExRRVJNWlIyUDRDOG4zaTdnT2ZjbkJqQTZMRkJyZjZXUndFS1VXLWNnbExHOGo5UGIxN1hYX19kNERoVVRKcnN2bFFaSDRiX1BrdzFaVlpBT2MxdXoyMzJVcS1Ic3dnX2tMTHVTLUtRclA5bHNhd090dzFyUXFvT0VNY1RXU3lSeUQxZUxsc0lJZmwyR28yOFZJaHpCZ2VRQXZXdmFjeHNuUFlneUtNa0t4VVpXdmdnNHVJT25vWnBiS3ZodUQyMmFySm5pMDItT3BLR19MRndWdTl5cjlocmtPUjJsZ2NudEFFeWp4ajVIZXZYbndmNDdrYmJKNjRHS01mZmtXd0N3RmxCOTFJRUhSNDRfN1dxdmt5cktoby1ucTQ0b0hacHpUR0Z1TWFjcDRFXzNfVWFNUjRBR3VzM1RGdlBaVTdTUDZjSlctd3F3bU5BN0xNNURoRTI3R2lMdTFsZUVzdDRpb2NETHFJYVNPaU5zVjhNR0FtQS02eFR5OXR5QXpUa2h0d2VxenB0LWxPNmpwR0dpaTBjeTl5OTNYZzJuSXltdXp1NVhibGhmbktNb3R3UmhoXzdpakdYWlFWenNYWFg3Q2R4b1NhMzVqTFd1R3hON0dWbDJRQVd1Mjd1dDVLM0VZRnFqaTcxVVlSdWMxMlZEcGkzZC1HYlNYd2NrckVYWkxPWHpkdTZIRkw2OFFR?oc=5",
-      "aiFields": [
-        "titleCn",
-        "angleCn",
-        "entity"
-      ]
-    },
-    {
-      "id": "news_49",
+      "id": "news_45",
       "cat": "news",
       "catLabel": "线索 · EBRD热力与基建",
       "severity": "Normal",
@@ -2067,7 +1961,7 @@
       ]
     },
     {
-      "id": "news_50",
+      "id": "news_46",
       "cat": "news",
       "catLabel": "线索 · EBRD热力与基建",
       "severity": "Normal",
@@ -2094,7 +1988,57 @@
       ]
     },
     {
-      "id": "news_51",
+      "id": "news_47",
+      "cat": "news",
+      "catLabel": "线索 · 新建厂房/扩产",
+      "severity": "Normal",
+      "severityLabel": "线索 · 新建厂房/扩产",
+      "country": "Vietnam",
+      "countryCn": "越南",
+      "region": "东南亚",
+      "lang": "vi",
+      "date": "2026-11-18",
+      "ageDays": 15,
+      "title": "Chinese investors eye deep-processing agricultural industrial park in southern Vietnam",
+      "titleCn": "中资意向投资越南南部农产品深加工园",
+      "summary": "来源：Tuoi Tre News | The News Gateway to Vietnam",
+      "amount": "",
+      "entity": "",
+      "productsCn": "农业机械、光伏/柴油灌溉泵、钢构粮仓/冷库 & 维修工具",
+      "productsEn": "agricultural machinery, irrigation pumps, cold-storage steel structures & tools",
+      "angleCn": "直接对接园区开发商，提供厂房钢结构及配套农机设备。",
+      "source": "Tuoi Tre News | The News Gateway to Vietnam",
+      "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxPR0dDdXAxUDlMQ0RSWU5RT2o0aWVIbVF0Y2pFMENCWWNSRmtpWHp6UmtFdXNTUGNmczJ3N3dQSzJNVUxoZnIzVXhIcXRFN0VkejUxclFDUlRoeXRjdF9hQTF1NXVRYk9yTzhGNDJjVElROEFOSTFKZ0JlMEYwdlp0TDNJRUZvLUFnOUZEc1ZleC1uVGUwR3hmUlh3STRYazlVaGlvN3hEOVY1VFhqZFNDTk00dVlYUkJsZnVNdkZnaG0wYlExUUdxUXJKRDRDZw?oc=5",
+      "aiFields": [
+        "titleCn",
+        "angleCn"
+      ]
+    },
+    {
+      "id": "news_48",
+      "cat": "news",
+      "catLabel": "线索 · 中资总包项目",
+      "severity": "Normal",
+      "severityLabel": "线索 · 中资总包项目",
+      "country": "Thailand",
+      "countryCn": "泰国",
+      "region": "东南亚",
+      "lang": "th",
+      "date": "2026-11-18",
+      "ageDays": 15,
+      "title": "安美德集团：构筑以泰国为核心的区域投资“安全港”",
+      "titleCn": "安美德集团：构筑以泰国为核心的区域投资“安全港”",
+      "summary": "来源：中宏网",
+      "amount": "",
+      "entity": "安美德集团",
+      "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
+      "productsEn": "industrial valves, pumps, power cables & structural hardware",
+      "angleCn": "新闻线索（联系前请核实原文）：可在「客户背调」核查业主或总包官网，重点切入 工业泵阀、电力电缆、钢结构与工业五金配套",
+      "source": "中宏网",
+      "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE54MGt3Z3JtRGctWTlVYTVMMWdnNUxOVzRzYlVWcXZWT21wNUhqUFFOa3g4TWM4a242bVpZd1ZoRUxEd2ZLSUZVMzcyR2pkTmh3Nm1Ua25oYWw5Y3cxbFp2Nm93?oc=5"
+    },
+    {
+      "id": "news_49",
       "cat": "news",
       "catLabel": "线索 · EBRD热力与基建",
       "severity": "High",
@@ -2121,7 +2065,7 @@
       ]
     },
     {
-      "id": "news_52",
+      "id": "news_50",
       "cat": "news",
       "catLabel": "线索 · EBRD热力与基建",
       "severity": "Normal",
@@ -2149,34 +2093,34 @@
       ]
     },
     {
-      "id": "news_53",
+      "id": "news_51",
       "cat": "news",
       "catLabel": "线索 · EBRD热力与基建",
       "severity": "Normal",
       "severityLabel": "线索 · EBRD热力与基建",
-      "country": "Tunisia",
-      "countryCn": "突尼斯",
-      "region": "中东/北非",
-      "lang": "fr",
+      "country": "Global",
+      "countryCn": "全球新兴市场",
+      "region": "全球",
+      "lang": "en",
       "date": "2026-11-17",
       "ageDays": 16,
-      "title": "EBRD and EU launch Green Economy Financing Facility in Tunisia",
-      "titleCn": "欧银与欧盟在突尼斯推出绿色融资",
+      "title": "Other countries",
+      "titleCn": "全球其他国家相关工业项目动态",
       "summary": "来源：EBRD",
       "amount": "",
       "entity": "",
       "productsCn": "工业泵阀、电力电缆、钢结构与工业五金配套",
       "productsEn": "industrial valves, pumps, power cables & structural hardware",
-      "angleCn": "结合专项资金切入当地工业五金与阀门升级。",
+      "angleCn": "按目标国别分类筛选，针对性提供机械与五金常规产品。",
       "source": "EBRD",
-      "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxQdWoxckJlRXgtX05rWEtmZUQzRlZ3LS1kc0o5b3dEdnA3NHc5dzZtYmRGbHAzaDhRLXg3RlRZb1J0WGg0dzhKYjF3dnlFakJ0TldWc1h4TFBidl9HWkl6clJyRzJFaE5qSFhZdHFOQVBQT0EzWFBXZW1MOERweFBXa21HUXRjVXc5ay0xSzhqd1lYUVNIQmtaQnFRYkxQYk9uVndNYW9KUmRUVkw5YnFQMzZTc013V1ZQdEFF?oc=5",
+      "url": "https://news.google.com/rss/articles/CBMi5AFBVV95cUxNY25RekxSWjRBT2dmODZEY0wwYmRZbmpoaElZMFJqdklrcFVHUUJ4Nlk0cFVaNHhpZmMzS2pYTGFwelhmUC1ncmhmTlBSYVBTS21idUpUTDRNamFjcG1qbGZxcHFacEdvaXZpUzRRT3E3ajIyenJ4eG9SQnhYNzhZazBQSmhTV0QzMHh6SGV3eld6djlDaFFnOW5CZHpCcXJZRW1BUEkwVkEwTk0xNk9EQWNJT3VGUjdPYm1ELXdyTmVMVVA2dmhKVGlKM0x2XzFzMEFVSE5ZZmlmRVhGYzdva1VFN0k?oc=5",
       "aiFields": [
         "titleCn",
         "angleCn"
       ]
     },
     {
-      "id": "news_54",
+      "id": "news_52",
       "cat": "news",
       "catLabel": "线索 · EBRD热力与基建",
       "severity": "Normal",
@@ -2203,7 +2147,7 @@
       ]
     },
     {
-      "id": "news_55",
+      "id": "news_53",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
@@ -2226,7 +2170,7 @@
       "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE5qUlBoTkxnYzJTN0JFZVp2X1c1eUpEMUpuNjNGemwxQzRJM2VRSWl3VE9OeFg5SWdQdTVucHJwUHdmaWpkTTJwMmRSVmljcmx0RTFPMg?oc=5"
     },
     {
-      "id": "news_56",
+      "id": "news_54",
       "cat": "news",
       "catLabel": "线索 · 中资总包项目",
       "severity": "Normal",
