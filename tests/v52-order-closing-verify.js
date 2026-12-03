@@ -335,10 +335,11 @@ async function callApi(worker, env, method, apiPath, { token = "", headers = {},
       const nestPlan = window.FG_VALVE_PIPE_PRO.computePeNestingPlan(315, "17", "40HQ", 18);
       const nestCardOk = !!document.getElementById("fgValvePipeProCard") && document.getElementById("peNestResult").textContent.includes("DN315");
 
-      // P1: Corporate A4 PDF Quotation / PI modal & HTML generator
+      // P1: Corporate A4 PDF Quotation / PI modal, live total bar & Arabic RTL HTML generator
       navigateTo("quote-calc");
       document.getElementById("btnOpenPdfQuote").click();
       const pdfModalOpen = !document.getElementById("fgPdfQuoteModal").hidden;
+      const pdfLiveTotText = (document.getElementById("pdfLiveTotalBar") || {}).textContent || "";
       const pdfHtml = window.FG_VALVE_PIPE_PRO.buildCorporateQuoteHtml({
         quoteNo: "FG-QT-20261203-888",
         date: "2026-12-03",
@@ -351,14 +352,30 @@ async function callApi(worker, env, method, apiPath, { token = "", headers = {},
         freight: 3200,
         items: [{ desc: "DN315 PE100 HDPE Pipe SDR17", spec: "ISO 4427 · 40HQ Nested", qty: 1000, unit: "M", unitPrice: 28.5 }],
       });
-      document.getElementById("btnClosePdfQuoteModal").click();
+      const pdfHtmlAr = window.FG_VALVE_PIPE_PRO.buildCorporateQuoteHtml({
+        quoteNo: "FG-QT-20261203-889",
+        date: "2026-12-03",
+        docType: "qt",
+        lang: "ar",
+        incoterm: "FOB",
+        currency: "USD",
+        buyerCompany: "Al-Riyadh Valves Co.",
+        country: "Saudi Arabia",
+        items: [{ desc: "Gate Valve DN150", spec: "API 600 PN16", qty: 50, unit: "PCS", unitPrice: 120 }],
+      });
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      const pdfClosedOnEsc = document.getElementById("fgPdfQuoteModal").hidden;
 
-      // P0+P2: Social Inbox no-contact reverse lookup, Spintax rewriter & WA Guard
+      // P0+P2: Social Inbox no-contact reverse lookup, Custom Brand RFQ override, Spintax rewriter & WA Guard
+      localStorage.setItem("friesgo_custom_rfq_base_v1", "https://quote.testbrand.com/rfq.html");
       navigateTo("social-inbox-page");
       await new Promise((r) => setTimeout(r, 450));
       const detailTxt = document.getElementById("fgShDetailPane").textContent;
       const hasReverseLookup = detailTxt.includes("Google反查公司/邮箱") && detailTxt.includes("LinkedIn找采购");
-      const hasCopyRfqBtn = !!document.querySelector("#fgShDetailPane button[data-sh-copy-rfq]");
+      const copyRfqEl = document.querySelector("#fgShDetailPane button[data-sh-copy-rfq]");
+      const hasCopyRfqBtn = !!copyRfqEl;
+      const customDomainApplied = !!(copyRfqEl && (copyRfqEl.getAttribute("data-sh-copy-rfq") || "").startsWith("https://quote.testbrand.com/rfq.html?"));
+      localStorage.removeItem("friesgo_custom_rfq_base_v1");
       const beforeReply = document.getElementById("fgShReplyBody").textContent;
       document.querySelector("#fgShDetailPane button[data-sh-spintax]").click();
       const afterReply = document.getElementById("fgShReplyBody").textContent;
@@ -379,9 +396,13 @@ async function callApi(worker, env, method, apiPath, { token = "", headers = {},
         nestTons: nestPlan.totalTons,
         nestCardOk,
         pdfModalOpen,
+        pdfClosedOnEsc,
+        pdfHasLiveTot: pdfLiveTotText.includes("整单总额") && pdfLiveTotText.includes("USD"),
         pdfHasGrandTotal: pdfHtml.includes("PROFORMA INVOICE") && pdfHtml.includes("31,700.00") && pdfHtml.includes("EN 12266"),
+        pdfArRtlOk: pdfHtmlAr.includes('lang="ar" dir="rtl"'),
         hasReverseLookup,
         hasCopyRfqBtn,
+        customDomainApplied,
         spintaxChanged: afterReply !== beforeReply && afterReply.length > 20,
         waIncremented: wa1 === wa0 + 1,
         hasSeedBtn,
@@ -393,19 +414,35 @@ async function callApi(worker, env, method, apiPath, { token = "", headers = {},
     assert.ok(deskRes.nestLayers >= 2 && deskRes.nestSavedPct >= 30 && deskRes.nestTons <= 26.5, `Expected valid multi-layer PE100 nesting within 26.5T limit, got ${JSON.stringify(deskRes)}`);
     assert.equal(deskRes.nestCardOk, true);
     assert.equal(deskRes.pdfModalOpen, true, "Formal PDF Quote/PI modal must open from #quote-calc");
+    assert.equal(deskRes.pdfClosedOnEsc, true, "Pressing Escape must close PDF Quote/PI modal");
+    assert.equal(deskRes.pdfHasLiveTot, true, "PDF Quote/PI modal must render live subtotal/total bar");
     assert.equal(deskRes.pdfHasGrandTotal, true, "Corporate PI HTML must compute subtotal+freight=$31,700.00 and include EN 12266 QC terms");
+    assert.equal(deskRes.pdfArRtlOk, true, "Arabic corporate quotation HTML must emit lang=ar dir=rtl");
     assert.equal(deskRes.hasReverseLookup, true, "No-contact social lead must show 1-click Google/LinkedIn/Maps reverse lookup");
     assert.equal(deskRes.hasCopyRfqBtn, true, "Inspector must expose 1-click Copy Reply + Tracked RFQ Link");
+    assert.equal(deskRes.customDomainApplied, true, "Custom brand RFQ domain in localStorage must override tracked RFQ URL host");
     assert.equal(deskRes.spintaxChanged, true, "Spintax button must rewrite opening script cleanly");
     assert.equal(deskRes.waIncremented, true, "WhatsApp anti-ban daily guard must increment send count");
     assert.equal(deskRes.hasSeedBtn && deskRes.hasRedditCb, true, "Settings must expose 24-competitor seed pack and Reddit toggle");
     assert.equal(deskRes.overflow, 0);
-    console.log(`  PASS V5.2-4: PDF Quotation/PI, PE100 Nesting (${deskRes.nestLayers} layers, -${deskRes.nestSavedPct}% freight, ${deskRes.nestTons}T), Spintax, WA Guard & Reverse Lookup verified`);
+    console.log(`  PASS V5.2-4: PDF Quotation/PI (RTL+LiveTot+Esc), PE100 Nesting (${deskRes.nestLayers} layers, -${deskRes.nestSavedPct}% freight, ${deskRes.nestTons}T), Custom RFQ, Spintax & WA Guard verified`);
 
-    // V5.2-5: Mobile 360px Quick-Nav More Drawer + Container Nesting Card + 0px Overflow
+    // V5.2-5: Mobile 360px Quick-Nav More Drawer + Container Nesting Card + PDF Modal Dark/Mobile 0px Internal Overflow
     await chrome.setViewport(360, 800);
     await new Promise((r) => setTimeout(r, 250));
     const mobRes = await chrome.evaluate(`(async () => {
+      document.documentElement.setAttribute("data-theme", "dark");
+      navigateTo("quote-calc");
+      await new Promise((r) => setTimeout(r, 200));
+      document.getElementById("btnOpenPdfQuote").click();
+      await new Promise((r) => setTimeout(r, 200));
+      const dlg = document.querySelector("#fgPdfQuoteModal .fg-modal-dialog");
+      const firstInp = document.querySelector("#pdfItemsWrap .pdf-item-row input");
+      const pdfDlgIntOvf = dlg ? Math.max(0, dlg.scrollWidth - dlg.clientWidth) : 999;
+      const darkInpBg = firstInp ? getComputedStyle(firstInp).backgroundColor : "";
+      document.getElementById("btnClosePdfQuoteModal").click();
+      await new Promise((r) => setTimeout(r, 150));
+
       navigateTo("container-calc");
       await new Promise((r) => setTimeout(r, 200));
       const ovCtn = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -418,15 +455,17 @@ async function callApi(worker, env, method, apiPath, { token = "", headers = {},
       await new Promise((r) => setTimeout(r, 250));
       const drawerClosedAfterTap = document.getElementById("mobileMoreDrawer").hidden;
       const aiOpsActive = document.getElementById("ai-ops-page").classList.contains("fg-active");
-      return { ovCtn, moreDisp, drawerVisible, ovDrawer, drawerClosedAfterTap, aiOpsActive };
+      return { pdfDlgIntOvf, darkInpBg, ovCtn, moreDisp, drawerVisible, ovDrawer, drawerClosedAfterTap, aiOpsActive };
     })()`);
+    assert.ok(mobRes.pdfDlgIntOvf <= 2, `360px PDF Modal internal horizontal overflow must be <=2px, got ${mobRes.pdfDlgIntOvf}px`);
+    assert.notEqual(mobRes.darkInpBg, "rgb(255, 255, 255)", `Dark Mode PDF item inputs must not render stark white, got ${mobRes.darkInpBg}`);
     assert.equal(mobRes.ovCtn, 0, `360px container-calc + PE Nesting overflow must be 0px, got ${mobRes.ovCtn}px`);
     assert.notEqual(mobRes.moreDisp, "none", "Mobile ☰ More Nav button must be visible at 360px");
     assert.equal(mobRes.drawerVisible, true, "Clicking ☰ must open #mobileMoreDrawer");
     assert.equal(mobRes.ovDrawer, 0, "Open mobile drawer must have 0px horizontal overflow");
     assert.equal(mobRes.drawerClosedAfterTap && mobRes.aiOpsActive, true, "Tapping AI Ops inside drawer must navigate and close drawer");
     assert.equal(chrome.pageErrors.length, 0, `Expected 0 pageErrors, got: ${chrome.pageErrors.join("; ")}`);
-    console.log("  PASS V5.2-5: Mobile 360px ☰ Quick-Nav Drawer & PE Nesting Tool (0px overflow, 0 pageErrors) verified");
+    console.log("  PASS V5.2-5: Mobile 360px PDF Modal (0px internal overflow + Dark inputs), ☰ Drawer & PE Nesting verified");
   } finally {
     await chrome.close();
     server.close();

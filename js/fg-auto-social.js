@@ -258,19 +258,24 @@
     if (meta.bioEnriched) enrichChips.push('<span class="fg-chip-soft ok">🔗 主页Bio已挖号</span>');
     if (meta.websiteEnriched) enrichChips.push('<span class="fg-chip-soft">🌐 官网已自动背调</span>');
 
-    var rfqBase = "";
-    try { rfqBase = (localStorage.getItem("friesgo_custom_rfq_base_v1") || "").trim(); } catch (e) {}
-    if (!rfqBase) rfqBase = "https://jasunmr389-ship-it.github.io/friesgo-market/rfq.html";
+    var customRfqBase = "";
+    try { customRfqBase = (localStorage.getItem("friesgo_custom_rfq_base_v1") || "").trim(); } catch (e) {}
+    var rfqBase = customRfqBase || "https://jasunmr389-ship-it.github.io/friesgo-market/rfq.html";
     var cleanLang = /^(en|zh|ar|es|pt|ru|fr|vi|th|id|my|tr)$/.test(rvLang) ? rvLang : "en";
-    var trackedRfqUrl =
-      meta.trackedRfqUrl ||
-      (rfqBase.replace(/\/+$/, "") +
-        "?ref=soc_" + encodeURIComponent(String(ld.lead_uid || "").slice(0, 24)) +
-        "&lead=soc_" + encodeURIComponent(String(ld.lead_uid || "").slice(0, 24)) +
-        "&src=" + encodeURIComponent(ld.platform || "social") +
-        "&lang=" + encodeURIComponent(cleanLang) +
-        "&prod=" + encodeURIComponent(ld.product_category === "valve_pipe" ? "valves" : "unspecified") +
-        (ld.country_en && ld.country_en !== "Global" ? "&country=" + encodeURIComponent(ld.country_en) : ""));
+    var defaultRfqQs =
+      "?ref=soc_" + encodeURIComponent(String(ld.lead_uid || "").slice(0, 24)) +
+      "&lead=soc_" + encodeURIComponent(String(ld.lead_uid || "").slice(0, 24)) +
+      "&src=" + encodeURIComponent(ld.platform || "social") +
+      "&lang=" + encodeURIComponent(cleanLang) +
+      "&prod=" + encodeURIComponent(ld.product_category === "valve_pipe" ? "valves" : "unspecified") +
+      (ld.country_en && ld.country_en !== "Global" ? "&country=" + encodeURIComponent(ld.country_en) : "");
+    var trackedRfqUrl = "";
+    if (customRfqBase) {
+      var existingQs = meta.trackedRfqUrl && meta.trackedRfqUrl.indexOf("?") >= 0 ? meta.trackedRfqUrl.slice(meta.trackedRfqUrl.indexOf("?")) : defaultRfqQs;
+      trackedRfqUrl = customRfqBase.replace(/\/+$/, "") + existingQs;
+    } else {
+      trackedRfqUrl = meta.trackedRfqUrl || (rfqBase.replace(/\/+$/, "") + defaultRfqQs);
+    }
 
     var buyerQuery = ((ld.author_name || ld.author_handle || "").replace(/^[@u/]+/, "") + " " + (ld.country_en && ld.country_en !== "Global" ? ld.country_en : "") + " valve OR HDPE pipe").trim();
     var reverseLookupHtml =
@@ -861,6 +866,21 @@
         });
       });
 
+      function _copySafe(txt, msg) {
+        if (!txt) return;
+        if (w.FG_VALVE_PIPE_PRO && typeof w.FG_VALVE_PIPE_PRO.copyTextSafe === "function") {
+          w.FG_VALVE_PIPE_PRO.copyTextSafe(txt, function () {
+            if (w.showToast && msg) w.showToast(msg);
+          });
+          return;
+        }
+        if (navigator.clipboard && txt) {
+          navigator.clipboard.writeText(txt).then(function () {
+            if (w.showToast && msg) w.showToast(msg);
+          }).catch(function () {});
+        }
+      }
+
       detailEl.querySelectorAll("button[data-sh-spintax]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           var bodyEl = detailEl.querySelector("#fgShReplyBody");
@@ -871,7 +891,14 @@
             bodyEl.textContent = nextTxt;
             var cpBtn = detailEl.querySelector("button[data-sh-copy]");
             if (cpBtn) cpBtn.setAttribute("data-sh-copy", nextTxt);
-            if (w.showToast) w.showToast("🎲 已智能改写母语首句（避免重复发信触发平台风控）");
+            detailEl.querySelectorAll("a[data-sh-wa-track]").forEach(function (waLnk) {
+              try {
+                var u = new URL(waLnk.href);
+                u.searchParams.set("text", nextTxt);
+                waLnk.href = u.toString();
+              } catch (e) {}
+            });
+            if (w.showToast) w.showToast("🎲 已智能改写母语首句并同步更新 WhatsApp 直聊内容");
           }
         });
       });
@@ -883,11 +910,7 @@
           var rv = btn.getAttribute("data-sh-rv") || "";
           var lg = btn.getAttribute("data-sh-lang") || "en";
           if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "copy" }).catch(function () {});
-          if (navigator.clipboard && txt) {
-            navigator.clipboard.writeText(txt).then(function () {
-              if (w.showToast) w.showToast("✅ 已复制推荐母语首句（已记录话术 A/B 反馈）");
-            }).catch(function () {});
-          }
+          _copySafe(txt, "✅ 已复制推荐母语首句（已记录话术 A/B 反馈）");
         });
       });
 
@@ -900,16 +923,24 @@
           var lg = btn.getAttribute("data-sh-lang") || "en";
           var merged = (baseTxt ? baseTxt + "\n" : "") + "Factory Spec & 24h Quote: " + rfqUrl;
           if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "copy" }).catch(function () {});
-          if (navigator.clipboard && merged) {
-            navigator.clipboard.writeText(merged).then(function () {
-              if (w.showToast) w.showToast("🔗 已复制「母语首句 + 专属追踪报价页链接」（买家点开停留≥10秒将微信实时提醒！）");
-            }).catch(function () {});
-          }
+          _copySafe(merged, "🔗 已复制「母语首句 + 专属追踪报价页链接」（买家点开停留≥10秒将微信实时提醒！）");
         });
       });
 
       detailEl.querySelectorAll("a[data-sh-wa-track]").forEach(function (lnk) {
-        lnk.addEventListener("click", function () {
+        lnk.addEventListener("click", function (ev) {
+          if (w.FG_WA_GUARD && typeof w.FG_WA_GUARD.getDailyStats === "function") {
+            var curSt = w.FG_WA_GUARD.getDailyStats();
+            if (curSt.level === "red") {
+              var okGo = w.confirm(
+                "⚠️ 防封号提醒：今日已通过本设备外发 " + curSt.count + " 条 WhatsApp 陌生首句（建议单号每日 ≤ 15 条）。\n建议切换备用号码，或改用「🔗 复制首句 + 追踪报价页」引流。\n\n确认仍要直接打开 WhatsApp？"
+              );
+              if (!okGo) {
+                ev.preventDefault();
+                return;
+              }
+            }
+          }
           var rv = lnk.getAttribute("data-sh-wa-track") || "";
           var lg = lnk.getAttribute("data-sh-lang") || "en";
           if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "wa_click" }).catch(function () {});

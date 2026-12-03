@@ -299,8 +299,64 @@
     ru: { qt: "КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ / QUOTATION", pi: "ПРОФОРМА-ИНВОЙС / PROFORMA INVOICE", buyer: "ПОКУПАТЕЛЬ / BUYER", meta: "ДЕТАЛИ / DETAILS", item: "Наименование и спецификация", qty: "Кол-во", unit: "Ед.", price: "Цена", amt: "Сумма", terms: "КОММЕРЧЕСКИЕ УСЛОВИЯ И КОНТРОЛЬ КАЧЕСТВА" },
   };
 
+  function copyTextSafe(txt, onOk) {
+    var s = String(txt || "");
+    if (!s) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(s).then(function () {
+        if (onOk) onOk();
+      }).catch(function () {
+        fallbackCopy(s, onOk);
+      });
+      return;
+    }
+    fallbackCopy(s, onOk);
+  }
+
+  function fallbackCopy(s, onOk) {
+    try {
+      var ta = d.createElement("textarea");
+      ta.value = s;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+      d.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, s.length);
+      var ok = d.execCommand("copy");
+      ta.remove();
+      if (ok && onOk) onOk();
+    } catch (e) {}
+  }
+
+  function injectProStyles() {
+    if (d.getElementById("fgValvePipeProStyles")) return;
+    var st = d.createElement("style");
+    st.id = "fgValvePipeProStyles";
+    st.textContent =
+      "#fgPdfQuoteModal .fg-modal-dialog{overflow-x:hidden;max-height:92vh;overflow-y:auto;max-width:760px;width:96vw}" +
+      "#fgPdfQuoteModal .fg-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}" +
+      "#fgPdfQuoteModal #btnClosePdfQuoteModal{white-space:nowrap;flex-shrink:0}" +
+      ".fg-pdf-items-head{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) 70px 62px 86px 32px;gap:6px;font-size:11px;font-weight:700;color:var(--muted);padding:0 2px 4px}" +
+      ".pdf-item-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.6fr) 70px 62px 86px 32px;gap:6px;align-items:center}" +
+      ".pdf-item-row input{width:100%;min-width:0;min-height:34px;padding:5px 8px;font-size:12.5px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-family:inherit;box-sizing:border-box}" +
+      ".pdf-item-row input:focus{outline:none;border-color:var(--orange)}" +
+      ".pdf-item-row .pdf-del-btn{min-height:32px;padding:2px 6px;font-size:13px;justify-content:center;width:100%}" +
+      ".fg-pdf-live-tot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 11px;border-radius:9px;background:var(--orange-soft);border:1px solid color-mix(in srgb,var(--orange) 30%,var(--line));font-size:12.5px;margin-bottom:10px;color:var(--ink)}" +
+      ".fg-pdf-live-tot b{color:var(--orange);font-size:14.5px}" +
+      "@media(max-width:640px){" +
+      "  .fg-pdf-items-head{display:none}" +
+      "  .pdf-item-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 34px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}" +
+      "  .pdf-item-row [data-pi='desc']{grid-column:1/-1}" +
+      "  .pdf-item-row [data-pi='spec']{grid-column:1/-1}" +
+      "  #fgPdfQuoteModal .fg-pdf-bottom-grid{grid-template-columns:1fr!important}" +
+      "}";
+    d.head.appendChild(st);
+  }
+
   function buildCorporateQuoteHtml(cfg) {
-    var t = DOC_I18N[cfg.lang] || DOC_I18N.en;
+    var langKey = DOC_I18N[cfg.lang] ? cfg.lang : "en";
+    var isRtl = langKey === "ar";
+    var t = DOC_I18N[langKey] || DOC_I18N.en;
     var docTitle = cfg.docType === "pi" ? t.pi : t.qt;
     var cur = cfg.currency || "USD";
     var items = Array.isArray(cfg.items) && cfg.items.length ? cfg.items : [{ desc: cfg.product || "Industrial Gate Valve DN150 PN16", spec: cfg.spec || "API 600 / EN 593", qty: 100, unit: "PCS", unitPrice: 120 }];
@@ -315,10 +371,10 @@
           "<tr>" +
           '<td style="text-align:center">' + (idx + 1) + "</td>" +
           "<td><b>" + esc(it.desc) + "</b>" + (it.spec ? '<div style="font-size:11.5px;color:#475569;margin-top:2px">' + esc(it.spec) + "</div>" : "") + "</td>" +
-          '<td style="text-align:right">' + esc(q.toLocaleString()) + "</td>" +
+          '<td style="text-align:end;direction:ltr">' + esc(q.toLocaleString()) + "</td>" +
           '<td style="text-align:center">' + esc(it.unit || "PCS") + "</td>" +
-          '<td style="text-align:right">' + esc(cur) + " " + up.toFixed(2) + "</td>" +
-          '<td style="text-align:right;font-weight:700">' + esc(cur) + " " + amt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</td>" +
+          '<td style="text-align:end;direction:ltr">' + esc(cur) + " " + up.toFixed(2) + "</td>" +
+          '<td style="text-align:end;font-weight:700;direction:ltr">' + esc(cur) + " " + amt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</td>" +
           "</tr>"
         );
       })
@@ -327,7 +383,7 @@
     var grandTotal = subtotal + freight;
 
     return (
-      '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<!doctype html><html lang="' + esc(langKey) + '"' + (isRtl ? ' dir="rtl"' : "") + '><head><meta charset="utf-8">' +
       "<title>" + esc(cfg.quoteNo) + " - FriesGo Global</title>" +
       "<style>" +
       "@page{size:A4;margin:14mm}" +
@@ -339,19 +395,19 @@
       ".sheet{max-width:820px;margin:0 auto}" +
       ".hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #ea580c;padding-bottom:14px;margin-bottom:16px;gap:16px}" +
       ".brand-t{font-size:22px;font-weight:900;color:#0f172a;letter-spacing:-.3px}.brand-s{font-size:12px;color:#475569;margin-top:2px}" +
-      ".doc-t{font-size:18px;font-weight:900;color:#ea580c;text-align:right}.doc-no{font-size:12px;color:#334155;text-align:right;margin-top:4px}" +
+      ".doc-t{font-size:18px;font-weight:900;color:#ea580c;text-align:end}.doc-no{font-size:12px;color:#334155;text-align:end;margin-top:4px}" +
       ".meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}" +
       ".box{border:1px solid #e2e8f0;border-radius:8px;padding:11px 13px;background:#f8fafc}" +
       ".box h4{margin:0 0 6px;font-size:11px;color:#64748b;letter-spacing:.6px}" +
       "table{width:100%;border-collapse:collapse;margin-bottom:14px}" +
-      "th{background:#0f172a;color:#fff;padding:8px 9px;font-size:12px;text-align:left}" +
+      "th{background:#0f172a;color:#fff;padding:8px 9px;font-size:12px;text-align:start}" +
       "td{border-bottom:1px solid #e2e8f0;padding:8px 9px;vertical-align:top}" +
-      ".tot-box{margin-left:auto;width:300px;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;background:#fff7ed;margin-bottom:16px}" +
+      ".tot-box{margin-inline-start:auto;width:300px;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;background:#fff7ed;margin-bottom:16px}" +
       ".tot-row{display:flex;justify-content:space-between;padding:3px 0;font-size:13px}" +
       ".tot-row.grand{border-top:1px solid #fdba74;margin-top:5px;padding-top:7px;font-size:15.5px;font-weight:900;color:#c2410c}" +
       ".terms{border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;font-size:12px;color:#334155;margin-bottom:20px}" +
       ".terms h4{margin:0 0 6px;font-size:11.5px;color:#0f172a;letter-spacing:.5px}" +
-      ".terms ul{margin:0;padding-left:18px}.terms li{margin:3px 0}" +
+      ".terms ul{margin:0;padding-inline-start:18px}.terms li{margin:3px 0}" +
       ".sig-grid{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:26px;font-size:12px;color:#475569}" +
       ".sig-line{border-top:1px solid #94a3b8;margin-top:42px;padding-top:6px;font-weight:700;color:#0f172a}" +
       "</style></head><body>" +
@@ -374,13 +430,13 @@
       "      <div>Payment: " + esc(cfg.payTerms || "30% T/T deposit, 70% balance against B/L copy") + "</div>" +
       "    </div>" +
       "  </div>" +
-      "  <table><thead><tr><th style='width:42px;text-align:center'>#</th><th>" + esc(t.item) + "</th><th style='width:72px;text-align:right'>" + esc(t.qty) + "</th><th style='width:58px;text-align:center'>" + esc(t.unit) + "</th><th style='width:105px;text-align:right'>" + esc(t.price) + "</th><th style='width:120px;text-align:right'>" + esc(t.amt) + "</th></tr></thead><tbody>" +
+      "  <table><thead><tr><th style='width:42px;text-align:center'>#</th><th>" + esc(t.item) + "</th><th style='width:72px;text-align:end'>" + esc(t.qty) + "</th><th style='width:58px;text-align:center'>" + esc(t.unit) + "</th><th style='width:105px;text-align:end'>" + esc(t.price) + "</th><th style='width:120px;text-align:end'>" + esc(t.amt) + "</th></tr></thead><tbody>" +
       rowsHtml +
       "  </tbody></table>" +
       '  <div class="tot-box">' +
-      '    <div class="tot-row"><span>Subtotal (' + esc(cfg.incoterm || "FOB") + "):</span><b>" + esc(cur) + " " + subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</b></div>" +
-      (freight > 0 ? '<div class="tot-row"><span>Ocean Freight &amp; Insurance:</span><b>' + esc(cur) + " " + freight.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</b></div>" : "") +
-      '    <div class="tot-row grand"><span>GRAND TOTAL:</span><span>' + esc(cur) + " " + grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</span></div>" +
+      '    <div class="tot-row"><span>Subtotal (' + esc(cfg.incoterm || "FOB") + "):</span><b style='direction:ltr'>" + esc(cur) + " " + subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</b></div>" +
+      (freight > 0 ? '<div class="tot-row"><span>Ocean Freight &amp; Insurance:</span><b style="direction:ltr">' + esc(cur) + " " + freight.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</b></div>" : "") +
+      '    <div class="tot-row grand"><span>GRAND TOTAL:</span><span style="direction:ltr">' + esc(cur) + " " + grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</span></div>" +
       "  </div>" +
       '  <div class="terms"><h4>' + esc(t.terms) + "</h4><ul>" +
       "    <li><b>Inspection &amp; QA:</b> " + esc(cfg.inspTerms || "100% Hydrostatic & Shell Pressure Tested per EN 12266 / API 598; SGS / BV / TUV third-party inspection supported.") + "</li>" +
@@ -402,6 +458,7 @@
   }
 
   function mountPdfQuoteGenerator() {
+    injectProStyles();
     var showRfqBtn = d.getElementById("btnShowRfq");
     if (!showRfqBtn || d.getElementById("btnOpenPdfQuote")) return;
 
@@ -412,32 +469,50 @@
     pdfBtn.textContent = "📄 导出正式 PDF 报价单 / PI";
     showRfqBtn.insertAdjacentElement("afterend", pdfBtn);
 
+    function refreshPdfLiveTotal() {
+      var bar = d.getElementById("pdfLiveTotalBar");
+      if (!bar) return;
+      var cfg = collectPdfFormConfig();
+      var sub = cfg.items.reduce(function (s, it) {
+        return s + Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.unitPrice) || 0);
+      }, 0);
+      var fr = Math.max(0, Number(cfg.freight) || 0);
+      var grand = sub + fr;
+      var fmt = function (n) { return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      bar.innerHTML =
+        "<span>明细小计：" + esc(cfg.currency) + " " + esc(fmt(sub)) +
+        (fr > 0 ? " ＋ 海运费：" + esc(cfg.currency) + " " + esc(fmt(fr)) : "") +
+        "</span><span>整单总额：<b>" + esc(cfg.currency) + " " + esc(fmt(grand)) + "</b></span>";
+    }
+
     function openPdfModal() {
       var modal = d.getElementById("fgPdfQuoteModal");
       if (!modal) {
         var html =
           '<div id="fgPdfQuoteModal" class="fg-modal-backdrop" role="dialog" aria-modal="true" aria-label="正式多语种 PDF 报价单与 PI 生成器" hidden>' +
-          '  <div class="fg-modal-dialog" style="max-width:740px;width:96vw">' +
+          '  <div class="fg-modal-dialog">' +
           '    <div class="fg-modal-head">' +
-          '      <h3>📄 正式商业报价单 (Quotation) / 形式发票 (PI) 导出</h3>' +
-          '      <button type="button" class="pill" id="btnClosePdfQuoteModal" style="min-height:28px;padding:2px 10px;font-size:12px">✕ 关闭</button>' +
+          '      <h3 style="margin:0;font-size:15.5px;line-height:1.35">📄 正式商业报价单 (Quotation) / 形式发票 (PI) 导出</h3>' +
+          '      <button type="button" class="pill" id="btnClosePdfQuoteModal" style="min-height:30px;padding:3px 12px;font-size:12px">✕ 关闭</button>' +
           "    </div>" +
           '    <div class="form-grid" style="margin-bottom:10px">' +
           '      <div><label>单据类型</label><select id="pdfDocType"><option value="qt">Formal Quotation（正式报价单）</option><option value="pi">Proforma Invoice（形式发票 PI）</option></select></div>' +
-          '      <div><label>单据语言</label><select id="pdfDocLang"><option value="en">English（国际标准英文）</option><option value="zh">中英双语（EN + 中文）</option><option value="es">西英双语（EN + Español）</option><option value="ar">阿英双语（EN + العربية）</option><option value="ru">俄英双语（EN + Русский）</option></select></div>' +
-          '      <div><label>贸易术语与币种</label><div style="display:flex;gap:6px"><select id="pdfIncoterm"><option value="FOB">FOB</option><option value="CIF">CIF</option><option value="EXW">EXW</option></select><select id="pdfCurrency"><option value="USD">USD</option><option value="EUR">EUR</option><option value="RMB">CNY</option></select></div></div>' +
+          '      <div><label>单据语言</label><select id="pdfDocLang"><option value="en">English（国际标准英文）</option><option value="zh">中英双语（EN + 中文）</option><option value="es">西英双语（EN + Español）</option><option value="ar">阿英双语（RTL · العربية）</option><option value="ru">俄英双语（EN + Русский）</option></select></div>' +
+          '      <div><label>贸易术语与币种</label><div style="display:flex;gap:6px"><select id="pdfIncoterm"><option value="FOB">FOB</option><option value="CIF">CIF</option><option value="EXW">EXW</option></select><select id="pdfCurrency"><option value="USD">USD</option><option value="EUR">EUR</option><option value="CNY">CNY</option></select></div></div>' +
           '      <div><label>客户公司名</label><input id="pdfBuyerComp" type="text" placeholder="如：Riyadh Piping & Valves Co."></div>' +
           '      <div><label>目的国 / 目的港</label><input id="pdfDestCountry" type="text" placeholder="如：Saudi Arabia · Dammam Port"></div>' +
           '      <div><label>交期与报价有效期</label><input id="pdfLeadTime" type="text" value="15–25 Days · Valid 15 Days"></div>' +
           "    </div>" +
           '    <div style="border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface2);margin-bottom:10px">' +
           '      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px"><b style="font-size:12.5px">报价明细项（支持阀门 / PE 管多规格行）</b><button type="button" class="pill" id="btnPdfAddItem" style="min-height:26px;padding:2px 9px;font-size:11.5px">＋ 加一行规格</button></div>' +
-          '      <div id="pdfItemsWrap" style="display:grid;gap:6px"></div>' +
+          '      <div class="fg-pdf-items-head"><span>产品品名</span><span>技术规格 / 标准</span><span>数量</span><span>单位</span><span>单价</span><span></span></div>' +
+          '      <div id="pdfItemsWrap" style="display:grid;gap:8px"></div>' +
           "    </div>" +
-          '    <div class="form-grid" style="grid-template-columns:1fr 2fr;margin-bottom:12px">' +
+          '    <div class="form-grid fg-pdf-bottom-grid" style="grid-template-columns:1fr 2fr;margin-bottom:10px">' +
           '      <div><label>海运费/保险附加（CIF 选填）</label><input id="pdfFreightAmt" type="number" min="0" step="10" value="0"></div>' +
           '      <div><label>备注与检验标准（如 API 600 / ISO 4427 / 40HQ 套管）</label><input id="pdfRemarks" type="text" value="All valves 100% hydrostatic pressure tested per EN 12266; MTC EN 10204 3.1 included."></div>' +
           "    </div>" +
+          '    <div class="fg-pdf-live-tot" id="pdfLiveTotalBar"></div>' +
           '    <div class="pills" style="justify-content:flex-end;gap:8px">' +
           '      <button type="button" class="pill" id="btnPdfCancel">取消</button>' +
           '      <button type="button" class="pill primary" id="btnPdfExportNow">🖨️ 生成 A4 正式报价单 / 另存 PDF</button>' +
@@ -450,20 +525,48 @@
         d.getElementById("btnClosePdfQuoteModal").addEventListener("click", closeModal);
         d.getElementById("btnPdfCancel").addEventListener("click", closeModal);
         modal.addEventListener("click", function (ev) { if (ev.target === modal) closeModal(); });
+        d.addEventListener("keydown", function (ev) {
+          if (ev.key === "Escape" && modal && !modal.hidden) closeModal();
+        });
+        ["pdfCurrency", "pdfFreightAmt"].forEach(function (id) {
+          var el = d.getElementById(id);
+          if (el) {
+            el.addEventListener("input", refreshPdfLiveTotal);
+            el.addEventListener("change", refreshPdfLiveTotal);
+          }
+        });
         d.getElementById("btnPdfAddItem").addEventListener("click", function () {
           appendPdfItemRow({ desc: "", spec: "DN150 PN16 / ISO 4427 PE100", qty: 100, unit: "PCS", unitPrice: 0 });
+          refreshPdfLiveTotal();
         });
         d.getElementById("btnPdfExportNow").addEventListener("click", function () {
           var cfg = collectPdfFormConfig();
           var docHtml = buildCorporateQuoteHtml(cfg);
-          var win = w.open("", "_blank", "width=920,height=780");
+          var win = null;
+          try { win = w.open("", "_blank", "width=920,height=780"); } catch (e) {}
           if (win && win.document) {
             win.document.open();
             win.document.write(docHtml);
             win.document.close();
             if (w.showToast) w.showToast("✅ 已生成正式 A4 报价单预览，点右上角「打印 / 另存为 PDF」即可发送客户");
-          } else if (w.showToast) {
-            w.showToast("⚠️ 浏览器拦截了新窗口，请允许本页弹出打印预览窗口");
+          } else {
+            // Popup-blocked fallback (WeChat / mobile Safari): render inside hidden print iframe
+            var oldFrame = d.getElementById("fgPdfPrintFrame");
+            if (oldFrame) oldFrame.remove();
+            var iframe = d.createElement("iframe");
+            iframe.id = "fgPdfPrintFrame";
+            iframe.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
+            d.body.appendChild(iframe);
+            var idoc = iframe.contentWindow && iframe.contentWindow.document;
+            if (idoc) {
+              idoc.open();
+              idoc.write(docHtml);
+              idoc.close();
+              setTimeout(function () {
+                try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) {}
+              }, 220);
+              if (w.showToast) w.showToast("✅ 已调起本页正式 A4 报价单打印 / 另存 PDF 面板");
+            }
           }
         });
       }
@@ -488,6 +591,7 @@
         unit: "PCS",
         unitPrice: unitPrice,
       });
+      refreshPdfLiveTotal();
       modal.hidden = false;
     }
 
@@ -496,16 +600,21 @@
       if (!wrap) return;
       var row = d.createElement("div");
       row.className = "pdf-item-row";
-      row.style.cssText = "display:grid;grid-template-columns:2fr 1.6fr 74px 66px 86px 32px;gap:6px;align-items:center";
       row.innerHTML =
-        '<input type="text" data-pi="desc" placeholder="品名" value="' + esc(item.desc) + '" style="min-height:32px;padding:4px 7px;font-size:12px">' +
-        '<input type="text" data-pi="spec" placeholder="标准/口径/压力" value="' + esc(item.spec) + '" style="min-height:32px;padding:4px 7px;font-size:12px">' +
-        '<input type="number" data-pi="qty" min="1" value="' + esc(item.qty) + '" style="min-height:32px;padding:4px 6px;font-size:12px">' +
-        '<input type="text" data-pi="unit" value="' + esc(item.unit || "PCS") + '" style="min-height:32px;padding:4px 6px;font-size:12px">' +
-        '<input type="number" data-pi="price" min="0" step="0.01" value="' + esc(item.unitPrice) + '" style="min-height:32px;padding:4px 6px;font-size:12px">' +
-        '<button type="button" class="pill" data-pi-del="1" style="min-height:30px;padding:2px 6px;font-size:12px">×</button>';
+        '<input type="text" data-pi="desc" placeholder="产品品名（如 Gate Valve DN150）" value="' + esc(item.desc) + '">' +
+        '<input type="text" data-pi="spec" placeholder="技术标准 / 口径 / 压力" value="' + esc(item.spec) + '">' +
+        '<input type="number" data-pi="qty" min="1" placeholder="数量" value="' + esc(item.qty) + '">' +
+        '<input type="text" data-pi="unit" placeholder="单位" value="' + esc(item.unit || "PCS") + '">' +
+        '<input type="number" data-pi="price" min="0" step="0.01" placeholder="单价" value="' + esc(item.unitPrice) + '">' +
+        '<button type="button" class="pill pdf-del-btn" data-pi-del="1" aria-label="删除此行">×</button>';
+      row.querySelectorAll("input").forEach(function (inp) {
+        inp.addEventListener("input", refreshPdfLiveTotal);
+      });
       row.querySelector("button[data-pi-del]").addEventListener("click", function () {
-        if (wrap.querySelectorAll(".pdf-item-row").length > 1) row.remove();
+        if (wrap.querySelectorAll(".pdf-item-row").length > 1) {
+          row.remove();
+          refreshPdfLiveTotal();
+        }
       });
       wrap.appendChild(row);
     }
@@ -550,6 +659,7 @@
 
   /* ==================== 4. Mount PE Pipe Nesting & Valve Converter Card inside #container-calc ==================== */
   function mountValvePipeProTools() {
+    injectProStyles();
     var sec = d.getElementById("container-calc");
     if (!sec || d.getElementById("fgValvePipeProCard")) return;
 
@@ -560,7 +670,7 @@
     card.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
       '  <div><h3 style="margin:0">🔧 阀门 / PE管道外贸专业工具（大管套小管 Nesting 装柜 · DN/PN/Class 换算）</h3>' +
-      '  <div style="font-size:12.5px;color:var(--muted);margin-top:2px">专为解决 PE/HDPE 管泡货海运费痛点（套管可省 35%–55% 单米运费）与阀门多国标准快速换算</div></div>' +
+      '  <div style="font-size:12.5px;color:var(--muted);margin-top:2px">专为解决 PE/HDPE 管泡货海运费痛点（套管可省 35%–75% 单米运费）与阀门多国标准快速换算</div></div>' +
       '  <div class="fg-seg-group">' +
       '    <button type="button" class="fg-seg-btn active" data-vp-tab="nesting">🚰 PE 管套管装柜试算</button>' +
       '    <button type="button" class="fg-seg-btn" data-vp-tab="valve">⚙️ 阀门 DN/Inch/PN 换算</button>' +
@@ -650,11 +760,9 @@
       var cpBtn = d.getElementById("btnCopyPeNestPlan");
       if (cpBtn) {
         cpBtn.addEventListener("click", function () {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(summaryEn).then(function () {
-              if (w.showToast) w.showToast("✅ 已复制英文 PE 管套管装柜降运费方案");
-            }).catch(function () {});
-          }
+          copyTextSafe(summaryEn, function () {
+            if (w.showToast) w.showToast("✅ 已复制英文 PE 管套管装柜降运费方案");
+          });
         });
       }
     }
@@ -679,7 +787,10 @@
     });
     ["peNestOd", "peNestSdr", "peNestCtn", "peNestClr"].forEach(function (id) {
       var el = d.getElementById(id);
-      if (el) el.addEventListener("change", renderNesting);
+      if (el) {
+        el.addEventListener("change", renderNesting);
+        if (id === "peNestClr") el.addEventListener("input", renderNesting);
+      }
     });
     var qDn = d.getElementById("vpQuickDn");
     if (qDn) qDn.addEventListener("change", renderQuickDn);
@@ -694,9 +805,10 @@
   }
 
   w.FG_VALVE_PIPE_PRO = {
-    VERSION: "5.2.0",
+    VERSION: "5.2.2",
     computePeNestingPlan: computePeNestingPlan,
     buildCorporateQuoteHtml: buildCorporateQuoteHtml,
+    copyTextSafe: copyTextSafe,
     VALVE_DN_TABLE: VALVE_DN_TABLE,
     VALVE_PN_TABLE: VALVE_PN_TABLE,
   };

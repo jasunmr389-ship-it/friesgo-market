@@ -638,9 +638,18 @@ def http_json(url, method="GET", headers=None, payload=None, timeout=25):
         hdrs.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     ctx = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
-        raw = resp.read().decode("utf-8", errors="replace")
-        return resp.status, (json.loads(raw) if raw.strip() else {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return resp.status, (json.loads(raw) if raw.strip() else {})
+    except urllib.error.HTTPError as e:
+        body_snip = ""
+        try:
+            body_snip = e.read().decode("utf-8", errors="replace").strip().replace("\n", " ")[:240]
+            body_snip = re.sub(r"(token|key)=[^&\s\"']+", r"\1=***", body_snip, flags=re.I)
+        except Exception:
+            pass
+        raise RuntimeError(f"HTTP Error {e.code}: {e.reason}" + (f" | {body_snip}" if body_snip else "")) from None
 
 
 def detect_script_lang(text, fallback="en"):
@@ -1099,8 +1108,8 @@ def enrich_with_gemini_batch(candidates, few_shot_examples=None):
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
     ]
 
-    for start in range(0, len(idx_all), 10):
-        idx_chunk = idx_all[start : start + 10]
+    for start in range(0, len(idx_all), 6):
+        idx_chunk = idx_all[start : start + 6]
         payload_items = [
             {
                 "i": local_i,
@@ -1136,11 +1145,20 @@ def enrich_with_gemini_batch(candidates, few_shot_examples=None):
                     ep,
                     method="POST",
                     headers={"x-goog-api-key": api_key},
-                    payload={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}},
-                    timeout=35,
+                    payload={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "temperature": 0.1,
+                            "maxOutputTokens": 4096,
+                            "responseMimeType": "application/json",
+                        },
+                    },
+                    timeout=40,
                 )
                 txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
                 txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
+                if not txt.startswith("[") and "[" in txt and "]" in txt:
+                    txt = txt[txt.find("[") : txt.rfind("]") + 1]
                 parsed = json.loads(txt)
                 if isinstance(parsed, dict):
                     parsed = [parsed]
@@ -1888,13 +1906,14 @@ def harvest_apify_platforms(
             try:
                 ad_lib_url = (
                     f"https://www.facebook.com/ads/library/?active_status=active&ad_type=all"
-                    f"&country={urllib.parse.quote(iso2)}&q={urllib.parse.quote(fb_q)}&media_type=all"
+                    f"&country={urllib.parse.quote(iso2)}&is_targeted_country=false&media_type=all"
+                    f"&q={urllib.parse.quote(fb_q)}&search_type=keyword_unordered"
                 )
                 ep_ads = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook_ads']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
                 _, ads = http_json(
                     ep_ads,
                     method="POST",
-                    payload={"startUrls": [{"url": ad_lib_url}], "resultsLimit": 6, "activeStatus": "active"},
+                    payload={"startUrls": [{"url": ad_lib_url}], "resultsLimit": 6},
                     timeout=85,
                 )
                 ad_targets = {}
