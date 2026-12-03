@@ -16,6 +16,7 @@ Runs zero-server-cost on GitHub Actions every 6 hours (or manually via workflow_
 
 import argparse
 import datetime
+import email.utils
 import hashlib
 import html
 import json
@@ -26,6 +27,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 USER_AGENT = "FriesGoGlobal-SocialHarvester/4.0 (+https://jasunmr389-ship-it.github.io/friesgo-market/)"
 
@@ -344,18 +346,24 @@ CATEGORY_PATTERNS = [
 # Approximate Apify pay-per-result unit cost (USD per 1,000 results) for conservative budget accounting
 APIFY_COST_PER_1K = {
     "tiktok": 1.00,
+    "tiktok_posts": 4.00,
     "facebook": 2.20,
+    "facebook_posts": 2.50,
     "facebook_ads": 5.00,
     "instagram": 1.80,
+    "instagram_posts": 2.30,
     "linkedin": 2.50,
     "youtube": 0.60,
 }
 
 APIFY_ACTORS = {
     "tiktok": "clockworks~tiktok-comments-scraper",
+    "tiktok_posts": "clockworks~tiktok-scraper",
     "facebook": "apify~facebook-comments-scraper",
+    "facebook_posts": "apify~facebook-posts-scraper",
     "facebook_ads": "apify~facebook-ads-scraper",
-    "instagram": "apify~instagram-comments-scraper",
+    "instagram": "apify~instagram-comment-scraper",
+    "instagram_posts": "apify~instagram-scraper",
 }
 
 COUNTRY_TO_ISO2 = {v: k for k, v in ISO2_TO_COUNTRY.items()}
@@ -1499,7 +1507,16 @@ def harvest_apify_platforms(
         if pl in by_plat and pl in enabled_platforms and wl.get("profile_url"):
             by_plat[pl].append(wl)
 
-    # 1. Watchlist-targeted scraping (highest precision)
+    hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
+    day_slot = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)
+
+    def _rotate_pick(lst, count, offset):
+        if len(lst) <= count:
+            return list(lst)
+        start = offset % len(lst)
+        return [lst[(start + i) % len(lst)] for i in range(count)]
+
+    # 1. Watchlist-targeted scraping (highest precision; supports BOTH direct post URLs AND brand profile/page URLs!)
     for plat, items in by_plat.items():
         if not items or len(raw_items) >= max_comments:
             continue
@@ -1511,25 +1528,178 @@ def harvest_apify_platforms(
             print(f"[WARN] Apify budget cap prevents running {plat} (projected=${projected_cost:.3f}, rem=${remaining_usd - est_usd:.3f})")
             continue
 
-        actor = APIFY_ACTORS[plat]
-        urls = [w["profile_url"] for w in items[:5]]
-        if plat == "tiktok":
-            # Only pass direct video postURLs to tiktok-comments-scraper; profile URLs are resolved cleanly if needed
-            vid_urls = [u for u in urls if "/video/" in u]
-            if not vid_urls:
+        # Rotate through watchlists across runs so all 24+ Valve/PE competitors get scanned without blowing budget
+        picked_items = _rotate_pick(items, 3, day_slot)
+        wl_lookup = {str(w["profile_url"]).rstrip("/").lower(): w for w in items}
+        post_to_wl = {}
+        direct_post_urls = []
+        profile_items = []
+
+        for w in picked_items:
+            u = str(w.get("profile_url") or "").strip()
+            if not u:
                 continue
-            actor_input = {"postURLs": vid_urls, "commentsPerPost": min(25, cap_comments)}
+            ul = u.lower()
+            if plat == "tiktok":
+                if "/video/" in ul:
+                    direct_post_urls.append(u)
+                    post_to_wl[u.split("?")[0].rstrip("/").lower()] = w
+                else:
+                    profile_items.append(w)
+            elif plat == "facebook":
+                if any(tok in ul for tok in ("/posts/", "/videos/", "/reel/", "/photo", "/permalink", "/share/p/", "story_fbid")):
+                    direct_post_urls.append(u)
+                    post_to_wl[u.split("?")[0].rstrip("/").lower()] = w
+                else:
+                    profile_items.append(w)
+            else:  # instagram
+                if any(tok in ul for tok in ("/p/", "/reel/", "/tv/")):
+                    direct_post_urls.append(u)
+                    post_to_wl[u.split("?")[0].rstrip("/").lower()] = w
+                else:
+                    profile_items.append(w)
+
+        # Step 1a: Resolve brand profile/page watchlists into fresh commented post URLs
+        if profile_items and (remaining_usd - est_usd) >= 0.12:
+            try:
+                if plat == "tiktok":
+                    handles = []
+                    handle_map = {}
+                    for w in profile_items[:2]:
+                        m_h = re.search(r"/@([A-Za-z0-9._-]+)", str(w.get("profile_url") or ""))
+                        if m_h:
+                            h_clean = m_h.group(1)
+                            handles.append(h_clean)
+                            handle_map[h_clean.lower()] = w
+                    if handles:
+                        ep_p = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['tiktok_posts']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=65"
+                        _, p_rows = http_json(
+                            ep_p,
+                            method="POST",
+                            payload={
+                                "profiles": handles,
+                                "resultsPerPage": 4,
+                                "oldestPostDateUnified": f"{max(max_age_days, 14)} days",
+                                "shouldDownloadVideos": False,
+                                "shouldDownloadCovers": False,
+                            },
+                            timeout=75,
+                        )
+                        if isinstance(p_rows, list):
+                            est_usd += (len(p_rows) / 1000.0) * APIFY_COST_PER_1K["tiktok_posts"]
+                            for pr in p_rows:
+                                if not isinstance(pr, dict):
+                                    continue
+                                vurl = str(pr.get("webVideoUrl") or pr.get("url") or "").strip().split("?")[0]
+                                ccnt = int(pr.get("commentCount") or 0)
+                                if vurl and "/video/" in vurl and ccnt > 0 and len(direct_post_urls) < 4:
+                                    direct_post_urls.append(vurl)
+                                    ah = str(((pr.get("authorMeta") or {}).get("name")) or "").lower()
+                                    post_to_wl[vurl.rstrip("/").lower()] = handle_map.get(ah, profile_items[0])
+                elif plat == "facebook":
+                    fb_pages = [w["profile_url"] for w in profile_items[:2]]
+                    ep_p = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook_posts']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=65"
+                    _, p_rows = http_json(
+                        ep_p,
+                        method="POST",
+                        payload={
+                            "startUrls": [{"url": u} for u in fb_pages],
+                            "resultsLimit": 4,
+                            "onlyPostsNewerThan": f"{max(max_age_days, 14)} days",
+                        },
+                        timeout=75,
+                    )
+                    if isinstance(p_rows, list):
+                        est_usd += (len(p_rows) / 1000.0) * APIFY_COST_PER_1K["facebook_posts"]
+                        for pr in p_rows:
+                            if not isinstance(pr, dict):
+                                continue
+                            purl = str(pr.get("url") or pr.get("topLevelUrl") or pr.get("postUrl") or "").strip()
+                            ccnt = int(pr.get("comments") or pr.get("commentsCount") or 0)
+                            if purl.startswith("http") and ccnt > 0 and len(direct_post_urls) < 4:
+                                direct_post_urls.append(purl)
+                                page_src = str(pr.get("pageUrl") or pr.get("facebookUrl") or "").rstrip("/").lower()
+                                post_to_wl[purl.split("?")[0].rstrip("/").lower()] = wl_lookup.get(page_src, profile_items[0])
+                elif plat == "instagram":
+                    ig_profiles = [w["profile_url"] for w in profile_items[:2]]
+                    ep_p = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['instagram_posts']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=65"
+                    _, p_rows = http_json(
+                        ep_p,
+                        method="POST",
+                        payload={
+                            "directUrls": ig_profiles,
+                            "resultsType": "posts",
+                            "resultsLimit": 4,
+                        },
+                        timeout=75,
+                    )
+                    if isinstance(p_rows, list):
+                        est_usd += (len(p_rows) / 1000.0) * APIFY_COST_PER_1K["instagram_posts"]
+                        ig_embedded = 0
+                        for pr in p_rows:
+                            if not isinstance(pr, dict):
+                                continue
+                            purl = str(pr.get("url") or "").strip()
+                            owner = str(pr.get("ownerUsername") or "").strip().lower()
+                            wl_ref = wl_lookup.get(f"https://www.instagram.com/{owner}", profile_items[0])
+                            caption = str(pr.get("caption") or wl_ref.get("handle_or_name") or "Instagram Post")[:160]
+                            # Extract embedded latestComments immediately at ZERO extra actor cost!
+                            for cm in (pr.get("latestComments") or []):
+                                if not isinstance(cm, dict) or len(raw_items) >= max_comments:
+                                    continue
+                                c_ts = str(cm.get("timestamp") or pr.get("timestamp") or "").strip()
+                                if c_ts and not is_within_max_age(c_ts, max_age_days):
+                                    continue
+                                c_txt = str(cm.get("text") or "").strip()
+                                if not c_txt:
+                                    continue
+                                c_author = str(cm.get("ownerUsername") or "Instagram User")
+                                raw_items.append({
+                                    "platform": "instagram",
+                                    "sourceMode": "competitor_watchlist",
+                                    "watchlistHandle": wl_ref.get("handle_or_name") or owner,
+                                    "watchlistId": str(wl_ref.get("id") or ""),
+                                    "seedArmId": "",
+                                    "externalCommentId": str(cm.get("id") or ""),
+                                    "replyCount": int(cm.get("repliesCount") or 0) if "repliesCount" in cm else None,
+                                    "countryHint": wl_ref.get("country_hint") or "",
+                                    "langHint": "",
+                                    "tier": wl_ref.get("tier") or "T1",
+                                    "productCategory": wl_ref.get("product_category") or "valve_pipe",
+                                    "authorName": c_author,
+                                    "authorHandle": c_author,
+                                    "authorProfileUrl": f"https://www.instagram.com/{c_author}/" if c_author else "",
+                                    "commentText": c_txt,
+                                    "postTitle": caption,
+                                    "postUrl": purl or wl_ref.get("profile_url") or "",
+                                    "publishedAt": c_ts or now_iso(),
+                                })
+                                ig_embedded += 1
+                            ccnt = int(pr.get("commentsCount") or 0)
+                            if purl and any(tok in purl.lower() for tok in ("/p/", "/reel/")) and ccnt > len(pr.get("latestComments") or []) and len(direct_post_urls) < 3:
+                                direct_post_urls.append(purl)
+                                post_to_wl[purl.split("?")[0].rstrip("/").lower()] = wl_ref
+                        if ig_embedded:
+                            print(f"[INFO] Apify Instagram watchlist posts embedded {ig_embedded} fresh comment(s) (<= {max_age_days}d)")
+            except Exception as e:
+                print(f"[WARN] Apify {plat} watchlist post-discovery error: {e}")
+
+        if not direct_post_urls or len(raw_items) >= max_comments:
+            continue
+
+        actor = APIFY_ACTORS[plat]
+        if plat == "tiktok":
+            actor_input = {"postURLs": direct_post_urls[:4], "commentsPerPost": min(20, cap_comments)}
         elif plat == "facebook":
-            actor_input = {"startUrls": [{"url": u} for u in urls], "resultsLimit": cap_comments}
+            actor_input = {"startUrls": [{"url": u} for u in direct_post_urls[:4]], "resultsLimit": cap_comments}
         else:
-            actor_input = {"directUrls": urls, "resultsLimit": cap_comments}
+            actor_input = {"directUrls": direct_post_urls[:4], "resultsLimit": cap_comments}
 
         try:
             endpoint = f"https://api.apify.com/v2/acts/{actor}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=90"
             _, rows = http_json(endpoint, method="POST", payload=actor_input, timeout=100)
             if isinstance(rows, list):
                 est_usd += (len(rows) / 1000.0) * unit_cost
-                wl_lookup = {str(w["profile_url"]).lower(): w for w in items}
                 for r in rows[:cap_comments]:
                     if not isinstance(r, dict):
                         continue
@@ -1539,8 +1709,9 @@ def harvest_apify_platforms(
                     txt = str(r.get("text") or r.get("comment") or r.get("message") or "").strip()
                     if not txt:
                         continue
-                    post_url = str(r.get("postUrl") or r.get("facebookUrl") or r.get("videoWebUrl") or r.get("inputUrl") or urls[0])
-                    wl_ref = wl_lookup.get(post_url.lower(), items[0])
+                    post_url = str(r.get("postUrl") or r.get("facebookUrl") or r.get("videoWebUrl") or r.get("inputUrl") or direct_post_urls[0])
+                    pk = post_url.split("?")[0].rstrip("/").lower()
+                    wl_ref = post_to_wl.get(pk) or wl_lookup.get(pk) or picked_items[0]
                     author = str(r.get("uniqueId") or r.get("profileName") or r.get("ownerUsername") or r.get("author") or "Social User")
                     raw_items.append({
                         "platform": plat,
@@ -1564,9 +1735,6 @@ def harvest_apify_platforms(
                     })
         except Exception as e:
             print(f"[WARN] Apify {plat} scraper error: {e}")
-
-    hour_slot = datetime.datetime.now(datetime.timezone.utc).hour // 6
-    day_slot = datetime.datetime.now(datetime.timezone.utc).timetuple().tm_yday * 2 + (hour_slot // 2)
 
     # 2. Bandit-driven TikTok 7-day hashtag/keyword discovery (slots 0/2 or manual dispatch; ~$0.05/run)
     should_run_tt_kw = (
@@ -1726,7 +1894,7 @@ def harvest_apify_platforms(
                 _, ads = http_json(
                     ep_ads,
                     method="POST",
-                    payload={"urls": [{"url": ad_lib_url}], "count": 6, "scrapeAdDetails": False},
+                    payload={"startUrls": [{"url": ad_lib_url}], "resultsLimit": 6, "activeStatus": "active"},
                     timeout=85,
                 )
                 ad_targets = {}
@@ -1741,13 +1909,40 @@ def harvest_apify_platforms(
                         page_url = str(ad.get("pageProfileUri") or snap.get("page_profile_uri") or ad.get("pageUrl") or "").strip()
                         page_name = str(ad.get("pageName") or snap.get("page_name") or fb_q).strip()
                         if page_url.startswith("http") and "facebook.com" in page_url.lower() and len(ad_targets) < 3:
-                            ad_targets[page_url.lower()] = {"url": page_url, "name": page_name[:120]}
-                if ad_targets and (remaining_usd - est_usd) >= 0.20:
+                            ad_targets[page_url.rstrip("/").lower()] = {"url": page_url, "name": page_name[:120]}
+                fb_post_targets = {}
+                if ad_targets and (remaining_usd - est_usd) >= 0.25:
+                    # Step 1: Discover active commented post URLs from advertiser pages (facebook-comments-scraper requires Post URLs, not Page URLs)
+                    ep_fb_posts = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook_posts']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=65"
+                    _, ad_posts = http_json(
+                        ep_fb_posts,
+                        method="POST",
+                        payload={
+                            "startUrls": [{"url": m["url"]} for m in list(ad_targets.values())[:2]],
+                            "resultsLimit": 3,
+                            "onlyPostsNewerThan": f"{max(max_age_days, 14)} days",
+                        },
+                        timeout=75,
+                    )
+                    if isinstance(ad_posts, list):
+                        c_add = (len(ad_posts) / 1000.0) * APIFY_COST_PER_1K["facebook_posts"]
+                        est_usd += c_add
+                        fb_arm_cost += c_add
+                        for ap in ad_posts:
+                            if not isinstance(ap, dict):
+                                continue
+                            purl = str(ap.get("url") or ap.get("topLevelUrl") or ap.get("postUrl") or "").strip()
+                            ccnt = int(ap.get("comments") or ap.get("commentsCount") or 0)
+                            if purl.startswith("http") and ccnt > 0 and len(fb_post_targets) < 4:
+                                psrc = str(ap.get("pageUrl") or ap.get("facebookUrl") or "").rstrip("/").lower()
+                                tmeta = ad_targets.get(psrc) or list(ad_targets.values())[0]
+                                fb_post_targets[purl.split("?")[0].rstrip("/").lower()] = {"postUrl": purl, "pageUrl": tmeta["url"], "name": tmeta["name"]}
+                if fb_post_targets and (remaining_usd - est_usd) >= 0.20:
                     ep_fb_cm = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
                     _, fb_rows = http_json(
                         ep_fb_cm,
                         method="POST",
-                        payload={"startUrls": [{"url": m["url"]} for m in ad_targets.values()], "resultsLimit": 15},
+                        payload={"startUrls": [{"url": m["postUrl"]} for m in fb_post_targets.values()], "resultsLimit": 15},
                         timeout=85,
                     )
                     fb_fresh = 0
@@ -1764,8 +1959,8 @@ def harvest_apify_platforms(
                             txt = str(r.get("text") or r.get("comment") or r.get("message") or "").strip()
                             if not txt:
                                 continue
-                            purl = str(r.get("facebookUrl") or r.get("inputUrl") or list(ad_targets.values())[0]["url"])
-                            tmeta = ad_targets.get(purl.lower()) or list(ad_targets.values())[0]
+                            purl = str(r.get("facebookUrl") or r.get("inputUrl") or list(fb_post_targets.values())[0]["postUrl"])
+                            tmeta = fb_post_targets.get(purl.split("?")[0].rstrip("/").lower()) or list(fb_post_targets.values())[0]
                             author = str(r.get("profileName") or r.get("author") or "Facebook Buyer")
                             raw_items.append({
                                 "platform": "facebook",
@@ -1773,7 +1968,7 @@ def harvest_apify_platforms(
                                 "watchlistHandle": tmeta["name"],
                                 "watchlistId": "",
                                 "seedArmId": fb_arm_id,
-                                "sourcePageUrl": tmeta["url"],
+                                "sourcePageUrl": tmeta["pageUrl"],
                                 "sourcePageName": tmeta["name"],
                                 "externalCommentId": str(r.get("id") or r.get("commentId") or ""),
                                 "replyCount": int(r.get("commentsCount") or 0) if "commentsCount" in r else None,
@@ -1793,75 +1988,104 @@ def harvest_apify_platforms(
                     if arm_metrics is not None and fb_arm_id in arm_metrics:
                         arm_metrics[fb_arm_id]["freshComments"] += fb_fresh
                         arm_metrics[fb_arm_id]["costUsd"] += fb_arm_cost
-                    print(f"[INFO] Apify FB Ad Library '{fb_q}' ({iso2}) scanned {len(ad_targets)} advertiser pages -> {fb_fresh} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
+                    print(f"[INFO] Apify FB Ad Library '{fb_q}' ({iso2}) scanned {len(ad_targets)} advertiser pages / {len(fb_post_targets)} active posts -> {fb_fresh} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
                 else:
                     if arm_metrics is not None and fb_arm_id in arm_metrics:
                         arm_metrics[fb_arm_id]["costUsd"] += fb_arm_cost
-                    print(f"[INFO] Apify FB Ad Library '{fb_q}' ({iso2}) found {len(ad_targets)} active advertiser page(s)")
+                    print(f"[INFO] Apify FB Ad Library '{fb_q}' ({iso2}) found {len(ad_targets)} active advertiser page(s), {len(fb_post_targets)} commented post(s)")
             except Exception as e:
                 print(f"[WARN] Apify FB Ad Library interception skipped ({fb_q}): {e}")
 
     return raw_items, round(est_usd, 4), fused
 
 
-REDDIT_INDUSTRIAL_SUBS = "Plumbing+CivilEngineering+Construction+oilandgasworkers+WaterTreatment+MEPEngineering+engineering+irrigation+Manufacturing"
-REDDIT_VALVE_PIPE_QUERIES = [
-    ("HDPE pipe supplier OR price OR quote OR PE100", "valve_pipe"),
-    ("gate valve OR butterfly valve OR ball valve supplier OR price", "valve_pipe"),
-    ("butt fusion OR electrofusion HDPE machine OR fittings", "valve_pipe"),
-    ("industrial flange OR ductile iron valve OR PN16 OR Class 150", "valve_pipe"),
+REDDIT_INDUSTRIAL_SUB_LIST = [
+    "Plumbing",
+    "WaterTreatment",
+    "CivilEngineering",
+    "MEPEngineering",
+    "oilandgasworkers",
+    "irrigation",
+    "Construction",
+    "Manufacturing",
+]
+REDDIT_VALVE_PIPE_RE = re.compile(CATEGORY_PATTERNS[0][1], re.I)
+REDDIT_GNEWS_QUERIES = [
+    ("site:reddit.com (\"HDPE pipe\" OR \"PE100\" OR \"butt fusion\" OR \"electrofusion\")", "valve_pipe"),
+    ("site:reddit.com (\"gate valve\" OR \"butterfly valve\" OR \"ball valve\" OR \"industrial flange\")", "valve_pipe"),
+    ("site:reddit.com (\"pipe supplier\" OR \"valve supplier\" OR \"ductile iron\" OR \"PN16\" OR \"Class 150\")", "valve_pipe"),
 ]
 
 
 def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negative_rules=None, rule_hits=None):
-    """V5.2 ZERO-COST Reddit industrial engineering buyer inquiry harvester (strictly <= max_age_days)."""
+    """V5.2.1 Cloud-IP-resilient ZERO-COST Reddit engineering buyer harvester (Tier 1: Arctic Shift API, Tier 2: Google News RSS)."""
     raw_items = []
     seen_ids = set()
-    now_ts = datetime.datetime.now(datetime.timezone.utc).timestamp()
-    cutoff_ts = now_ts - max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS)) * 86400
-    headers = {
-        "User-Agent": "FriesGoGlobal-IndustrialBot/5.2 (+https://jasunmr389-ship-it.github.io/friesgo-market/)",
-        "Accept": "application/json",
-    }
+    age_days = max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS))
+    now_dt = datetime.datetime.now(datetime.timezone.utc)
+    cutoff_ts = now_dt.timestamp() - age_days * 86400
+    day_slot = now_dt.timetuple().tm_yday * 4 + (now_dt.hour // 6)
 
-    for q_text, prod_cat in REDDIT_VALVE_PIPE_QUERIES:
+    def _keep_post(pid, title, body, author, sub, post_url, pub_iso, num_comments, prod_cat, source_mode):
+        if not pid or pid in seen_ids or len(raw_items) >= max_items:
+            return
+        combined = f"{title}\n{body}".strip() if body else title
+        if len(combined) < 12:
+            return
+        if not REDDIT_VALVE_PIPE_RE.search(combined):
+            return
+        if negative_rules and (
+            match_dynamic_negative_rules(title, negative_rules, scope="video_title", hit_counter=rule_hits)
+            or match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits)
+        ):
+            return
+        if not (HIGH_INTENT_RE.search(combined) or PAIN_POINT_RE.search(combined) or B2B_BULK_RE.search(combined)):
+            return
+        if str(author or "").lower() in ("[deleted]", "automoderator"):
+            return
+        seen_ids.add(pid)
+        clean_author = str(author or "Reddit Engineer").strip()
+        raw_items.append({
+            "platform": "reddit",
+            "sourceMode": source_mode,
+            "watchlistHandle": f"r/{sub}",
+            "watchlistId": "",
+            "seedArmId": "",
+            "externalCommentId": f"rd_{pid}",
+            "replyCount": int(num_comments or 0),
+            "countryHint": "Global",
+            "langHint": "en",
+            "tier": "T1",
+            "productCategory": prod_cat,
+            "authorName": f"u/{clean_author}" if not clean_author.startswith("u/") else clean_author,
+            "authorHandle": clean_author.lstrip("u/"),
+            "authorProfileUrl": f"https://www.reddit.com/user/{clean_author.lstrip('u/')}" if clean_author != "Reddit Engineer" else post_url,
+            "commentText": combined[:1000],
+            "postTitle": f"[r/{sub}] {title[:180]}",
+            "postUrl": post_url,
+            "publishedAt": pub_iso or now_iso(),
+        })
+
+    # Tier 1: Arctic Shift public Reddit mirror (works cleanly from GitHub Actions cloud IPs, zero API key)
+    picked_subs = [REDDIT_INDUSTRIAL_SUB_LIST[(day_slot + i) % len(REDDIT_INDUSTRIAL_SUB_LIST)] for i in range(4)]
+    for sub in picked_subs:
         if len(raw_items) >= max_items:
             break
         try:
-            qs = urllib.parse.urlencode(
-                {"q": q_text, "restrict_sr": "1", "sort": "new", "t": "week", "limit": "15"}
-            )
-            url = f"https://www.reddit.com/r/{REDDIT_INDUSTRIAL_SUBS}/search.json?{qs}"
-            _, data = http_json(url, headers=headers, timeout=14)
-            children = (((data or {}).get("data") or {}).get("children")) or []
-            for ch in children:
-                if len(raw_items) >= max_items:
-                    break
-                post = (ch or {}).get("data") or {}
-                pid = str(post.get("id") or "").strip()
-                if not pid or pid in seen_ids:
+            qs = urllib.parse.urlencode({
+                "subreddit": sub,
+                "after": int(cutoff_ts),
+                "limit": 15,
+            })
+            url = f"https://arctic-shift.photon-reddit.com/api/posts/search?{qs}"
+            _, data = http_json(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}, timeout=10)
+            for post in (data or {}).get("data") or []:
+                if not isinstance(post, dict):
                     continue
                 created_utc = float(post.get("created_utc") or 0)
                 if created_utc and created_utc < cutoff_ts:
                     continue
-                title = str(post.get("title") or "").strip()
-                body = str(post.get("selftext") or "").strip()
-                combined = f"{title}\n{body}".strip() if body else title
-                if len(combined) < 12:
-                    continue
-                if negative_rules and (
-                    match_dynamic_negative_rules(title, negative_rules, scope="video_title", hit_counter=rule_hits)
-                    or match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits)
-                ):
-                    continue
-                # Must show buying/sourcing/spec/replacement intent — skip pure memes/photos
-                if not (HIGH_INTENT_RE.search(combined) or PAIN_POINT_RE.search(combined) or B2B_BULK_RE.search(combined)):
-                    continue
-                seen_ids.add(pid)
-                author = str(post.get("author") or "Reddit Engineer").strip()
-                if author.lower() in ("[deleted]", "automoderator"):
-                    continue
-                sub = str(post.get("subreddit") or "engineering").strip()
+                pid = str(post.get("id") or "").strip()
                 permalink = str(post.get("permalink") or "").strip()
                 post_url = f"https://www.reddit.com{permalink}" if permalink.startswith("/") else f"https://www.reddit.com/comments/{pid}"
                 pub_iso = (
@@ -1869,31 +2093,57 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
                     if created_utc
                     else now_iso()
                 )
-                raw_items.append({
-                    "platform": "reddit",
-                    "sourceMode": "reddit_free_search",
-                    "watchlistHandle": f"r/{sub}",
-                    "watchlistId": "",
-                    "seedArmId": "",
-                    "externalCommentId": f"rd_{pid}",
-                    "replyCount": int(post.get("num_comments") or 0),
-                    "countryHint": "Global",
-                    "langHint": "en",
-                    "tier": "T1",
-                    "productCategory": prod_cat,
-                    "authorName": f"u/{author}",
-                    "authorHandle": author,
-                    "authorProfileUrl": f"https://www.reddit.com/user/{author}",
-                    "commentText": combined[:1000],
-                    "postTitle": f"[r/{sub}] {title[:180]}",
-                    "postUrl": post_url,
-                    "publishedAt": pub_iso,
-                })
+                _keep_post(
+                    pid,
+                    str(post.get("title") or "").strip(),
+                    str(post.get("selftext") or "").strip(),
+                    str(post.get("author") or "Reddit Engineer").strip(),
+                    str(post.get("subreddit") or sub).strip(),
+                    post_url,
+                    pub_iso,
+                    post.get("num_comments") or 0,
+                    "valve_pipe",
+                    "reddit_arctic_shift",
+                )
         except Exception as e:
-            print(f"[INFO] Reddit free query skipped ({q_text[:36]}): {e}")
+            print(f"[INFO] Reddit Arctic Shift r/{sub} skipped: {e}")
 
-    if raw_items:
-        print(f"[INFO] Reddit FREE industrial engineering harvest collected {len(raw_items)} fresh inquiry post(s) (<= {max_age_days}d)")
+    # Tier 2: Google News RSS site:reddit.com fallback (always 200 OK from cloud IPs, strictly <= age_days)
+    for q_text, prod_cat in REDDIT_GNEWS_QUERIES:
+        if len(raw_items) >= max_items:
+            break
+        try:
+            qs = urllib.parse.urlencode({"q": f"{q_text} when:{age_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+            rss_url = f"https://news.google.com/rss/search?{qs}"
+            req = urllib.request.Request(rss_url, headers={"User-Agent": "Mozilla/5.0 (compatible; FriesGoBot/5.2)"})
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                xml_txt = resp.read().decode("utf-8", errors="ignore")
+            root = ET.fromstring(xml_txt)
+            for item in root.findall(".//item")[:12]:
+                raw_title = html.unescape(str(item.findtext("title") or "")).strip()
+                link = str(item.findtext("link") or "").strip()
+                pub_raw = str(item.findtext("pubDate") or "").strip()
+                desc = re.sub(r"<[^>]+>", " ", html.unescape(str(item.findtext("description") or ""))).strip()
+                pub_iso = now_iso()
+                if pub_raw:
+                    try:
+                        pdt = email.utils.parsedate_to_datetime(pub_raw)
+                        if pdt.tzinfo is None:
+                            pdt = pdt.replace(tzinfo=datetime.timezone.utc)
+                        if pdt.timestamp() < cutoff_ts:
+                            continue
+                        pub_iso = pdt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    except Exception:
+                        pass
+                clean_title = re.sub(r"\s*[-–|]\s*Reddit\s*$", "", raw_title, flags=re.I).strip()
+                m_sub = re.search(r"r/([A-Za-z0-9_]+)", raw_title + " " + desc)
+                sub = m_sub.group(1) if m_sub else "engineering"
+                pid = hashlib.sha1(f"{clean_title}|{link}".encode("utf-8")).hexdigest()[:12]
+                _keep_post(pid, clean_title, desc[:500], "Reddit Engineer", sub, link or "https://www.reddit.com/", pub_iso, 0, prod_cat, "reddit_rss_search")
+        except Exception as e:
+            print(f"[INFO] Reddit RSS query skipped ({q_text[:36]}): {e}")
+
+    print(f"[INFO] Reddit FREE industrial engineering harvest collected {len(raw_items)} fresh inquiry post(s) (<= {age_days}d)")
     return raw_items
 
 
