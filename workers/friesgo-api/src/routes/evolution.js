@@ -209,19 +209,21 @@ async function computeRuleId(orgId, scope, pattern) {
 export async function ensureEvolutionBootstrap(db, orgId) {
   const cntRow = await db.prepare("SELECT COUNT(*) AS cnt FROM social_seed_arms WHERE org_id = ?").bind(orgId).first();
   const now = nowIso();
+  const stmts = [];
   if (!cntRow || Number(cntRow.cnt || 0) === 0) {
+    const initScore = computeBanditScore({ runs_count: 0, status: "active" });
     for (const [plat, armType, qText, lang, cHint, prodCat] of BOOTSTRAP_ARMS) {
       const armId = await computeArmId(orgId, plat, armType, qText);
-      const initScore = computeBanditScore({ runs_count: 0, status: "active" });
-      await db
-        .prepare(
-          `INSERT OR IGNORE INTO social_seed_arms (
-            arm_id, org_id, platform, arm_type, query_text, lang, country_hint, product_category,
-            origin, status, bandit_score, created_by, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'builtin', 'active', ?, 'system', ?, ?)`
-        )
-        .bind(armId, orgId, plat, armType, qText, lang, cHint, prodCat, initScore, now, now)
-        .run();
+      stmts.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO social_seed_arms (
+              arm_id, org_id, platform, arm_type, query_text, lang, country_hint, product_category,
+              origin, status, bandit_score, created_by, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'builtin', 'active', ?, 'system', ?, ?)`
+          )
+          .bind(armId, orgId, plat, armType, qText, lang, cHint, prodCat, initScore, now, now)
+      );
     }
   }
 
@@ -229,15 +231,19 @@ export async function ensureEvolutionBootstrap(db, orgId) {
   if (!negRow || Number(negRow.cnt || 0) === 0) {
     for (const [scope, pat, reason] of BOOTSTRAP_NEGATIVE_RULES) {
       const rid = await computeRuleId(orgId, scope, pat);
-      await db
-        .prepare(
-          `INSERT OR IGNORE INTO social_negative_rules (
-            rule_id, org_id, scope, pattern, reason, origin, status, hit_count, created_by, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, 'builtin', 'active', 0, 'system', ?, ?)`
-        )
-        .bind(rid, orgId, scope, pat, reason, now, now)
-        .run();
+      stmts.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO social_negative_rules (
+              rule_id, org_id, scope, pattern, reason, origin, status, hit_count, created_by, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, 'builtin', 'active', 0, 'system', ?, ?)`
+          )
+          .bind(rid, orgId, scope, pat, reason, now, now)
+      );
     }
+  }
+  if (stmts.length) {
+    await db.batch(stmts);
   }
 }
 

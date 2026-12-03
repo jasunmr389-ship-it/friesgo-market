@@ -785,14 +785,38 @@ def format_age_zh(ts_str):
     return f"📅 {days}天前 ({dt.strftime('%m-%d')})"
 
 
-def fallback_translate_zh(text, timeout=6):
-    """Zero-cost fallback Chinese translator (Google Translate GTX) so ZERO untranslated items ever reach D1/WeChat."""
+def fallback_translate_zh(text, timeout=8):
+    """3-tier guaranteed Chinese translator (Gemini -> Google GTX -> MyMemory) so ZERO untranslated items ever reach D1/WeChat."""
     s = str(text or "").strip()
     if not s:
         return "", ""
     # Skip if already predominantly Chinese
     if len(re.findall(r"[\u4E00-\u9FFF]", s)) >= max(3, len(s) // 4):
         return s[:400], "zh"
+
+    # Tier 1: Gemini Flash Lite direct translation (immune to GTX 429)
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if api_key:
+        try:
+            _, gdata = http_json(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+                method="POST",
+                headers={"x-goog-api-key": api_key},
+                payload={
+                    "contents": [{"parts": [{"text": f'Translate this text accurately into concise Simplified Chinese. Return ONLY JSON {{"zh": "...", "lang": "2-letter ISO code"}}:\n{s[:400]}'}]}],
+                    "generationConfig": {"temperature": 0.0},
+                },
+                timeout=12,
+            )
+            raw_t = gdata["candidates"][0]["content"]["parts"][0]["text"].strip()
+            raw_t = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_t, flags=re.S).strip()
+            parsed = json.loads(raw_t)
+            if isinstance(parsed, dict) and parsed.get("zh"):
+                return str(parsed["zh"]).strip()[:400], str(parsed.get("lang") or "").strip().lower()[:2]
+        except Exception:
+            pass
+
+    # Tier 2: Free Google Translate GTX
     try:
         q = urllib.parse.quote(s[:450])
         url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q={q}"
@@ -802,9 +826,25 @@ def fallback_translate_zh(text, timeout=6):
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
         zh = "".join(str(seg[0]) for seg in (data[0] or []) if isinstance(seg, list) and seg and seg[0]).strip()
         det_lang = str(data[2]).strip().lower()[:2] if isinstance(data, list) and len(data) > 2 and data[2] else ""
-        return zh[:400], det_lang
+        if zh:
+            return zh[:400], det_lang
     except Exception:
-        return "", ""
+        pass
+
+    # Tier 3: Free MyMemory translation fallback
+    try:
+        q = urllib.parse.quote(s[:400])
+        url = f"https://api.mymemory.translated.net/get?q={q}&langpair=autodetect|zh-CN"
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        ctx = ssl.create_default_context()
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            mdata = json.loads(resp.read().decode("utf-8", errors="replace"))
+        zh = str(((mdata.get("responseData") or {}).get("translatedText")) or "").strip()
+        if zh and "MYMEMORY WARNING" not in zh.upper():
+            return zh[:400], ""
+    except Exception:
+        pass
+    return "", ""
 
 
 def ensure_all_translated_zh(candidates, allow_network=True):
@@ -1055,7 +1095,7 @@ def enrich_with_gemini_batch(candidates, few_shot_examples=None):
         idx_chunk = idx_all[start : start + 10]
         payload_items = [
             {
-                "i": idx,
+                "i": local_i,
                 "platform": candidates[idx]["platform"],
                 "countryHint": candidates[idx]["countryEn"],
                 "postTitle": candidates[idx]["postTitle"][:100],
@@ -1063,7 +1103,7 @@ def enrich_with_gemini_batch(candidates, few_shot_examples=None):
                 "hasContact": bool(candidates[idx].get("contactPhone") or candidates[idx].get("contactEmail")),
                 "replyAngle": REPLY_VARIANTS.get(candidates[idx].get("replyVariant") or "factory_direct", {}).get("promptHint", ""),
             }
-            for idx in idx_chunk
+            for local_i, idx in enumerate(idx_chunk)
         ]
 
         prompt = (
@@ -1094,11 +1134,19 @@ def enrich_with_gemini_batch(candidates, few_shot_examples=None):
                 txt = data["candidates"][0]["content"]["parts"][0]["text"].strip()
                 txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
                 parsed = json.loads(txt)
+                if isinstance(parsed, dict):
+                    parsed = [parsed]
                 if isinstance(parsed, list):
-                    for row in parsed:
-                        if not isinstance(row, dict) or not isinstance(row.get("i"), int):
+                    for enum_i, row in enumerate(parsed):
+                        if not isinstance(row, dict):
                             continue
-                        pos = row["i"]
+                        raw_i = row.get("i")
+                        if isinstance(raw_i, int) and 0 <= raw_i < len(idx_chunk):
+                            pos = idx_chunk[raw_i]
+                        elif enum_i < len(idx_chunk):
+                            pos = idx_chunk[enum_i]
+                        else:
+                            continue
                         if 0 <= pos < len(candidates):
                             g = str(row.get("grade") or "").upper()
                             if g in ("A", "B", "C"):
