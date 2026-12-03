@@ -10,83 +10,89 @@
 <meta property="og:description" content="中国工业产品供应商｜全球146国工业市场、每日商机雷达、实时地图采客与多语种开发信系统">
 <meta property="og:image" content="https://jasunmr389-ship-it.github.io/friesgo-market/apple-touch-icon.png?v=2">
 <meta name="description" content="FriesGo Global 工业品外贸工作台：146 国工业品市场数据、每日商机雷达、地图采客、客户跟进与 FOB/CIF 报价工具。">
-<meta name="theme-color" content="#fdf8f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#19110a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
 <title>FriesGo Global · 工业品外贸工作台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 非阻塞加载 Web 字体：国内网络访问 Google Fonts 不稳定时，页面先用系统苹方/微软雅黑渲染，不会白屏等待 -->
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet"></noscript>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
-  --bg:#fdf8f1; --surface:#ffffff; --surface2:#f7ecdd; --ink:#2b1a10; --muted:#745f4d; --line:#e8d9c6;
-  --brown:#4a2c17; --brown2:#6b4226; --orange:#e67312; --orange-soft:#fdebd7;
-  --high:#b3540a; --high-bg:#fdebd7; --med:#7a5a12; --med-bg:#fbf0cd; --low:#6d6d6d; --low-bg:#eeeeea;
-  --danger:#a61c1c; --danger-bg:#fbe7e7; --good:#1e6b3a; --good-bg:#e2f2e6;
-  --radius:14px; --shadow:0 6px 24px rgba(74,44,23,.07);
-  --cta:#bf570a; --cta-ink:#fff;
-  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",serif;
+  /* Style A: Clean Modern SaaS (Linear / HubSpot / OKKI) + FriesGo Brand Orange */
+  --bg:#f8fafc; --surface:#ffffff; --surface2:#f1f5f9; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brown:#0f172a; --brown2:#334155; --orange:#ea580c; --orange-soft:#fff7ed;
+  --high:#c2410c; --high-bg:#ffedd5; --med:#b45309; --med-bg:#fef3c7; --low:#475569; --low-bg:#f1f5f9;
+  --danger:#dc2626; --danger-bg:#fef2f2; --good:#059669; --good-bg:#ecfdf5;
+  --radius:12px; --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 12px rgba(15,23,42,.03);
+  --cta:#ea580c; --cta-ink:#ffffff;
+  --serif:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
 }
 html[data-theme="dark"]{
-  --bg:#19110a; --surface:#261a10; --surface2:#322316; --ink:#f5e9da; --muted:#c4a88d; --line:#4a3520;
-  --brown:#f0c9a0; --brown2:#e0aa72; --orange:#ff9a3d; --orange-soft:#4a2f16;
-  --high:#ffb26b; --high-bg:#4a2f16; --med:#f2d38a; --med-bg:#453a17; --low:#bdbdb2; --low-bg:#33322c;
-  --danger:#ff9a9a; --danger-bg:#4a1f1f; --good:#8fd6a8; --good-bg:#1e3a28;
-  --shadow:0 6px 24px rgba(0,0,0,.38);
-  --cta:#ff9a3d; --cta-ink:#241305;
+  /* Style D: Dark Obsidian Command Center */
+  --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --ink:#f8fafc; --muted:#94a3b8; --line:#1f2937;
+  --brown:#f1f5f9; --brown2:#cbd5e1; --orange:#f97316; --orange-soft:rgba(249,115,22,.16);
+  --high:#fb923c; --high-bg:rgba(249,115,22,.18); --med:#fbbf24; --med-bg:rgba(251,191,36,.16); --low:#94a3b8; --low-bg:#1e293b;
+  --danger:#f87171; --danger-bg:rgba(239,68,68,.16); --good:#34d399; --good-bg:rgba(16,185,129,.16);
+  --shadow:0 4px 20px rgba(0,0,0,.35);
+  --cta:#f97316; --cta-ink:#0b1120;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;line-height:1.6;font-size:15px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;line-height:1.58;font-size:14.5px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:none}
-a{color:var(--brown2);text-decoration-color:var(--orange);text-underline-offset:3px}
+a{color:var(--brown2);text-decoration-color:color-mix(in srgb,var(--orange) 55%,transparent);text-underline-offset:3px}
 button,select,input,textarea{font:inherit}
-button,select,input{min-height:38px}
-.wrap{max-width:1160px;margin:0 auto;padding:0 16px 64px}
+button,select,input{min-height:36px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 16px 64px}
 
 /* Commercial SaaS App Shell: Left Sidebar (Desktop) + Bottom 5-Tab Bar (Mobile) */
 .app-shell{display:flex;min-height:100vh;width:100%}
-.sidebar{width:236px;flex:0 0 236px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--surface);border-right:1px solid var(--line);padding:14px 12px 24px;display:flex;flex-direction:column;gap:12px;z-index:45}
-.sb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.sidebar{width:244px;flex:0 0 244px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--surface);border-right:1px solid var(--line);padding:16px 12px 20px;display:flex;flex-direction:column;gap:12px;z-index:45}
+.sb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 12px;border-bottom:1px solid var(--line)}
 .brand-box{display:flex;align-items:center;gap:9px;cursor:pointer;min-width:0}
-.logo{height:38px;width:auto;object-fit:contain;display:block;background:transparent;border:none;border-radius:0;padding:0;flex:0 0 auto}
-html[data-theme="dark"] .logo,html[data-theme="dark"] footer img{filter:drop-shadow(0 0 4px rgba(255,235,210,.4))}
-.brand-name{font-weight:900;font-size:16px;color:var(--brown);letter-spacing:.2px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo{height:34px;width:auto;object-fit:contain;display:block;background:transparent;border:none;border-radius:0;padding:0;flex:0 0 auto}
+html[data-theme="dark"] .logo,html[data-theme="dark"] footer img{filter:drop-shadow(0 0 5px rgba(249,115,22,.35))}
+.brand-name{font-weight:900;font-size:15.5px;color:var(--brown);letter-spacing:-.2px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.icon-btn{border:1px solid var(--line);background:var(--surface2);color:var(--brown);border-radius:999px;padding:4px 10px;min-height:34px;cursor:pointer;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto}
-.icon-btn:hover{border-color:var(--orange)}
+.icon-btn{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:9px;padding:4px 8px;min-height:32px;cursor:pointer;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;transition:all .14s}
+.icon-btn:hover{border-color:var(--orange);color:var(--orange);background:var(--orange-soft)}
 
-.ws-nav{display:flex;flex-direction:column;gap:4px}
-.ws-btn{width:100%;padding:9px 12px;min-height:40px;display:flex;align-items:center;gap:8px;border-radius:10px;font-size:14px;font-weight:800;color:var(--brown);background:transparent;border:1px solid transparent;cursor:pointer;text-align:left;transition:all .14s}
-.ws-btn:hover{background:var(--surface2);border-color:var(--line)}
-.ws-btn[aria-selected="true"]{background:var(--brown);color:#fff;border-color:var(--brown)}
-html[data-theme="dark"] .ws-btn[aria-selected="true"]{background:var(--orange);color:#241305;border-color:var(--orange)}
-.ws-btn .ws-ico{font-size:15px;width:20px;text-align:center;flex:0 0 20px;display:inline-flex;align-items:center;justify-content:center}
-.ws-btn svg,.mb-btn svg,.icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.ws-group-label{font-size:11px;font-weight:700;color:var(--muted);padding:2px 10px 0;letter-spacing:.4px}
+.ws-nav{display:flex;flex-direction:column;gap:3px}
+.ws-btn{width:100%;padding:8px 11px;min-height:38px;display:flex;align-items:center;gap:9px;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--brown2);background:transparent;border:1px solid transparent;cursor:pointer;text-align:left;transition:all .14s}
+.ws-btn:hover{background:var(--surface2);color:var(--ink)}
+.ws-btn[aria-selected="true"]{background:var(--orange-soft);color:var(--orange);border-color:color-mix(in srgb,var(--orange) 26%,transparent);font-weight:800}
+html[data-theme="dark"] .ws-btn[aria-selected="true"]{background:var(--orange-soft);color:#fb923c;border-color:rgba(249,115,22,.35)}
+.ws-btn.ws-btn-quiet{font-size:13px;font-weight:600;color:var(--muted);min-height:35px;padding:7px 10px}
+.ws-btn.ws-btn-quiet:hover{color:var(--ink)}
+.ws-btn.ws-btn-quiet[aria-selected="true"]{color:var(--orange);font-weight:800}
+.ws-btn .ws-ico{font-size:15px;width:18px;text-align:center;flex:0 0 18px;display:inline-flex;align-items:center;justify-content:center}
+.ws-btn svg,.mb-btn svg,.icon-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 .sd-g,.sd-y,.sd-r,.sd-n{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .sd-g{background:var(--good)}
 .sd-y{background:var(--med)}
 .sd-r{background:var(--danger)}
 .sd-n{background:var(--muted);opacity:.65}
-.tab-badge{margin-left:auto;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--cta);color:var(--cta-ink);font-weight:900;line-height:1.45}
-.ws-btn[aria-selected="true"] .tab-badge{background:rgba(255,255,255,.25);color:#fff}
-html[data-theme="dark"] .ws-btn[aria-selected="true"] .tab-badge{background:rgba(0,0,0,.22);color:#241305}
+.tab-badge{margin-left:auto;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--orange);color:#fff;font-weight:800;line-height:1.45;font-variant-numeric:tabular-nums}
+.ws-btn[aria-selected="true"] .tab-badge{background:var(--orange);color:#fff}
+html[data-theme="dark"] .ws-btn[aria-selected="true"] .tab-badge{background:var(--orange);color:#0b1120}
 
-.sb-sub-wrap{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:4px}
+.sb-sub-wrap{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:3px}
 .sb-sub-wrap[hidden]{display:none!important}
-.sb-sub-title{font-size:11.5px;font-weight:800;color:var(--muted);padding:0 8px 4px;letter-spacing:.3px}
-.sub-tool-btn{width:100%;padding:8px 10px 8px 14px;min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:6px;border-radius:9px;font-size:13px;font-weight:700;color:var(--ink);background:transparent;border:1px solid transparent;cursor:pointer;text-align:left;transition:all .12s}
-.sub-tool-btn:hover{background:var(--surface2)}
-.sub-tool-btn.active{background:var(--orange-soft);color:var(--high);border-color:color-mix(in srgb,var(--orange) 35%,transparent);font-weight:800}
-.sb-ref-label{font-size:11px;font-weight:700;color:var(--muted);padding:10px 8px 2px;margin-top:6px;border-top:1px dashed var(--line);letter-spacing:.3px}
+.sb-sub-title{font-size:11px;font-weight:700;color:var(--muted);padding:0 10px 4px;letter-spacing:.35px}
+.sub-tool-btn{width:100%;padding:7px 10px 7px 12px;min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:6px;border-radius:8px;font-size:13px;font-weight:600;color:var(--brown2);background:transparent;border:1px solid transparent;cursor:pointer;text-align:left;transition:all .12s;text-decoration:none}
+.sub-tool-btn:hover{background:var(--surface2);color:var(--ink)}
+.sub-tool-btn.active{background:var(--orange-soft);color:var(--orange);border-color:color-mix(in srgb,var(--orange) 26%,transparent);font-weight:800}
+.sb-ref-label{font-size:11px;font-weight:700;color:var(--muted);padding:10px 10px 2px;margin-top:6px;border-top:1px dashed var(--line);letter-spacing:.3px}
 .sub-tool-btn.is-ref{color:var(--muted);font-weight:600;font-size:12.5px}
-.sub-tool-btn.is-ref.active{color:var(--high);font-weight:700}
+.sub-tool-btn.is-ref.active{color:var(--orange);font-weight:700}
 .m-sub-btn.is-ref{opacity:.82}
 
-.main-stage{flex:1;min-width:0;max-width:1160px;margin:0 auto;padding:18px 24px 64px;width:100%}
+.main-stage{flex:1;min-width:0;max-width:1360px;margin:0 auto;padding:18px 26px 64px;width:100%}
 .mobile-subbar{display:none}
 .mobile-bottom-nav{display:none}
 
@@ -97,18 +103,19 @@ html[data-theme="dark"] .ws-btn[aria-selected="true"] .tab-badge{background:rgba
 .main-stage section.block.fg-active,.main-stage .market-top-wrap.fg-active{display:block!important;animation:fadeIn .16s ease}
 @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 
-.inner-tool-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.inner-tool-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px;padding:6px 8px;background:var(--surface);border:1px solid var(--line);border-radius:11px}
 .inner-tool-bar[hidden]{display:none!important}
-.inner-tool-btn{padding:6px 12px;min-height:34px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--brown);font-size:12.5px;font-weight:700;cursor:pointer;transition:all .12s}
-.inner-tool-btn.active{background:var(--brown);color:#fff;border-color:var(--brown)}
-html[data-theme="dark"] .inner-tool-btn.active{background:var(--orange);color:#241305;border-color:var(--orange)}
+.inner-tool-btn{padding:6px 12px;min-height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;transition:all .12s}
+.inner-tool-btn:hover{background:var(--surface2);color:var(--ink)}
+.inner-tool-btn.active{background:var(--orange-soft);color:var(--orange);border-color:color-mix(in srgb,var(--orange) 26%,transparent)}
+html[data-theme="dark"] .inner-tool-btn.active{background:var(--orange-soft);color:#fb923c;border-color:rgba(249,115,22,.35)}
 
 /* Today's Workspace Home */
-.home-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.home-head h1{font-family:var(--serif);font-size:clamp(22px,3vw,30px);margin:0;color:var(--brown);font-weight:900;line-height:1.2}
-.home-head .sub-line{font-size:13px;color:var(--muted);margin-top:2px}
+.home-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.home-head h1{font-family:var(--serif);font-size:clamp(21px,2.5vw,26px);margin:0;color:var(--brown);font-weight:900;line-height:1.25;letter-spacing:-.3px}
+.home-head .sub-line{font-size:13px;color:var(--muted);margin-top:3px}
 .home-ctas{display:flex;gap:8px;flex-wrap:wrap}
-.home-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin-top:14px}
+.home-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:14px}
 @media(max-width:920px){.home-grid{grid-template-columns:1fr}}
 .due-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .due-item:first-child{border-top:none;padding-top:2px}
@@ -215,12 +222,12 @@ a.pill.primary[target="_blank"]:hover{filter:none;background:color-mix(in srgb,v
 /* Table */
 .table-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
-thead th{background:var(--brown);color:#fff;text-align:left;padding:10px;font-size:12.5px;white-space:nowrap;user-select:none}
+thead th{background:var(--surface2);color:var(--muted);border-bottom:1px solid var(--line);text-align:left;padding:10px 11px;font-size:12px;font-weight:800;white-space:nowrap;user-select:none}
 thead th[data-sort],thead th[data-mxsort]{cursor:pointer}
-thead th[data-sort]:hover,thead th[data-mxsort]:hover{filter:brightness(1.12)}
-html[data-theme="dark"] thead th{background:#3a2412;color:#ffd9ad}
+thead th[data-sort]:hover,thead th[data-mxsort]:hover{color:var(--ink)}
+html[data-theme="dark"] thead th{background:#1e293b;color:#cbd5e1;border-bottom-color:#334155}
 thead th .arr{opacity:.75;font-size:10px}
-tbody td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:top}
+tbody td{padding:9px 11px;border-top:1px solid var(--line);vertical-align:top}
 tbody tr.country-row{cursor:pointer}
 tbody tr.country-row:hover{background:var(--surface2)}
 .cname{font-weight:900;font-size:14px;color:var(--brown)}
@@ -465,23 +472,27 @@ tbody tr:hover td{transition:background .12s}
   thead th{background:#eee!important;color:#000!important}
 }
 
-.v2-topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);max-width:100%}
-.v2-qsearch-wrap{position:relative;flex:1 1 210px;min-width:170px;max-width:360px;margin-left:auto}
+.v2-topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);max-width:100%}
+#globalProdProfileHint{display:none!important}
+.fg-ghost-pill{border-color:transparent!important;background:transparent!important;color:var(--muted)!important;font-weight:600!important}
+.fg-ghost-pill:hover{background:var(--surface2)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.v2-qsearch-wrap{position:relative;flex:1 1 200px;min-width:160px;max-width:340px;margin-left:auto}
 .v2-qsearch-inp{width:100%;min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px}
-.v2-qsearch-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:90;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 26px rgba(35,20,5,.16);max-height:290px;overflow-y:auto;padding:4px}
+.v2-qsearch-inp:focus{background:var(--surface);border-color:var(--orange)}
+.v2-qsearch-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:90;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,.14);max-height:290px;overflow-y:auto;padding:4px}
 .v2-qsearch-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:7px 9px;border-radius:7px;font-size:12.5px;cursor:pointer}
-.v2-qsearch-item:hover,.v2-qsearch-item.active{background:var(--orange-soft);color:var(--brown)}
-.v2-active-client{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:7px 12px;border:1px solid color-mix(in srgb,var(--orange) 45%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--orange-soft) 55%,var(--surface));font-size:12.5px;max-width:100%}
-.v2-guard-bar{padding:8px 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font-size:12px;line-height:1.5;margin-bottom:10px;max-width:100%}
-.v2-guard-bar.lv-green{border-left:4px solid #16a34a}
-.v2-guard-bar.lv-yellow{border-left:4px solid #d97706}
-.v2-guard-bar.lv-red{border-left:4px solid var(--danger);background:color-mix(in srgb,var(--danger) 6%,var(--surface2))}
-details.adv-drawer{margin-top:10px;border:1px dashed var(--line);border-radius:10px;background:var(--surface2);padding:0}
-details.adv-drawer>summary{list-style:none;cursor:pointer;padding:8px 12px;font-size:12.5px;font-weight:800;color:var(--brown);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;user-select:none}
+.v2-qsearch-item:hover,.v2-qsearch-item.active{background:var(--orange-soft);color:var(--orange)}
+.v2-active-client{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--orange) 40%,var(--line));border-radius:11px;background:color-mix(in srgb,var(--orange-soft) 70%,var(--surface));font-size:12.5px;max-width:100%}
+.v2-guard-bar{padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:12.5px;line-height:1.55;margin-bottom:12px;max-width:100%}
+.v2-guard-bar.lv-green{border-left:4px solid var(--good)}
+.v2-guard-bar.lv-yellow{border-left:4px solid #f59e0b}
+.v2-guard-bar.lv-red{border-left:4px solid var(--danger);background:var(--danger-bg)}
+details.adv-drawer{margin-top:12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);padding:0}
+details.adv-drawer>summary{list-style:none;cursor:pointer;padding:10px 14px;font-size:13px;font-weight:700;color:var(--brown);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;user-select:none}
 details.adv-drawer>summary::-webkit-details-marker{display:none}
 details.adv-drawer>summary::before{content:"▸ ";color:var(--orange);font-weight:900}
 details.adv-drawer[open]>summary::before{content:"▾ "}
-details.adv-drawer>.adv-body{padding:8px 12px 12px;border-top:1px dashed var(--line)}
+details.adv-drawer>.adv-body{padding:10px 14px 14px;border-top:1px solid var(--line)}
 .v2-email-split{display:grid;grid-template-columns:1fr;gap:14px}
 @media(min-width:1120px){
   .v2-email-split{grid-template-columns:minmax(0,0.96fr) minmax(0,1.04fr);align-items:start}
@@ -493,14 +504,14 @@ details.adv-drawer>.adv-body{padding:8px 12px 12px;border-top:1px dashed var(--l
   .v2-crm-split.has-detail #crmDetailPanel{margin-top:0!important;position:sticky;top:12px;max-height:calc(100vh - 28px);overflow-y:auto}
 }
 .v2-step-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface2);border:1px solid var(--line)}
-.v2-step-tag{font-size:11.5px;font-weight:800;color:var(--brown);background:var(--orange-soft);padding:2px 8px;border-radius:999px}
+.v2-step-tag{font-size:11.5px;font-weight:800;color:var(--orange);background:var(--orange-soft);padding:2px 8px;border-radius:999px}
 
 /* ===== V2.1 M1: Multi-City Chips, Mobile Map Cards, Radar Deep-Link, FX Pill & Feedback Modal ===== */
 .ms-city-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;max-width:100%}
 .ms-city-chip{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;min-height:28px;transition:background .12s,border-color .12s}
-.ms-city-chip:hover,.ms-city-chip.active{background:var(--orange-soft);border-color:var(--orange);color:var(--brown)}
+.ms-city-chip:hover,.ms-city-chip.active{background:var(--orange-soft);border-color:var(--orange);color:var(--orange)}
 .ms-card-list{display:none;flex-direction:column;gap:10px;max-width:100%}
-.ms-card{padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);box-shadow:0 2px 8px rgba(35,20,5,.05);max-width:100%;overflow-wrap:anywhere}
+.ms-card{padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);box-shadow:0 2px 8px rgba(15,23,42,.04);max-width:100%;overflow-wrap:anywhere}
 .ms-card.is-suspect{opacity:.82;border-style:dashed;border-color:var(--med)}
 .ms-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ms-card-title{font-size:14.5px;font-weight:800;color:var(--brown);line-height:1.35}
@@ -518,17 +529,92 @@ details.adv-drawer>.adv-body{padding:8px 12px 12px;border-top:1px dashed var(--l
 .fx-src-pill.live{background:color-mix(in srgb,#16a34a 14%,var(--surface));border-color:#16a34a;color:#15803d}
 html[data-theme="dark"] .fx-src-pill.live{color:#86efac}
 .fx-src-pill.warn{background:color-mix(in srgb,var(--med) 16%,var(--surface));border-color:var(--med);color:var(--brown)}
-.fg-modal-backdrop{position:fixed;inset:0;z-index:260;background:rgba(20,14,8,.52);display:flex;align-items:center;justify-content:center;padding:14px}
+.fg-modal-backdrop{position:fixed;inset:0;z-index:260;background:rgba(15,23,42,.52);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:14px}
 .fg-modal-backdrop[hidden]{display:none!important}
-.fg-modal-dialog{width:100%;max-width:560px;max-height:90vh;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 46px rgba(0,0,0,.28);padding:16px}
+.fg-modal-dialog{width:100%;max-width:560px;max-height:90vh;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 46px rgba(15,23,42,.26);padding:18px}
 .fg-modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .fg-modal-head h3{margin:0;font-size:16px;color:var(--brown)}
 .fb-ctx-box{font-size:12px;line-height:1.55;background:var(--surface2);border:1px dashed var(--line);border-radius:9px;padding:8px 10px;color:var(--muted);white-space:pre-wrap;word-break:break-word;margin-top:8px}
 .fb-log-list{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:170px;overflow-y:auto}
 .fb-log-item{font-size:12px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);line-height:1.45}
 
+/* ===== V5.1 Modern SaaS Master-Detail Social Inbox & Full-Page AI Ops Console ===== */
+.fg-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.fg-page-head>div:first-child{flex:1 1 420px;min-width:0}
+.fg-page-head h1{margin:0;font-size:clamp(20px,2.4vw,25px);font-weight:900;color:var(--brown);letter-spacing:-.3px;line-height:1.25}
+.fg-page-head .sub-line{font-size:13px;color:var(--muted);margin-top:3px;max-width:740px}
+.fg-kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px}
+.fg-kpi-card{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:11px 13px;box-shadow:var(--shadow);min-width:0}
+.fg-kpi-card .k{font-size:11.5px;color:var(--muted);font-weight:700}
+.fg-kpi-card .v{font-size:21px;font-weight:900;color:var(--brown);line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}
+.fg-kpi-card .v.hi{color:var(--orange)}
+.fg-kpi-card .v.ok{color:var(--good)}
+.fg-kpi-card .d{font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.fg-inbox-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;box-shadow:var(--shadow);max-width:100%}
+.fg-inbox-toolbar input[type="text"],.fg-inbox-toolbar select{min-height:34px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:13px;max-width:100%}
+.fg-inbox-toolbar input[type="text"]:focus,.fg-inbox-toolbar select:focus{background:var(--surface);border-color:var(--orange)}
+.fg-seg-group{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px;flex-wrap:wrap;max-width:100%}
+.fg-seg-btn{border:none;background:transparent;color:var(--muted);padding:5px 11px;min-height:30px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;transition:all .12s;white-space:nowrap}
+.fg-seg-btn:hover{color:var(--ink)}
+.fg-seg-btn.active{background:var(--surface);color:var(--orange);box-shadow:0 1px 2px rgba(15,23,42,.08);font-weight:800}
+
+.fg-inbox-split{display:grid;grid-template-columns:minmax(310px,0.92fr) minmax(0,1.28fr);gap:16px;align-items:start;max-width:100%}
+.fg-inbox-list-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;min-width:0}
+.fg-inbox-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface2);font-size:12px;color:var(--muted);font-weight:700}
+.fg-inbox-rows{max-height:calc(100vh - 250px);min-height:340px;overflow-y:auto}
+.fg-inbox-row{padding:12px 14px;border-bottom:1px solid var(--line);border-left:3px solid transparent;cursor:pointer;transition:background .12s,border-color .12s;min-width:0;overflow-wrap:anywhere}
+.fg-inbox-row:last-child{border-bottom:none}
+.fg-inbox-row:hover{background:var(--surface2)}
+.fg-inbox-row.active{background:var(--orange-soft);border-left-color:var(--orange)}
+.fg-inbox-row-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);margin-bottom:5px;flex-wrap:wrap}
+.fg-grade-dot{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:6px;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+.fg-grade-dot.grade-A{background:var(--orange);color:#fff}
+.fg-grade-dot.grade-B{background:var(--med-bg);color:var(--med)}
+.fg-grade-dot.grade-C{background:var(--low-bg);color:var(--low)}
+.fg-inbox-row-title{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px}
+.fg-inbox-row-foot{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.fg-chip-soft{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:6px;background:var(--surface2);border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--brown2);max-width:100%;flex-wrap:wrap;overflow-wrap:anywhere}
+.fg-chip-soft.ok{background:var(--good-bg);border-color:color-mix(in srgb,var(--good) 28%,transparent);color:var(--good)}
+.fg-chip-soft.hi{background:var(--high-bg);border-color:color-mix(in srgb,var(--orange) 28%,transparent);color:var(--high)}
+
+.fg-inbox-detail{position:sticky;top:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);min-width:0;overflow-wrap:anywhere}
+.fg-detail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.fg-detail-buyer{font-size:17px;font-weight:900;color:var(--brown);line-height:1.3}
+.fg-detail-sub{font-size:12.5px;color:var(--muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fg-detail-cta-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.fg-detail-cta-row .pill.primary{padding:8px 16px;font-size:13.5px;border-radius:10px}
+.fg-detail-box{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:12px;min-width:0;overflow-wrap:anywhere}
+.fg-detail-box-lbl{font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fg-detail-triage{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line);margin-top:4px}
+.fg-mobile-back-list{display:none}
+
+.fg-home-social-item{display:flex;flex-direction:column;gap:4px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;transition:opacity .12s;min-width:0;overflow-wrap:anywhere}
+.fg-home-social-item:first-child{border-top:none;padding-top:2px}
+.fg-home-social-item:hover{opacity:.82}
+
+.fg-aiops-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;box-shadow:var(--shadow);max-width:100%}
+.fg-aiops-tab{border:1px solid transparent;background:transparent;color:var(--muted);padding:8px 15px;min-height:38px;border-radius:9px;font-size:13.5px;font-weight:700;cursor:pointer;transition:all .14s}
+.fg-aiops-tab:hover{background:var(--surface2);color:var(--ink)}
+.fg-aiops-tab.active{background:var(--orange-soft);color:var(--orange);border-color:color-mix(in srgb,var(--orange) 30%,transparent);font-weight:800}
+.fg-aiops-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start;max-width:100%}
+.fg-aiops-grid>*,.fg-aiops-grid .card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+
+@media(max-width:960px){
+  .fg-inbox-split{grid-template-columns:minmax(0,1fr);gap:12px}
+  .fg-inbox-rows{max-height:420px;min-height:0}
+  .fg-inbox-detail{position:static;padding:14px}
+  .fg-mobile-back-list{display:inline-flex!important}
+  .fg-aiops-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .fg-inbox-toolbar{padding:8px 10px;gap:6px}
+  .fg-aiops-tab{padding:6px 10px;font-size:12.5px;min-height:34px}
+  .fg-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 footer{margin-top:32px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-footer img{height:38px;width:auto;object-fit:contain;display:block;background:transparent;border:none;border-radius:0;padding:0}
+footer img{height:36px;width:auto;object-fit:contain;display:block;background:transparent;border:none;border-radius:0;padding:0}
 
 @media print{
   .sidebar,.mobile-subbar,.mobile-bottom-nav,.inner-tool-bar,.preset-bar,.controls,.pills,.icon-btn,.toast,.back-top,.v2-topbar,.v2-active-client,.fg-modal-backdrop{display:none!important}
@@ -551,12 +637,14 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
       <button class="icon-btn" id="themeBtn" type="button" title="切换深色/浅色主题" aria-label="切换深色/浅色主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg></button>
     </div>
 
-    <nav class="ws-nav" role="tablist" aria-label="五大工作区">
-      <button class="ws-btn" role="tab" data-ws="home" aria-selected="true"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>今日工作台</span></button>
-      <button class="ws-btn" role="tab" data-ws="find" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>找客户</span></button>
-      <button class="ws-btn" role="tab" data-ws="clients" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>客户跟进</span><span class="tab-badge" id="followBadge" hidden>0</span></button>
+    <div class="ws-group-label">日常核心工作流</div>
+    <nav class="ws-nav" role="tablist" aria-label="核心工作区">
+      <button class="ws-btn" role="tab" data-ws="home" aria-selected="true"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>今日作战台</span></button>
+      <button class="ws-btn" role="tab" data-ws="social" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.5 3.5-2.5 5.5-2.5 9 0 1.8 1.2 3 2.5 3s2.5-1.2 2.5-3c0-1.2-.5-2.2-1-3 2.8 1.3 4.5 4.2 4.5 7.2A6 6 0 0 1 6 15.2C6 10.5 9.5 7 12 2z"/></svg></span><span>社媒热盘</span><span class="tab-badge" id="socialHotBadge" hidden>0</span></button>
+      <button class="ws-btn" role="tab" data-ws="find" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>主动拓客</span></button>
+      <button class="ws-btn" role="tab" data-ws="clients" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>客户公海</span><span class="tab-badge" id="followBadge" hidden>0</span></button>
       <button class="ws-btn" role="tab" data-ws="quote" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8"/></svg></span><span>报价与出运</span></button>
-      <button class="ws-btn" role="tab" data-ws="market" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18z"/></svg></span><span>市场资料</span></button>
+      <button class="ws-btn" role="tab" data-ws="aiops" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 0-4 4v1a3 3 0 0 0-2 5.2A3.5 3.5 0 0 0 8 18h1v3h6v-3h1a3.5 3.5 0 0 0 2-5.8A3 3 0 0 0 16 7V6a4 4 0 0 0-4-4z"/></svg></span><span>复盘与 AI 进化</span></button>
     </nav>
 
     <div class="sb-sub-wrap" id="sidebarSubWrap" hidden>
@@ -565,7 +653,8 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
     </div>
 
     <div class="sb-sub-wrap" style="margin-top:auto">
-      <div class="sb-sub-title">对外入口与 V3 协作</div>
+      <div class="sb-sub-title">资料库与对外入口</div>
+      <button class="ws-btn ws-btn-quiet" role="tab" data-ws="market" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18z"/></svg></span><span>146国市场资料库</span></button>
       <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方产品询价页 (RFQ)</a>
       <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 合作与加入入口 (Join)</a>
     </div>
@@ -576,10 +665,10 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
   <main class="main-stage" id="mainStage">
     <div class="storage-warn-banner" id="storageWarnBanner" hidden></div>
     <div id="globalProdProfileBar" class="v2-topbar">
-      <label for="globalProdProfile" style="font-size:12.5px;font-weight:800;color:var(--brown);white-space:nowrap">🎯 主推品类：</label>
+      <label for="globalProdProfile" style="font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap">🎯 品类：</label>
       <select id="globalProdProfile" style="min-height:32px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;font-weight:700;max-width:100%">
         <option value="all">全品类工业打包（默认）</option>
-        <option value="valve_pump">阀门 · 水泵 · 管道法兰</option>
+        <option value="valve_pump">阀门 · PE管道 · 水泵法兰（主推）</option>
         <option value="steel_fastener">钢结构 · 紧固件 · 五金</option>
         <option value="cable_power">电力电缆 · 变压器 · 配电</option>
         <option value="machinery">空压机 · 电机 · 通用机械</option>
@@ -587,10 +676,10 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
         <option value="agri">农业机械 · 光伏/柴油灌溉</option>
       </select>
       <span class="src-ok" id="globalProdProfileHint" style="white-space:normal">自动同步搜客/洗名单/写信/报价品名</span>
-      <button type="button" class="pill" id="btnPinCurrentTool" title="收藏/取消收藏当前工具到首页常用栏" style="min-height:30px;padding:2px 9px;font-size:12px" hidden>☆ 收藏工具</button>
-      <button type="button" class="pill" id="btnOpenFeedback" title="遇到报错、卡顿、步骤繁琐或数据有误？点此反馈建议（自动脱敏不含客户明细）" style="min-height:30px;padding:2px 9px;font-size:12px">💬 反馈</button>
-      <button type="button" class="pill" id="btnOpenV3Hub" title="社媒需求发现（FB/IG/LI）、来源比较、今日行动待办与伙伴协作中心" style="min-height:30px;padding:2px 9px;font-size:12px">🤝 获客与伙伴</button>
-      <button type="button" class="pill" id="btnCloudAuth" title="团队成员独立账号登录 / 云端公海同步与设备安全" style="min-height:30px;padding:2px 9px;font-size:12px">🔒 成员登录</button>
+      <button type="button" class="pill fg-ghost-pill" id="btnPinCurrentTool" title="收藏/取消收藏当前工具到首页常用栏" style="min-height:30px;padding:2px 9px;font-size:12px" hidden>☆ 收藏工具</button>
+      <button type="button" class="pill fg-ghost-pill" id="btnOpenFeedback" title="遇到报错、卡顿、步骤繁琐或数据有误？点此反馈建议（自动脱敏不含客户明细）" style="min-height:30px;padding:2px 9px;font-size:12px">💬 反馈</button>
+      <button type="button" class="pill fg-ghost-pill" id="btnOpenV3Hub" title="社媒需求发现（FB/IG/LI）、来源比较、今日行动待办与伙伴协作中心" style="min-height:30px;padding:2px 9px;font-size:12px">🤝 伙伴中心</button>
+      <button type="button" class="pill" id="btnCloudAuth" title="团队成员独立账号登录 / 云端公海同步与设备安全" style="min-height:30px;padding:2px 10px;font-size:12px">🔒 成员登录</button>
       <div class="v2-qsearch-wrap" id="globalQuickSearchWrap">
         <input type="search" id="globalQuickSearch" class="v2-qsearch-inp" placeholder="🔍 速达功能 / 国家 / 客户 (Ctrl+K)" autocomplete="off" aria-label="全局快捷搜索功能、国家或客户">
         <div id="globalQuickDrop" class="v2-qsearch-drop" hidden></div>
@@ -610,16 +699,17 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
 
     <div class="inner-tool-bar" id="innerToolBar" hidden></div>
 
-    <!-- ==================== WORKSPACE 1: 今日工作台 ==================== -->
+    <!-- ==================== WORKSPACE 1: 今日作战台 ==================== -->
     <section class="block fg-active" id="home-workspace">
       <div class="home-head">
         <div>
-          <h1>今日工作台</h1>
-          <div class="sub-line" id="homeDateSub">打开先看今天要联系谁、现在哪些国家正在上班、近期有哪些大假与标讯。</div>
+          <h1>今日作战台</h1>
+          <div class="sub-line" id="homeDateSub">先清 7 天内社媒热盘与今日到期客户，再跟进刚中标总包商机。</div>
         </div>
         <div class="home-ctas">
-          <button class="pill primary" id="homeBtnAddClient" type="button">＋ 新增客户</button>
-          <button class="pill" id="homeBtnFind" type="button">去找客户</button>
+          <button class="pill primary" id="homeBtnSocial" type="button">🔥 处理社媒热盘</button>
+          <button class="pill" id="homeBtnAddClient" type="button">＋ 新增客户</button>
+          <button class="pill" id="homeBtnFind" type="button">主动拓客</button>
           <button class="pill" id="homeBtnQuote" type="button">去做报价</button>
         </div>
       </div>
@@ -650,22 +740,11 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
         </div>
 
         <div class="card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
-            <h3 style="margin:0">常用收藏 &amp; 最近使用</h3>
-            <span class="src-ok">点顶部「☆ 收藏工具」可固定</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <h3 style="margin:0">🔥 7 天内社媒热盘速览</h3>
+            <button class="pill" type="button" data-home-jump="social-inbox-page" style="min-height:28px;padding:2px 9px;font-size:12px">进入热盘收件箱 →</button>
           </div>
-          <div class="recent-chips" id="homeRecentTools"></div>
-          <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)">
-            <div style="font-size:12.5px;font-weight:700;color:var(--brown);margin-bottom:6px">高频业务快捷直达</div>
-            <div class="pills" style="margin-top:0">
-              <button class="pill" type="button" data-home-jump="map-scraper">地图找客户</button>
-              <button class="pill" type="button" data-home-jump="lead-finder">搜索找客户</button>
-              <button class="pill" type="button" data-home-jump="csv-workbench">导入与洗名单</button>
-              <button class="pill" type="button" data-home-jump="email-gen">写开发信</button>
-              <button class="pill" type="button" data-home-jump="duediligence">客户背调</button>
-              <button class="pill" type="button" data-home-jump="market-table">国家速查（146 国）</button>
-            </div>
-          </div>
+          <div id="homeSocialPreview" style="font-size:13px;color:var(--muted)">登录成员账号后自动展示最新高意向阀门 / PE管道及工业品询盘。</div>
         </div>
       </div>
 
@@ -677,9 +756,33 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
         <div class="radar-feed-grid" id="homeRadarGrid" style="margin-top:8px"></div>
       </div>
 
-      <details class="adv-drawer" id="homeWeeklyFunnelCard" style="margin-top:14px" open>
+      <details class="adv-drawer" id="homeShortcutsDrawer" style="margin-top:12px">
         <summary>
-          <span>📊 本地获客转化漏斗（近 7 天实战复盘 · 点击可收起）</span>
+          <span>⭐ 常用收藏工具 &amp; 高频直达入口（点击展开）</span>
+          <span class="src-ok">含 146 国市场资料库与 AI 进化中心</span>
+        </summary>
+        <div class="adv-body">
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">收藏 &amp; 最近使用</div>
+          <div class="recent-chips" id="homeRecentTools" style="margin-top:0"></div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
+            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">高频业务快捷直达</div>
+            <div class="pills" style="margin-top:0">
+              <button class="pill" type="button" data-home-jump="social-inbox-page">🔥 社媒热盘收件箱</button>
+              <button class="pill" type="button" data-home-jump="ai-ops-page">🧠 AI 自进化与 ROI 复盘</button>
+              <button class="pill" type="button" data-home-jump="map-scraper">地图找客户</button>
+              <button class="pill" type="button" data-home-jump="lead-finder">搜索找客户</button>
+              <button class="pill" type="button" data-home-jump="csv-workbench">导入与洗名单</button>
+              <button class="pill" type="button" data-home-jump="email-gen">写开发信</button>
+              <button class="pill" type="button" data-home-jump="duediligence">客户背调</button>
+              <button class="pill" type="button" data-home-jump="market-table">🌍 国家速查（146 国）</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="adv-drawer" id="homeWeeklyFunnelCard" style="margin-top:10px">
+        <summary>
+          <span>📊 本地获客转化漏斗（近 7 天实战复盘 · 点击展开）</span>
           <span class="src-ok">真实 IndexedDB 统计 · 零虚假追踪</span>
         </summary>
         <div class="adv-body">
@@ -691,15 +794,45 @@ footer img{height:38px;width:auto;object-fit:contain;display:block;background:tr
         </div>
       </details>
 
-      <details class="method-note" style="margin-top:12px">
+      <details class="method-note" style="margin-top:10px">
         <summary>新同事 30 秒上手说明（点击展开）</summary>
         <ul>
-          <li><b>找客户：</b>先在「今日商机情报」看世行刚中标总包商和在投招标，或用「地图找客户」「搜索找客户」挖买家。</li>
-          <li><b>客户跟进：</b>支持粘贴客户签名档一键建档；宽屏左列表右详情连续跟进，系统自动按目的国真实工作周排期。</li>
-          <li><b>写信与防呆：</b>自动提示对方当前是否上班/斋月/节假、换算北京时间定时发送，并提示目的国 50/60Hz 电压与管道标准。</li>
-          <li><b>报价与出运：</b>默认仅需填 4 个核心数即可出价，高级税费参数按需展开；发货前用「6 步合规自查」留痕。</li>
+          <li><b>社媒热盘：</b>系统每 6 小时自动截流 7 天内海外社媒询价评论并翻译成中文，左列表右详情一键直聊 WhatsApp 或认领进公海。</li>
+          <li><b>主动拓客：</b>先在「今日商机情报」看世行刚中标总包商和在投招标，或用「地图找客户」「搜索找客户」挖买家。</li>
+          <li><b>客户公海：</b>支持粘贴客户签名档一键建档；宽屏左列表右详情连续跟进，系统自动按目的国真实工作周排期。</li>
+          <li><b>复盘与 AI 进化：</b>业务员每次点「有效 / 同行 / 零售」都会自动训练 Bandit 词库与去噪黑名单，越跑越准。</li>
         </ul>
       </details>
+    </section>
+
+    <!-- ==================== WORKSPACE 2: 社媒热盘收件箱 (V5.1 Full-Page Master-Detail) ==================== -->
+    <section class="block" id="social-inbox-page">
+      <div class="fg-page-head">
+        <div>
+          <h1>🔥 社媒热盘收件箱</h1>
+          <div class="sub-line">每 6 小时自动截流 7 天内 YouTube / TikTok / Facebook / Instagram 询价评论（阀门/PE管道优先），左侧快筛、右侧一键认领或母语直聊，键盘 <kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">J</kbd>/<kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">K</kbd> 切换。</div>
+        </div>
+        <div class="home-ctas">
+          <button type="button" class="pill" data-home-jump="ai-ops-page">🧠 AI 进化与设置 →</button>
+          <button type="button" class="pill" data-home-jump="client-list">👥 客户公海 →</button>
+        </div>
+      </div>
+      <div id="fgSocialInboxHost"></div>
+    </section>
+
+    <!-- ==================== WORKSPACE 6: 复盘与 AI 获客进化中心 (V5.1 Full-Page Console) ==================== -->
+    <section class="block" id="ai-ops-page">
+      <div class="fg-page-head">
+        <div>
+          <h1>🧠 复盘与 AI 获客进化中心</h1>
+          <div class="sub-line">80% 奖励高产词 + 20% 探索新词（阀门/PE管道 ≥ 75% 锚点）· 多平台/25 语种 ROI 复盘 · T1 国家调度、月度预算熔断与竞品盯防。</div>
+        </div>
+        <div class="home-ctas">
+          <button type="button" class="pill primary" data-home-jump="social-inbox-page">🔥 返回社媒热盘</button>
+          <button type="button" class="pill" data-home-jump="market-table">🌍 146国市场资料库</button>
+        </div>
+      </div>
+      <div id="fgAiOpsHost"></div>
     </section>
 
 <!-- ==================== 市场资料：146 国市场总表 ==================== -->
@@ -2687,17 +2820,17 @@ Best regards,
 
 <footer>
   <img class="js-logo" src="favicon.png?v=3" alt="FriesGo Global">
-  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
+  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">v5.1 · Cloud Schema v11</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
 </footer>
   </main>
 </div>
 
 <nav class="mobile-bottom-nav" aria-label="手机底部主菜单">
   <button class="mb-btn" type="button" data-ws="home" aria-selected="true"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>工作台</span></button>
+  <button class="mb-btn" type="button" data-ws="social" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.5 3.5-2.5 5.5-2.5 9 0 1.8 1.2 3 2.5 3s2.5-1.2 2.5-3c0-1.2-.5-2.2-1-3 2.8 1.3 4.5 4.2 4.5 7.2A6 6 0 0 1 6 15.2C6 10.5 9.5 7 12 2z"/></svg></span><span>热盘</span><span class="mb-badge" id="mobileSocialBadge" hidden>0</span></button>
   <button class="mb-btn" type="button" data-ws="find" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>找客户</span></button>
   <button class="mb-btn" type="button" data-ws="clients" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>跟进</span><span class="mb-badge" id="mobileFollowBadge" hidden>0</span></button>
   <button class="mb-btn" type="button" data-ws="quote" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8"/></svg></span><span>报价</span></button>
-  <button class="mb-btn" type="button" data-ws="market" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18z"/></svg></span><span>市场</span></button>
 </nav>
 
 <div id="feedbackModal" class="fg-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="fbModalTitle" hidden>
@@ -3877,17 +4010,24 @@ if(defOwnerEl){
   defOwnerEl.addEventListener("input", function(){ defaultOwner = this.value.trim(); saveOwnerOnly(); });
 }
 
-/* ===== 5-Workspace Streamlined Router & Single-Tool Focus View ===== */
+/* ===== V5.1 Streamlined Router & First-Class Social Inbox / AI Ops Workspaces ===== */
 var WORKSPACE_NAV = {
   home: {
-    label: "今日工作台",
+    label: "今日作战台",
     defaultTool: "home-workspace",
     tools: [
-      {id:"home-workspace", label:"今日工作台", sections:["home-workspace"]}
+      {id:"home-workspace", label:"今日作战台", sections:["home-workspace"]}
+    ]
+  },
+  social: {
+    label: "社媒热盘",
+    defaultTool: "social-inbox-page",
+    tools: [
+      {id:"social-inbox-page", label:"社媒热盘收件箱", sections:["social-inbox-page"]}
     ]
   },
   find: {
-    label: "找客户",
+    label: "主动拓客",
     defaultTool: "map-scraper",
     tools: [
       {id:"radar-live", label:"今日商机情报", sections:["radar-live"]},
@@ -3907,7 +4047,7 @@ var WORKSPACE_NAV = {
     ]
   },
   clients: {
-    label: "客户跟进",
+    label: "客户公海",
     defaultTool: "client-list",
     tools: [
       {id:"client-list", label:"客户列表与工作区", sections:["tools"]},
@@ -3933,8 +4073,15 @@ var WORKSPACE_NAV = {
       ]}
     ]
   },
+  aiops: {
+    label: "复盘与 AI 进化",
+    defaultTool: "ai-ops-page",
+    tools: [
+      {id:"ai-ops-page", label:"AI 自进化与 ROI 复盘", sections:["ai-ops-page"]}
+    ]
+  },
   market: {
-    label: "市场资料",
+    label: "146国市场资料库",
     defaultTool: "market-table",
     tools: [
       {id:"market-table", label:"国家速查（146 国）", sections:["panel-market","map"]},
@@ -3981,7 +4128,12 @@ var LEGACY_TAB_MAP = {
   home: "home-workspace",
   find: "map-scraper",
   clients: "client-list",
-  quote: "quote-calc"
+  quote: "quote-calc",
+  social: "social-inbox-page",
+  autosocial: "social-inbox-page",
+  aiops: "ai-ops-page",
+  evolution: "ai-ops-page",
+  roi: "ai-ops-page"
 };
 
 var currentWs = "home";
@@ -4094,6 +4246,25 @@ function navigateTo(target, opts){
   renderNavChrome();
   recordRecentTool(currentToolId);
   if(currentToolId === "home-workspace" && typeof renderHomeWorkspace === "function") renderHomeWorkspace();
+  if(currentToolId === "social-inbox-page"){
+    var shHost = document.getElementById("fgSocialInboxHost");
+    var mountSh = function(){
+      if(shHost && window.FG_AUTO_SOCIAL && typeof window.FG_AUTO_SOCIAL.renderPage === "function"){
+        window.FG_AUTO_SOCIAL.renderPage(shHost, opts);
+      }
+    };
+    if(window.FG_AUTO_SOCIAL) mountSh(); else setTimeout(mountSh, 60);
+  }
+  if(currentToolId === "ai-ops-page"){
+    var aoHost = document.getElementById("fgAiOpsHost");
+    var aoTab = opts.aiTab || opts.tab || (String(target || "").replace(/^#/, "") === "roi" ? "roi" : null);
+    var mountAo = function(){
+      if(aoHost && window.FG_AUTO_SOCIAL && typeof window.FG_AUTO_SOCIAL.renderAiOpsPage === "function"){
+        window.FG_AUTO_SOCIAL.renderAiOpsPage(aoHost, aoTab);
+      }
+    };
+    if(window.FG_AUTO_SOCIAL) mountAo(); else setTimeout(mountAo, 60);
+  }
 
   try { localStorage.setItem("friesgo_last_tool", currentInnerId || currentToolId); } catch(e){}
   if(!opts.skipHash){
@@ -4153,13 +4324,15 @@ function switchTab(tabName, skipScroll){
   var qsInp = document.getElementById("globalQuickSearch");
   var qsDrop = document.getElementById("globalQuickDrop");
   var TOOL_SEARCH_INDEX = [
-    { key:"home-workspace", label:"今日工作台", kw:"首页 待办 漏斗 节假 斋月 home" },
+    { key:"home-workspace", label:"今日作战台", kw:"首页 待办 漏斗 节假 斋月 home" },
+    { key:"social-inbox-page", label:"🔥 社媒热盘收件箱（7天自动截流）", kw:"社媒 热盘 youtube tiktok facebook instagram 询盘 截流 social 阀门 pe" },
+    { key:"ai-ops-page", label:"🧠 复盘与 AI 进化中心（Bandit / ROI / 竞品设置）", kw:"ai 进化 bandit roi 复盘 黑名单 竞品 预算 evolution 话术" },
     { key:"radar-live", label:"今日商机情报（中标总包/世行招标）", kw:"雷达 标讯 中标 世行 台风 商机 radar award" },
     { key:"map-scraper", label:"地图找客户（OSM / Google Maps）", kw:"地图 扫街 抓取 经销商 map" },
     { key:"lead-finder", label:"搜索找客户（Google / LinkedIn搜人）", kw:"谷歌 搜索 采购 负责人 搜客 dork linkedin" },
     { key:"csv-workbench", label:"导入与洗名单（提单清洗 / 验邮局MX）", kw:"导入 洗名单 csv 提单 货代 whatsapp mx" },
     { key:"email-tools", label:"猜邮箱与防进垃圾箱（SPF/DMARC）", kw:"猜邮箱 域名 spf dmarc 垃圾箱" },
-    { key:"client-list", label:"客户列表与统一工作区（CRM）", kw:"客户 跟进 档案 备份 回收站 crm" },
+    { key:"client-list", label:"客户列表与统一工作区（CRM）", kw:"客户 跟进 档案 备份 回收站 crm 公海" },
     { key:"email-gen", label:"写开发信（10语种 / WA / LinkedIn）", kw:"开发信 写信 邮件 whatsapp linkedin 破冰 定时" },
     { key:"duediligence", label:"客户背调（GLEIF法人 / 防钓鱼 / 制裁）", kw:"背调 风控 制裁 骗子 gleif ofac" },
     { key:"objections", label:"异议与救场话术库", kw:"嫌贵 砍价 moq 话术 异议" },
@@ -4361,6 +4534,8 @@ document.getElementById("brandHome").addEventListener("click", function(){ navig
 var btnJumpCmp = document.getElementById("btnJumpCompare");
 if(btnJumpCmp) btnJumpCmp.addEventListener("click", function(){ navigateTo("compare-panel"); });
 
+var hSoc = document.getElementById("homeBtnSocial");
+if(hSoc) hSoc.addEventListener("click", function(){ navigateTo("social-inbox-page"); });
 var hAdd = document.getElementById("homeBtnAddClient");
 if(hAdd) hAdd.addEventListener("click", function(){
   navigateTo("client-list");
@@ -4668,6 +4843,10 @@ function renderHomeWorkspace(){
             + '</div>';
         }).join("")
       + '</div>' + lossLine;
+  }
+  var spBox = document.getElementById("homeSocialPreview");
+  if(spBox && window.FG_AUTO_SOCIAL && typeof window.FG_AUTO_SOCIAL.renderHomePreview === "function"){
+    window.FG_AUTO_SOCIAL.renderHomePreview(spBox);
   }
 }
 window.renderHomeWorkspace = renderHomeWorkspace;

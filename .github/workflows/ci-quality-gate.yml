@@ -123,6 +123,9 @@ jobs:
       - name: Run V5.0 Self-Evolving Social Flywheel, Bandit Arms, Noise Shield & Weekly Evolution Gate
         run: node tests/v5-self-evolving-flywheel-verify.js
 
+      - name: Run V5.1 Modern SaaS UI/UX Redesign, Master-Detail Social Inbox & Full-Page AI Ops Browser Gate
+        run: node tests/v51-ui-redesign-verify.js
+
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js
 

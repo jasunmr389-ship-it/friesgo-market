@@ -698,9 +698,13 @@
       asBtn.type = "button";
       asBtn.id = "btnOpenAutoSocialPool";
       asBtn.className = "pill";
-      asBtn.textContent = "🤖 社媒全自动热盘";
+      asBtn.textContent = "🔥 社媒全自动热盘";
       asBtn.addEventListener("click", function () {
-        openIntelWarehouse("autosocial");
+        if (typeof w.navigateTo === "function") {
+          w.navigateTo("social-inbox-page");
+        } else {
+          openIntelWarehouse("autosocial");
+        }
       });
       btn.insertAdjacentElement("afterend", asBtn);
     }
@@ -718,15 +722,15 @@
       });
       cmpBtn.insertAdjacentElement("afterend", cBtn);
     }
-    // 3. Add 1-tap topbar shortcut right next to "🤝 获客与伙伴" so mobile & desktop users see it immediately on any tab
+    // 3. Add 1-tap quiet topbar shortcut right next to "🤝 伙伴中心"
     var v3HubBtn = d.getElementById("btnOpenV3Hub");
     if (v3HubBtn && !d.getElementById("btnTopOpenIntelWarehouse")) {
       var tBtn = d.createElement("button");
       tBtn.type = "button";
       tBtn.id = "btnTopOpenIntelWarehouse";
-      tBtn.className = "pill";
+      tBtn.className = "pill fg-ghost-pill";
       tBtn.style.cssText = "min-height:30px;padding:2px 9px;font-size:12px";
-      tBtn.title = "永久商机归档库、全球买家与设计院名录、国别社媒与社媒全自动热盘";
+      tBtn.title = "永久商机归档库、全球买家与设计院名录、国别社媒路由";
       tBtn.textContent = "🗄️ 商机总库";
       tBtn.addEventListener("click", function () {
         openIntelWarehouse("items");
@@ -743,17 +747,25 @@
         }
       });
     }
-    // 5. V4.0 PushPlus personal WeChat S-tier deep-link (?open=autosocial or ?open=roi)
+    // 5. V5.1 PushPlus personal WeChat S-tier deep-link (?open=autosocial or ?open=roi) -> full-page workspace!
     try {
       var sp = new URLSearchParams(w.location.search || "");
       if (sp.get("open") === "autosocial") {
         setTimeout(function () {
-          openIntelWarehouse("autosocial");
-        }, 250);
+          if (typeof w.navigateTo === "function") {
+            w.navigateTo("social-inbox-page");
+          } else {
+            openIntelWarehouse("autosocial");
+          }
+        }, 180);
       } else if (sp.get("open") === "roi") {
         setTimeout(function () {
-          openIntelWarehouse("roi");
-        }, 250);
+          if (typeof w.navigateTo === "function") {
+            w.navigateTo("ai-ops-page", { aiTab: "roi" });
+          } else {
+            openIntelWarehouse("roi");
+          }
+        }, 180);
       }
     } catch (e) {}
   }
