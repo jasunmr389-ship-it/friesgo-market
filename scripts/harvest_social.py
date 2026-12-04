@@ -1965,11 +1965,11 @@ def harvest_apify_platforms(
                     f"&q={urllib.parse.quote(fb_q)}&search_type=keyword_unordered"
                 )
                 ep_ads = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook_ads']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
-                # apify~facebook-ads-scraper expects `urls` (array of {url}) — sending `startUrls` caused HTTP 400 Bad Request
+                # apify~facebook-ads-scraper requires `startUrls` (array of {url}) + `resultsLimit`
                 _, ads = http_json(
                     ep_ads,
                     method="POST",
-                    payload={"urls": [{"url": ad_lib_url}], "count": 6},
+                    payload={"startUrls": [{"url": ad_lib_url}], "resultsLimit": 6},
                     timeout=85,
                 )
                 ad_targets = {}
