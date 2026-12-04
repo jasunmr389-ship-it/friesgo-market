@@ -867,6 +867,12 @@ finally:
   });
   assert.equal(qAfterReq.data.items[0].id, kzRow.id, "Requested refresh company must jump to head of queue");
 
+  // Regression check: GET /api/companies/:id must succeed cleanly (no ReferenceError) and expose aliases + dd_profile
+  const detailRes = await callApi(worker, env, "GET", `/api/companies/${kzRow.id}`, { token: adminTok });
+  assert.equal(detailRes.status, 200);
+  assert.ok(Array.isArray(detailRes.data.company.aliases));
+  assert.ok(detailRes.data.company.dd_profile.summary_zh.includes("阿斯塔纳"));
+
   // V6.5-3: Python scripts/enrich_company_profiles.py unit test (mocked Serper + Gemini + API apply)
   const pyV65 = execFileSync(
     "python3",

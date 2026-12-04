@@ -2389,7 +2389,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         ok: true,
         company: {
           ...comp,
-          aliases: safeJsonParse(r.aliases_json, []),
+          aliases: safeJsonParse(comp.aliases_json, []),
           dd: safeJsonParse(comp.dd_json, {}),
           dd_profile: safeJsonParse(comp.dd_json, {}),
           opt_out_meta: safeJsonParse(comp.opt_out_meta_json, {}),
