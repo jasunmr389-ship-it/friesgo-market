@@ -7,8 +7,8 @@
   "scopeInd": "HS84+85 剔除 8471 8473 8517 8518 8519 8521 8525 8528 8542",
   "scopeSteel": "HS72+73 剔除 7201–7205",
   "latestYearCounts": {
-   "2023": 4,
-   "2024": 22,
+   "2023": 2,
+   "2024": 24,
    "2025": 117
   },
   "steelYearCounts": {
@@ -17,10 +17,7 @@
    "2025": 117
   },
   "countries": 143,
-  "warnings": [
-   "Vietnam ind: 年份倒退 2024→2023",
-   "United Arab Emirates ind: 年份倒退 2024→2023"
-  ]
+  "warnings": []
  },
  "countries": {
   "United States": {
@@ -400,17 +397,19 @@
   },
   "Vietnam": {
    "ind": {
-    "y": 2023,
-    "v": 71.167,
-    "full": 136.015,
-    "excl": 64.847,
-    "share": 52.3,
-    "imp84": 23299.1,
-    "imp85": 112715.4,
-    "growth": null,
-    "yoy": 17.6,
+    "y": 2024,
+    "v": 87.523,
+    "full": 173.61,
+    "excl": 86.087,
+    "share": 50.4,
+    "imp84": 29100.0,
+    "imp85": 116540.0,
+    "growth": 12.5,
+    "yoy": null,
     "g84": null,
-    "gWin": null
+    "gWin": "22→24",
+    "gb": "84",
+    "preservedFromPrev": true
    },
    "steel": {
     "y": 2023,
@@ -485,17 +484,19 @@
   },
   "United Arab Emirates": {
    "ind": {
-    "y": 2023,
-    "v": 43.047,
-    "full": 103.894,
-    "excl": 60.847,
-    "share": 41.4,
-    "imp84": 40842.7,
-    "imp85": 63051.5,
-    "growth": null,
-    "yoy": 15.5,
+    "y": 2024,
+    "v": 42.23,
+    "full": 83.484,
+    "excl": 41.254,
+    "share": 50.6,
+    "imp84": 58760.0,
+    "imp85": 60980.0,
+    "growth": 5.8,
+    "yoy": null,
     "g84": null,
-    "gWin": null
+    "gWin": "22→24",
+    "gb": "84",
+    "preservedFromPrev": true
    },
    "steel": {
     "y": 2023,

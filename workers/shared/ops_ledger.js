@@ -496,33 +496,67 @@ function stripEmoji(s) {
 }
 
 /**
- * Build frozen WeChat template payload with edition+slot+rev deep link (V22-Q02).
+ * Build frozen WeChat template payload with edition+slot+rev deep link (V22-Q02),
+ * rotating featured award/loan headlines past recently sent editions when `excludeIds` / `excludeHeadlines` are passed.
  */
-export function buildFrozenEditionPayload({ feed, publicUrl, editionId, slot = "morning_0725", editionRevision = 1 }) {
+export function buildFrozenEditionPayload({
+  feed,
+  publicUrl,
+  editionId,
+  slot = "morning_0725",
+  editionRevision = 1,
+  excludeIds = [],
+  excludeHeadlines = [],
+}) {
   const items = Array.isArray(feed && feed.items) ? feed.items : [];
   const stats = (feed && feed.stats) || { total: items.length, award: 0, loan: 0, news: 0, weather: 0 };
   const todayBjt = String((feed && feed.updatedDate) || toBeijingParts(new Date()).dateStr);
-  const awards = items
-    .filter((x) => x && x.cat === "award")
-    .sort((a, b) =>
-      String(b.awardDate || b.date || "").localeCompare(String(a.awardDate || a.date || "")) ||
-      String(b.id || "").localeCompare(String(a.id || ""))
-    );
-  const loans = items
-    .filter((x) => x && x.cat === "loan" && (!x.deadline || String(x.deadline).slice(0, 10) >= todayBjt))
-    .sort((a, b) => {
-      const ha = a.deadline ? 0 : 1;
-      const hb = b.deadline ? 0 : 1;
-      if (ha !== hb) return ha - hb;
-      return String(a.deadline || "9999-99-99").localeCompare(String(b.deadline || "9999-99-99")) ||
-        String(a.id || "").localeCompare(String(b.id || ""));
-    });
-  const news = items
-    .filter((x) => x && x.cat === "news")
-    .sort((a, b) =>
-      String(b.date || "").localeCompare(String(a.date || "")) ||
-      String(b.id || "").localeCompare(String(a.id || ""))
-    );
+  const exIdSet = new Set((excludeIds || []).map((x) => String(x || "")).filter(Boolean));
+  const exHeadlines = (excludeHeadlines || []).map((x) => String(x || "").toLowerCase()).filter(Boolean);
+  const wasFeaturedRecently = (item) => {
+    if (!item) return false;
+    if (item.id && exIdSet.has(String(item.id))) return true;
+    const ctr = stripEmoji(item.contractor || item.awardedContractor || "").slice(0, 16).toLowerCase();
+    if (ctr && ctr.length >= 4 && exHeadlines.some((h) => h.includes(ctr))) return true;
+    const rawT = String(item.titleCn || item.title || "").replace(/^【([^】]+)】\s*/, "$1：");
+    const tShort = stripEmoji(rawT).replace(/\s+/g, " ").trim().slice(0, 16).toLowerCase();
+    if (tShort && tShort.length >= 4 && exHeadlines.some((h) => h.includes(tShort))) return true;
+    return false;
+  };
+  const prioritizeFresh = (arr) => {
+    if (!exIdSet.size && !exHeadlines.length) return arr;
+    const fresh = arr.filter((x) => !wasFeaturedRecently(x));
+    const stale = arr.filter((x) => wasFeaturedRecently(x));
+    return [...fresh, ...stale];
+  };
+
+  const awards = prioritizeFresh(
+    items
+      .filter((x) => x && x.cat === "award")
+      .sort((a, b) =>
+        String(b.awardDate || b.date || "").localeCompare(String(a.awardDate || a.date || "")) ||
+        String(b.id || "").localeCompare(String(a.id || ""))
+      )
+  );
+  const loans = prioritizeFresh(
+    items
+      .filter((x) => x && x.cat === "loan" && (!x.deadline || String(x.deadline).slice(0, 10) >= todayBjt))
+      .sort((a, b) => {
+        const ha = a.deadline ? 0 : 1;
+        const hb = b.deadline ? 0 : 1;
+        if (ha !== hb) return ha - hb;
+        return String(a.deadline || "9999-99-99").localeCompare(String(b.deadline || "9999-99-99")) ||
+          String(a.id || "").localeCompare(String(b.id || ""));
+      })
+  );
+  const news = prioritizeFresh(
+    items
+      .filter((x) => x && x.cat === "news")
+      .sort((a, b) =>
+        String(b.date || "").localeCompare(String(a.date || "")) ||
+        String(b.id || "").localeCompare(String(a.id || ""))
+      )
+  );
   const weathers = items.filter((x) => x && x.cat === "weather");
   const ordered = [...awards, ...loans, ...news, ...weathers];
   const primaryId = ordered[0] && ordered[0].id ? String(ordered[0].id) : (items[0] && items[0].id ? String(items[0].id) : "");
@@ -612,6 +646,30 @@ export async function prepareEdition(opsDb, params) {
     .bind(editionId)
     .first();
 
+  // Cross-day headline rotation: collect primaryItemId + leads text from the last 2 prior days' editions
+  const excludeIds = [];
+  const excludeHeadlines = [];
+  try {
+    const prevRows = (
+      await opsDb
+        .prepare(
+          `SELECT frozen_payload_json FROM ops_radar_editions
+           WHERE env = ? AND ops_generation = ? AND slot = ? AND business_date < ?
+           ORDER BY business_date DESC, edition_revision DESC LIMIT 2`
+        )
+        .bind(envName, opsGeneration, slot, businessDate)
+        .all()
+    ).results || [];
+    for (const pr of prevRows) {
+      try {
+        const fp = JSON.parse(String(pr.frozen_payload_json || "{}"));
+        if (fp.primaryItemId) excludeIds.push(String(fp.primaryItemId));
+        const leadsVal = fp && fp.templateData && fp.templateData.leads && fp.templateData.leads.value;
+        if (leadsVal) excludeHeadlines.push(String(leadsVal));
+      } catch {}
+    }
+  } catch {}
+
   const now = nowIso();
   const status = params.publishedVerified ? "published_verified" : "prepared";
 
@@ -627,6 +685,8 @@ export async function prepareEdition(opsDb, params) {
           editionId,
           slot,
           editionRevision: latest.edition_revision,
+          excludeIds,
+          excludeHeadlines,
         });
       await opsDb
         .prepare(
@@ -674,6 +734,8 @@ export async function prepareEdition(opsDb, params) {
         editionId,
         slot,
         editionRevision: nextRev,
+        excludeIds,
+        excludeHeadlines,
       });
     await opsDb
       .prepare(
@@ -718,6 +780,8 @@ export async function prepareEdition(opsDb, params) {
       editionId,
       slot,
       editionRevision: 1,
+      excludeIds,
+      excludeHeadlines,
     });
   await opsDb
     .prepare(

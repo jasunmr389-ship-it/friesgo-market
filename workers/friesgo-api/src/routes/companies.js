@@ -5,6 +5,7 @@ import { timingSafeEqualStr } from "../../../shared/ops_ledger.js";
 import { requireLegacyMainInternal } from "../auth.js";
 import { randomId } from "../crypto.js";
 import {
+  addSecondsIso,
   deriveContactStatus,
   extractCleanDomain,
   isPublicOrPlatformDomain,
@@ -1344,6 +1345,23 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     const reason = String(body.reason || body.triage_reason || "").trim().slice(0, 220);
     const now = nowIso();
 
+    // Multi-user lock guard: prevent overriding an active follow-up lock held by another colleague
+    const activeLock = await env.DB
+      .prepare("SELECT * FROM contact_locks WHERE company_id = ? AND expires_at > ?")
+      .bind(compId, now)
+      .first();
+    const isAdmin = ["super_admin", "admin"].includes(String((auth.actor && auth.actor.role) || "").toLowerCase());
+    if (activeLock && activeLock.employee_id !== auth.actor.id && !isAdmin) {
+      return json(
+        {
+          error: `该客户正由 ${activeLock.employee_name || "同事"} 锁定跟进，仅认领人或管理员可执行分流操作`,
+          code: "LOCKED_BY_OTHER",
+        },
+        409,
+        cors
+      );
+    }
+
     const ACTION_MAP = {
       follow_up: { stage: "待开发", pool_stage: "verified_pool", eventOutcome: null, nextDays: 2 },
       promote_pool: { stage: cur.stage || "待开发", pool_stage: "verified_pool", eventOutcome: null, nextDays: 1 },
@@ -1389,6 +1407,40 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       )
       .bind(nextStage, nextPoolStage, nextOptOut, nextFollowDate, nextNote, auth.actor.id, now, compId)
       .run();
+
+    // Sync contact_locks ownership when entering active follow-up or exiting to Plan B / Peer / No-Intent
+    const activeFollowActions = new Set(["claim", "contacted", "interested", "in_progress", "quoted", "won"]);
+    const releaseLockActions = new Set(["direct_peer", "no_intent", "plan_b"]);
+    if (releaseLockActions.has(action) || nextOptOut !== "none") {
+      await env.DB.prepare("DELETE FROM contact_locks WHERE company_id = ?").bind(compId).run();
+    } else if (activeFollowActions.has(action) && !activeLock) {
+      const ttlSec = Math.max(60, Number((env && env.LOCK_TTL_SECONDS) || 600));
+      const expiresAt = addSecondsIso(ttlSec);
+      await env.DB
+        .prepare(
+          `INSERT INTO contact_locks (company_id, lock_id, employee_id, session_id, employee_name, channel, locked_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(company_id) DO UPDATE SET
+             lock_id = excluded.lock_id,
+             employee_id = excluded.employee_id,
+             session_id = excluded.session_id,
+             employee_name = excluded.employee_name,
+             channel = excluded.channel,
+             locked_at = excluded.locked_at,
+             expires_at = excluded.expires_at`
+        )
+        .bind(
+          compId,
+          randomId("lck"),
+          auth.actor.id,
+          String(auth.sessionId || "sess_triage"),
+          auth.actor.display_name,
+          String(body.channel || "crm_triage").slice(0, 32),
+          now,
+          expiresAt
+        )
+        .run();
+    }
 
     const planBWake =
       spec.isPlanB

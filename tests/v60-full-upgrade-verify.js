@@ -502,7 +502,104 @@ print("PY_V61_OK")
   assert.ok(pyV61.includes("PY_V61_OK"));
   console.log("  PASS V6.1-2: Zero-quota YouTube RSS, China peer filter, Reddit 12-sub/XPS classification & IG/FB/TG/LI scoring verified");
 
-  console.log("\n✅ ALL V6.0 + V6.1 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
+  // V6.2-1: Cross-Day WeChat Featured-Item Rotation (JS ops_ledger + Python dispatch_radar_notify)
+  const opsLedger = await import(pathToFileURL(path.join(ROOT, "workers/shared/ops_ledger.js")).href);
+  const sampleFeed = {
+    updatedDate: "2026-12-04",
+    updatedCn: "2026-12-04 06:01 北京时间",
+    stats: { total: 4, award: 2, loan: 2, news: 0, weather: 0 },
+    items: [
+      { id: "aw_old", cat: "award", country: "Vietnam", countryCn: "越南", contractor: "MINH QUANG COMPANY LIMITED", awardDate: "2026-11-30" },
+      { id: "aw_new", cat: "award", country: "Sri Lanka", countryCn: "斯里兰卡", contractor: "FRESH HYDRO LTD", awardDate: "2026-11-29" },
+      { id: "ln_old", cat: "loan", country: "Nigeria", countryCn: "尼日利亚", title: "Nigeria Solar Poultry", deadline: "2026-12-20" },
+      { id: "ln_new", cat: "loan", country: "Kazakhstan", countryCn: "哈萨克斯坦", title: "Astana Heating Pipe", deadline: "2026-12-25" },
+    ],
+  };
+  const rotatedJs = opsLedger.buildFrozenEditionPayload({
+    feed: sampleFeed,
+    publicUrl: "https://example.test/friesgo",
+    editionId: "2026-12-04:morning_0725",
+    excludeIds: ["aw_old"],
+    excludeHeadlines: ["中标商[越南]MINH QUANG COMPA；Nigeria Solar Poultry"],
+  });
+  assert.equal(rotatedJs.primaryItemId, "aw_new", "JS rotation must skip previously featured award");
+  assert.ok(rotatedJs.templateData.leads.value.includes("FRESH HYDRO LTD"), "JS rotation must pick fresh award");
+  assert.ok(rotatedJs.templateData.leads.value.includes("Astana Heating Pipe"), "JS rotation must pick fresh loan");
+
+  // V6.2-2: Multi-User Triage Lock Guard (409 LOCKED_BY_OTHER for non-admin, auto-lock on interested, release on plan_b)
+  const empCreate = await callApi(worker, env, "POST", "/api/admin/employees", {
+    token: adminTok,
+    body: {
+      totp_code: await totpMod.generateTotpCode(totpSetup.data.secretBase32),
+      login_id: "sales_v62",
+      display_name: "Sales V62",
+      role: "staff",
+      password: "SalesPassword#2026!",
+    },
+  });
+  assert.equal(empCreate.status, 201);
+  raw.prepare("UPDATE employees SET must_reset_pwd = 0 WHERE login_id = 'sales_v62'").run();
+  const salesLogin = await callApi(worker, env, "POST", "/api/auth/login", {
+    body: { login_id: "sales_v62", password: "SalesPassword#2026!" },
+  });
+  assert.equal(salesLogin.status, 200);
+  const salesTok = salesLogin.data.token;
+
+  // Admin moves kzRow into interested -> must auto-acquire contact_locks; non-admin must get 409 LOCKED_BY_OTHER
+  const adminInt = await callApi(worker, env, "POST", `/api/companies/${kzRow.id}/triage`, {
+    token: adminTok,
+    body: { action: "interested", reason: "Admin following up" },
+  });
+  assert.equal(adminInt.status, 200);
+  const lockedRow = raw.prepare("SELECT employee_id FROM contact_locks WHERE company_id = ?").get(kzRow.id);
+  assert.ok(lockedRow, "interested triage must acquire contact_locks when unlocked");
+
+  const salesBlocked = await callApi(worker, env, "POST", `/api/companies/${kzRow.id}/triage`, {
+    token: salesTok,
+    body: { action: "direct_peer", reason: "Trying to overwrite colleague's locked customer" },
+  });
+  assert.equal(salesBlocked.status, 409, "Non-admin colleague must be blocked with 409 on locked company triage");
+  assert.equal(salesBlocked.data.code, "LOCKED_BY_OTHER");
+
+  const adminRelease = await callApi(worker, env, "POST", `/api/companies/${kzRow.id}/triage`, {
+    token: adminTok,
+    body: { action: "plan_b", reason: "Defer 90d and release lock" },
+  });
+  assert.equal(adminRelease.status, 200);
+  const releasedRow = raw.prepare("SELECT employee_id FROM contact_locks WHERE company_id = ?").get(kzRow.id);
+  assert.equal(releasedRow, undefined, "plan_b triage must release contact_locks");
+
+  // V6.2-3: Python cross-day WeChat rotation + Telegram active channels + Trade-data year regression guard
+  const pyV62 = execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import json
+import scripts.dispatch_radar_notify as dn
+import scripts.harvest_social as hs
+import scripts.update_trade_data as utd
+
+feed = ${JSON.stringify(sampleFeed)}
+url, tpl = dn.build_wechat_template_data(feed, "https://example.test/friesgo", exclude_ids=["aw_old"], exclude_headlines=["MINH QUANG", "Nigeria Solar Poultry"])
+assert "FRESH HYDRO LTD" in tpl["leads"]["value"] and "Astana Heating Pipe" in tpl["leads"]["value"], f"Python rotation failed: {tpl}"
+assert any(ch[0] == "zakupki_kz" for ch in hs.TELEGRAM_INDUSTRIAL_CHANNELS), "Active Telegram channels must include zakupki_kz"
+
+new_td = {"Vietnam": {"ind": {"y": 2023, "v": 71.1}}, "United Arab Emirates": {"ind": {"y": 2023, "v": 43.0}}}
+old_td = {"Vietnam": {"ind": {"y": 2024, "v": 87.523, "growth": 12.5}}, "United Arab Emirates": {"ind": {"y": 2024, "v": 42.23, "growth": 5.8}}}
+kept = utd.preserve_newer_years(new_td, old_td)
+assert len(kept) == 2 and new_td["Vietnam"]["ind"]["y"] == 2024 and new_td["United Arab Emirates"]["ind"]["y"] == 2024
+print("PY_V62_OK")
+      `,
+    ],
+    { cwd: ROOT, encoding: "utf8" }
+  );
+  assert.ok(pyV62.includes("PY_V62_OK"));
+  const dailyRadarYml = fs.readFileSync(path.join(ROOT, ".github/workflows/daily-radar.yml"), "utf8");
+  assert.ok(dailyRadarYml.includes("trigger_worker_send_now"), "daily-radar.yml must expose guarded Worker resend trigger");
+  console.log("  PASS V6.2-1..3: Cross-day WeChat rotation, triage lock guard & trade-data no-regression guard verified");
+
+  console.log("\n✅ ALL V6.0 + V6.1 + V6.2 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
 })().catch((err) => {
   console.error("FAIL:", err);
   process.exit(1);

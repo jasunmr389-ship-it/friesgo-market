@@ -226,7 +226,7 @@ export async function dispatchDailyRadarWorkflow(env, { reason = "cron_0600_bjt_
  */
 export async function runScheduledMorningSend(
   env,
-  { now = new Date(), slot = "morning_0725", fetchImpl = fetch, leaseOwner = "", hooks = {} } = {}
+  { now = new Date(), slot = "morning_0725", fetchImpl = fetch, leaseOwner = "", hooks = {}, ignoreCutoff = false, resendReason = "" } = {}
 ) {
   const nowMs = now.getTime();
   const bjt = toBeijingParts(now);
@@ -309,7 +309,7 @@ export async function runScheduledMorningSend(
     return summary;
   }
 
-  if (edition.status === "aborted_cutoff") {
+  if (edition.status === "aborted_cutoff" && !ignoreCutoff) {
     summary.stateCode = "aborted_cutoff";
     summary.errors.push("Edition already aborted after daily cutoff");
     return summary;
@@ -329,8 +329,8 @@ export async function runScheduledMorningSend(
     return summary;
   }
 
-  // Gate 2: Daily cutoff check (V22-Q03 / V22-Q05)
-  if (bjt.hhmm > cutoffBjt) {
+  // Gate 2: Daily cutoff check (V22-Q03 / V22-Q05) — only bypassed via explicit authenticated manual resend
+  if (bjt.hhmm > cutoffBjt && !ignoreCutoff) {
     await opsDb
       .prepare("UPDATE ops_radar_editions SET status = 'aborted_cutoff', updated_at = ? WHERE edition_id = ? AND edition_revision = ?")
       .bind(nowIso(nowMs), edition.edition_id, edition.edition_revision)
@@ -943,7 +943,13 @@ export default {
         }
 
         if (url.pathname === "/internal/ops/run-morning-send" && request.method === "POST") {
-          const res = await runScheduledMorningSend(env);
+          let reqBody = {};
+          try {
+            reqBody = (await request.json()) || {};
+          } catch {}
+          const ignoreCutoff = Boolean(reqBody && reqBody.ignoreCutoff);
+          const resendReason = String((reqBody && reqBody.resendReason) || "").trim().slice(0, 120);
+          const res = await runScheduledMorningSend(env, { ignoreCutoff, resendReason });
           if (env && env.OPS_DB) {
             try {
               await writeOpsAudit(env.OPS_DB, {
@@ -954,7 +960,7 @@ export default {
                 targetType: "radar_edition",
                 targetId: res.editionId ? `${res.editionId}#r${res.editionRevision}` : res.businessDate,
                 requestId: auth.requestId,
-                detail: { stateCode: res.stateCode, batchAttempted: res.batchAttempted },
+                detail: { stateCode: res.stateCode, batchAttempted: res.batchAttempted, ignoreCutoff, resendReason },
               });
             } catch {}
           }

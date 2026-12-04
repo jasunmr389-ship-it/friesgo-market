@@ -270,24 +270,54 @@ def strip_emoji(s: str) -> str:
     return re.sub(r"[^\u4e00-\u9fffA-Za-z0-9\s\-\.\$\(\)（）：:、/|，,]", "", str(s or "")).strip()
 
 
-def build_wechat_template_data(feed: dict, public_url: str, edition_id: str = "", slot: str = "morning_0725", edition_revision: int = 1) -> tuple[str, dict]:
+def build_wechat_template_data(
+    feed: dict,
+    public_url: str,
+    edition_id: str = "",
+    slot: str = "morning_0725",
+    edition_revision: int = 1,
+    exclude_ids=None,
+    exclude_headlines=None,
+) -> tuple:
     items = feed.get("items") or []
     stats = feed.get("stats") or {"total": len(items), "award": 0, "loan": 0, "news": 0, "weather": 0}
     today_bjt = str(feed.get("updatedDate") or (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d"))
-    awards = sorted(
+    ex_ids = {str(x) for x in (exclude_ids or []) if x}
+    ex_heads = [str(x).lower() for x in (exclude_headlines or []) if x]
+
+    def _was_featured(item: dict) -> bool:
+        if not item:
+            return False
+        if item.get("id") and str(item.get("id")) in ex_ids:
+            return True
+        ctr = strip_emoji(item.get("contractor") or item.get("awardedContractor") or "")[:16].lower()
+        if len(ctr) >= 4 and any(ctr in h for h in ex_heads):
+            return True
+        raw_t = re.sub(r"^【([^】]+)】\s*", r"\1：", str(item.get("titleCn") or item.get("title") or ""))
+        t_short = re.sub(r"\s+", " ", strip_emoji(raw_t)).strip()[:16].lower()
+        if len(t_short) >= 4 and any(t_short in h for h in ex_heads):
+            return True
+        return False
+
+    def _prioritize_fresh(arr: list[dict]) -> list[dict]:
+        if not ex_ids and not ex_heads:
+            return arr
+        return [x for x in arr if not _was_featured(x)] + [x for x in arr if _was_featured(x)]
+
+    awards = _prioritize_fresh(sorted(
         [x for x in items if x.get("cat") == "award"],
         key=lambda x: (str(x.get("awardDate") or x.get("date") or ""), str(x.get("id") or "")),
         reverse=True,
-    )
-    loans = sorted(
+    ))
+    loans = _prioritize_fresh(sorted(
         [x for x in items if x.get("cat") == "loan" and (not x.get("deadline") or str(x.get("deadline"))[:10] >= today_bjt)],
         key=lambda x: (0 if x.get("deadline") else 1, str(x.get("deadline") or "9999-99-99"), str(x.get("id") or "")),
-    )
-    news = sorted(
+    ))
+    news = _prioritize_fresh(sorted(
         [x for x in items if x.get("cat") == "news"],
         key=lambda x: (str(x.get("date") or ""), str(x.get("id") or "")),
         reverse=True,
-    )
+    ))
     weathers = [x for x in items if x.get("cat") == "weather"]
     ordered = awards + loans + news + weathers
     primary_id = ordered[0].get("id", "") if ordered else (items[0].get("id", "") if items else "")

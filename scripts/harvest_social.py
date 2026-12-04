@@ -2306,6 +2306,48 @@ def harvest_apify_platforms(
                             "publishedAt": pts or now_iso(),
                         })
                         ig_found += 1
+            # V6.2: Batch-enrich contractor profile Bio / externalUrl / email / phone so IG leads carry real contact points
+            if seen_ig_owners and (remaining_usd - est_usd) >= 0.15:
+                try:
+                    ep_ig_det = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['instagram']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=55"
+                    _, det_rows = http_json(
+                        ep_ig_det,
+                        method="POST",
+                        payload={
+                            "directUrls": [f"https://www.instagram.com/{u}/" for u in list(seen_ig_owners)[:3]],
+                            "resultsType": "details",
+                            "resultsLimit": 3,
+                        },
+                        timeout=65,
+                    )
+                    est_usd += 0.03
+                    if isinstance(det_rows, list):
+                        est_usd += (len(det_rows) / 1000.0) * APIFY_COST_PER_1K["instagram"]
+                        bio_by_user = {}
+                        for dr in det_rows:
+                            if not isinstance(dr, dict):
+                                continue
+                            uname = str(dr.get("username") or "").strip().lstrip("@").lower()
+                            if not uname:
+                                continue
+                            parts = [
+                                str(dr.get("fullName") or "").strip(),
+                                str(dr.get("biography") or "").strip(),
+                                str(dr.get("externalUrl") or "").strip(),
+                                str(dr.get("businessEmail") or "").strip(),
+                                str(dr.get("businessPhoneNumber") or "").strip(),
+                            ]
+                            bio_txt = " | ".join([p for p in parts if p])
+                            if bio_txt:
+                                bio_by_user[uname] = bio_txt
+                        if bio_by_user:
+                            for r_it in raw_items:
+                                if r_it.get("platform") == "instagram" and r_it.get("sourceMode") == "ig_contractor_profile":
+                                    uh = str(r_it.get("authorHandle") or "").lower()
+                                    if uh in bio_by_user:
+                                        r_it["commentText"] = f"{r_it['commentText']} || Bio: {bio_by_user[uh]}"[:1100]
+                except Exception as e_det:
+                    print(f"[INFO] Instagram contractor Bio enrichment skipped: {e_det}")
             print(f"[INFO] Apify Instagram hashtag '#{ig_tag}' returned {ig_found} fresh comments + {ig_profiles_found} contractor profile(s), est=${est_usd:.4f}")
         except Exception as e_ig:
             print(f"[WARN] Apify Instagram hashtag '#{ig_tag}' skipped: {e_ig}")
@@ -2480,11 +2522,8 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
 
 
 TELEGRAM_INDUSTRIAL_CHANNELS = [
-    ("tender_kz", "Kazakhstan", "ru", "valve_pipe"),
-    ("hvac_ru_pro", "Kazakhstan", "ru", "valve_pipe"),
-    ("stroyka_kz_tender", "Kazakhstan", "ru", "building_materials"),
-    ("prom_snab_cis", "Uzbekistan", "ru", "valve_pipe"),
-    ("teploseti_news", "Kazakhstan", "ru", "valve_pipe"),
+    ("zakupki_kz", "Kazakhstan", "ru", "valve_pipe"),
+    ("goszakup_kz", "Kazakhstan", "ru", "valve_pipe"),
 ]
 TG_BUYER_INTENT_RE = re.compile(
     r"(?:\b(?:rfq|boq|looking\s+for\s+(?:supplier|manufacturer|quote)|need\s+(?:quote|supplier)|tender)\b|"

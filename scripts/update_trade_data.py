@@ -191,6 +191,28 @@ def compute(codes_map, V, years):
     return out
 
 
+def preserve_newer_years(data, old):
+    """Prevent UN Comtrade partial API gaps from regressing a country's latest year (e.g. 2024 -> 2023)."""
+    if not old:
+        return []
+    preserved = []
+    for n, o in old.items():
+        if not isinstance(o, dict):
+            continue
+        cur_entry = data.setdefault(n, {})
+        for blk, vk in (("ind", "v"), ("steel", "t")):
+            prev_blk = o.get(blk)
+            if not isinstance(prev_blk, dict) or not prev_blk.get("y") or not (prev_blk.get(vk) and prev_blk[vk] > 0):
+                continue
+            new_blk = cur_entry.get(blk)
+            if not isinstance(new_blk, dict) or not new_blk.get("y") or new_blk["y"] < prev_blk["y"]:
+                kept = dict(prev_blk)
+                kept["preservedFromPrev"] = True
+                cur_entry[blk] = kept
+                preserved.append(f"{n} {blk}: 保留更晚年份 {prev_blk['y']} (避免倒退)")
+    return preserved
+
+
 def validate(new, old):
     """返回 (errors, warnings)。errors 非空则拒绝发布。"""
     errors, warns = [], []
@@ -377,6 +399,10 @@ def main():
                 old = {k: v for k, v in old.items() if k in codes_map}
         except Exception as e:
             log(f"[WARN] 读取上一版失败，跳过比对：{e}")
+
+    preserved_notes = preserve_newer_years(data, old)
+    for pn in preserved_notes:
+        log("[INFO]", pn)
 
     errors, warns = validate(data, old)
     for w in warns:

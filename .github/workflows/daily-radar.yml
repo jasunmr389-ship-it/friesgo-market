@@ -24,10 +24,15 @@ on:
         type: boolean
         default: false
       resend_reason:
-        description: "创建新修订版或紧急兜底发送的审计原因（>=3字）"
+        description: "创建新修订版或手动补发/紧急兜底发送的审计原因（>=3字）"
         required: false
         type: string
         default: ""
+      trigger_worker_send_now:
+        description: "【手动补发】准备版次后立即调用 Cloudflare Worker 补发今日公众号早报（绕过09:00截断，需填写resend_reason）"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -161,6 +166,41 @@ jobs:
               -H "X-OPS-Service-Token: $OPS_SERVICE_TOKEN" \
               -d '{"include_intel":true,"include_social":true}' && echo "" || echo "::warning::Unified pool sync skipped"
           fi
+
+      - name: Manual guarded resend via Cloudflare Worker (only when trigger_worker_send_now=true)
+        if: >-
+          success() &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/main' &&
+          inputs.trigger_worker_send_now == true
+        env:
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          OPS_ENV: ${{ vars.OPS_ENV || 'production' }}
+          RESEND_REASON: ${{ inputs.resend_reason }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = "https://friesgo-cron-dispatcher.ntigravity-project.workers.dev/internal/ops/run-morning-send"
+          reason = (os.environ.get("RESEND_REASON") or "manual_resend").strip()
+          body = json.dumps({"ignoreCutoff": True, "resendReason": reason}, ensure_ascii=False).encode("utf-8")
+          req = urllib.request.Request(
+              url,
+              data=body,
+              method="POST",
+              headers={
+                  "Content-Type": "application/json",
+                  "X-OPS-Service-Token": os.environ["OPS_SERVICE_TOKEN"].strip(),
+                  "X-OPS-Env": os.environ.get("OPS_ENV", "production").strip(),
+                  "X-Request-Id": f"gha-resend-{os.environ.get('GITHUB_RUN_ID', '0')}",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              out = json.loads(resp.read().decode("utf-8"))
+          print(json.dumps(out, ensure_ascii=False, indent=2))
+          send_res = out.get("send") or {}
+          if not out.get("ok") or not send_res.get("ok"):
+              raise SystemExit(f"Worker morning resend failed: {send_res}")
+          PY
 
   # Explicit Manual Emergency Fallback ONLY (NEVER runs on schedule or default workflow_dispatch! V22-Q04)
   emergency-legacy-notify:
