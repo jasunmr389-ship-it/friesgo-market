@@ -90,6 +90,10 @@ jobs:
           node -c js/fg-rfq-i18n.js
           node -c js/fg-enrichment-ui.js
           node -c js/fg-roi-and-outreach-ui.js
+          node -c js/fg-market-datasets.js
+          node -c js/fg-workbench-app.js
+          node -c js/fg-win-flags.js
+          node -c sw.js
           for f in workers/shared/*.js workers/friesgo-api/src/*.js workers/friesgo-api/src/routes/*.js workers/friesgo-cron-dispatcher/src/*.js; do
             if [ -f "$f" ]; then node -c "$f"; fi
           done
@@ -129,6 +133,9 @@ jobs:
 
       - name: Run V5.2 Order-Closing Suite (Reddit Harvester, 24-Competitor Seed, PDF Quotation, PE100 Nesting & WA Guard) Gate
         run: node tests/v52-order-closing-verify.js
+
+      - name: Run V5.3 + V5.4 QA Hardening, Performance, Windows Flags & PWA Gate
+        run: node tests/v53-qa-hardening-verify.js
 
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js
@@ -181,7 +188,7 @@ jobs:
         run: |
           rm -rf _pages_dist
           mkdir -p _pages_dist
-          cp index.html join.html rfq.html privacy.html terms.html favicon.png apple-touch-icon.png _pages_dist/
+          cp index.html join.html rfq.html privacy.html terms.html favicon.png apple-touch-icon.png sw.js manifest.webmanifest _pages_dist/
           cp -R js data _pages_dist/
           touch _pages_dist/.nojekyll
           COMMIT_SHA="$(git rev-parse HEAD)"

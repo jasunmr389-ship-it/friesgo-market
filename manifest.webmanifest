@@ -1,0 +1,24 @@
+{
+  "name": "FriesGo Global · 工业品外贸工作台",
+  "short_name": "FriesGo Global",
+  "description": "146 国工业品市场数据、7 天社媒热盘截流、AI 自进化、每日商机雷达、背调与 FOB/CIF 报价工作台",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#ea580c",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "favicon.png?v=3",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "apple-touch-icon.png?v=2",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

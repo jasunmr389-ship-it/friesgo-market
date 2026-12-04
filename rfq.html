@@ -736,8 +736,29 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       showValidationError(errBox, countryEl, t("errCountryRequired"));
       return;
     }
-    if (!contactEl.value.trim()) {
+    var contactVal = contactEl.value.trim();
+    var chVal = (document.getElementById("rfqChannel") || {}).value || "email";
+    if (!contactVal) {
       showValidationError(errBox, contactEl, t("errContactRequired"));
+      return;
+    }
+    if (/[<>]/.test(contactVal)) {
+      showValidationError(errBox, contactEl, lang === "zh" ? "联系方式包含非法字符，请输入有效的邮箱、WhatsApp 或电话号码。" : "Contact value contains invalid characters. Please enter a valid email, WhatsApp, or phone number.");
+      return;
+    }
+    if (chVal === "email" && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(contactVal)) {
+      showValidationError(errBox, contactEl, lang === "zh" ? "请输入合法的企业或个人邮箱地址（如 buyer@company.com）。" : "Please enter a valid email address (e.g. buyer@company.com).");
+      return;
+    }
+    if (chVal === "whatsapp" || chVal === "phone") {
+      var digitsOnly = contactVal.replace(/[^\d]/g, "");
+      if (!/^\+?[\d\s\-()]{7,24}$/.test(contactVal) || digitsOnly.length < 7 || digitsOnly.length > 15) {
+        showValidationError(errBox, contactEl, lang === "zh" ? "请输入含国际区号的有效 WhatsApp / 电话号码（如 +966 55 123 4567）。" : "Please enter a valid WhatsApp / phone number with country code (e.g. +966 55 123 4567).");
+        return;
+      }
+    }
+    if ((chVal === "wechat" || chVal === "linkedin") && contactVal.length < 3) {
+      showValidationError(errBox, contactEl, lang === "zh" ? "请填写有效的微信号或 LinkedIn 主页链接（至少 3 位字符）。" : "Please enter a valid WeChat ID or LinkedIn profile (at least 3 characters).");
       return;
     }
     if (!consentEl.checked) {
@@ -789,7 +810,16 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       });
       var data = await resp.json();
       if (!resp.ok || !data.ok) {
-        errBox.textContent = (data && data.error) || (t("errSubmitFailed") + " (" + resp.status + ")");
+        var knownMap = {
+          TURNSTILE_REQUIRED: lang === "zh" ? "请先完成人机安全验证后再提交。" : "Please complete the security verification before submitting.",
+          TURNSTILE_VERIFICATION_FAILED: lang === "zh" ? "人机验证未通过或已过期，请刷新后重试。" : "Security verification failed or expired. Please refresh and try again.",
+          RATE_LIMITED: lang === "zh" ? "提交过于频繁，请稍等 1 分钟后再试。" : "Too many requests. Please wait a minute and try again.",
+          INVALID_EMAIL: lang === "zh" ? "邮箱格式有误，请检查后重试。" : "Invalid email address format. Please check and try again."
+        };
+        var friendlyErr = (data && data.code && knownMap[data.code])
+          ? knownMap[data.code]
+          : (t("errSubmitFailed") + (lang === "zh" ? "（请稍后重试，或直接发邮件至 export@friesgoglobal.com 联系外贸工程组）" : " (Please try again shortly, or email our export desk directly at export@friesgoglobal.com)"));
+        errBox.textContent = friendlyErr;
         errBox.hidden = false;
         return;
       }

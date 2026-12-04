@@ -6,7 +6,7 @@
       "country": "United States",
       "claim": "钢铝 Section 232 关税 50%（扩至 407 个衍生品类）叠加对华 Section 301；IEEPA 对等关税 2026-02-20 被最高法院裁定无效，Section 122 临时关税 2026-07-24 到期",
       "source": "美国海关 CBP / 联邦公报 Federal Register",
-      "url": "https://www.cbp.gov/trade/programs-administration/entry-summary/232-tariffs-aluminum-and-steel",
+      "url": "https://www.cbp.gov/trade/programs-administration/trade-remedies",
       "checked": "2026-11-25",
       "reviewBy": "2026-12-25",
       "severity": "high"
@@ -15,8 +15,8 @@
       "id": "mx-tariff-1463",
       "country": "Mexico",
       "claim": "2026-01-01 起墨西哥对非自贸协定国（含中国）1,463 个税号（钢铁、机械、电气等）上调关税 5–50 个百分点",
-      "source": "墨西哥联邦官方公报 DOF",
-      "url": "https://www.dof.gob.mx/",
+      "source": "墨西哥经济部 Secretaría de Economía / 联邦公报",
+      "url": "https://www.gob.mx/se",
       "checked": "2026-11-25",
       "reviewBy": "2026-12-25",
       "severity": "high"

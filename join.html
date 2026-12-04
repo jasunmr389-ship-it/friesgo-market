@@ -622,9 +622,26 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       showValidationError(errBox, nameEl, t("errNameRequired"));
       return;
     }
-    if (!contactEl.value.trim()) {
+    var contactVal = contactEl.value.trim();
+    var jCh = (document.getElementById("contactChannel") || {}).value || "wechat";
+    if (!contactVal) {
       showValidationError(errBox, contactEl, t("errContactRequired"));
       return;
+    }
+    if (/[<>]/.test(contactVal)) {
+      showValidationError(errBox, contactEl, currentLang === "zh" ? "联系方式包含非法字符，请重新填写。" : "Contact value contains invalid characters.");
+      return;
+    }
+    if (jCh === "email" && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(contactVal)) {
+      showValidationError(errBox, contactEl, currentLang === "zh" ? "请输入合法的邮箱地址。" : "Please enter a valid email address.");
+      return;
+    }
+    if (jCh === "whatsapp" || jCh === "phone") {
+      var jDigits = contactVal.replace(/[^\d]/g, "");
+      if (!/^\+?[\d\s\-()]{7,24}$/.test(contactVal) || jDigits.length < 7 || jDigits.length > 15) {
+        showValidationError(errBox, contactEl, currentLang === "zh" ? "请输入含区号的有效 WhatsApp / 电话号码。" : "Please enter a valid WhatsApp or phone number with country code.");
+        return;
+      }
     }
     if (!consentEl.checked) {
       showValidationError(errBox, consentEl, t("errPrivacyRequired"));
@@ -667,7 +684,14 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       });
       var data = await resp.json();
       if (!resp.ok || !data.ok) {
-        errBox.textContent = (data && data.error) || (t("errSubmitFailed") + " (" + resp.status + ")");
+        var jKnown = {
+          TURNSTILE_REQUIRED: currentLang === "zh" ? "请先完成人机安全验证后再提交申请。" : "Please complete the human verification before submitting.",
+          TURNSTILE_VERIFICATION_FAILED: currentLang === "zh" ? "人机验证未通过或已过期，请刷新后重试。" : "Human verification failed or expired. Please refresh and try again.",
+          RATE_LIMITED: currentLang === "zh" ? "提交过于频繁，请稍等 1 分钟后再试。" : "Too many submissions. Please wait a minute and try again."
+        };
+        errBox.textContent = (data && data.code && jKnown[data.code])
+          ? jKnown[data.code]
+          : (t("errSubmitFailed") + (currentLang === "zh" ? "（请稍后重试，或发送邮件至 partner@friesgoglobal.com 联系合作团队）" : " (Please try again shortly, or contact partner@friesgoglobal.com)"));
         errBox.hidden = false;
         return;
       }

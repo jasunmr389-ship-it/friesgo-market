@@ -288,6 +288,8 @@
 
     var rawFacNum = Number(p.rawFac);
     var qtyNum = Number(p.qty);
+    var unitName = String(p.unitName || "").trim().toLowerCase();
+    var isDiscreteUnit = /^(units|sets|pcs|pc|unit|set|台|件|套)$/.test(unitName);
     var fxNum = Number(p.fx);
     var vatPctNum = p.vatPct == null || p.vatPct === "" ? 13 : Number(p.vatPct);
     var rebPctNum = p.rebPct == null || p.rebPct === "" ? 0 : Number(p.rebPct);
@@ -305,6 +307,10 @@
 
     if (!Number.isFinite(rawFacNum) || rawFacNum <= 0) { bad.qcFactoryRmb = true; errs.push("工厂采购价须大于 0"); }
     if (!Number.isFinite(qtyNum) || qtyNum <= 0) { bad.qcQty = true; errs.push("报价数量须大于 0"); }
+    else if (isDiscreteUnit && Math.abs(qtyNum - Math.round(qtyNum)) > 1e-9) {
+      bad.qcQty = true;
+      errs.push("当前计价单位（" + (p.unitName || "件/台") + "）须为正整数，不能填写小数");
+    }
     if (!Number.isFinite(fxNum) || fxNum < 3 || fxNum > 20) { bad.qcFx = true; errs.push("结算汇率须在 3.00–20.00 合理区间"); }
     if (!Number.isFinite(vatPctNum) || vatPctNum < 0 || vatPctNum > 25) { bad.qcVatPct = true; errs.push("采购发票税率须在 0%–25% 之间"); }
     if (!Number.isFinite(rebPctNum) || rebPctNum < 0 || rebPctNum > 17) { bad.qcRebate = true; errs.push("出口退税率须在 0%–17% 之间"); }
