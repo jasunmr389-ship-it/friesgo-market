@@ -367,7 +367,7 @@ print("PY_V6_GATES_OK")
   assert.ok(!/href=["']mailto:/i.test(indexHtml), "index.html must contain zero mailto: hrefs");
   assert.ok(swJs.includes("friesgo-shell-v6.0.0") && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6.0 modules");
   assert.ok(swJs.includes("isLiveData") && swJs.includes("Network-First"), "sw.js must use Network-First for /data/* live feeds");
-  assert.ok(cronToml.includes("30 22 * * *") && cronToml.includes("50 23 * * *") && cronToml.includes("15 */6 * * *"), "Cron must schedule 06:30, 07:50 catchup and */6 social dispatch");
+  assert.ok(cronToml.includes("0,30 22 * * *") && cronToml.includes("25,35,50 23 * * *") && cronToml.includes("15 */6 * * *"), "Cron must schedule 4 compact triggers covering 06:00/06:30, 07:25/07:35/07:50, 08:00 and */6 social dispatch");
   assert.ok(cronJs.includes("social-auto-harvest.yml") && cronJs.includes("dispatchGithubWorkflow"), "Cron dispatcher must dispatch social-auto-harvest.yml");
   console.log("  PASS V6.0-7: PWA Network-First data cache, index.html < 320KB, zero mailto:, and Cron self-heal/social dispatch verified");
 

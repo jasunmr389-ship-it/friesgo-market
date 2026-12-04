@@ -1006,13 +1006,16 @@ export default {
 
   async scheduled(event, env) {
     const cron = String((event && event.cron) || "");
-    if (cron === "0 22 * * *") {
+    const schedMs = event && event.scheduledTime ? Number(event.scheduledTime) : Date.now();
+    const utcMin = new Date(Number.isFinite(schedMs) ? schedMs : Date.now()).getUTCMinutes();
+
+    if (cron === "0 22 * * *" || (cron === "0,30 22 * * *" && utcMin < 15)) {
       // 06:00 BJT: trigger GitHub Actions prepare-only workflow
       const res = await dispatchDailyRadarWorkflow(env, { reason: "cron_0600_bjt_prepare" });
       console.log("[PREPARE_DISPATCH]", JSON.stringify(res));
       return res;
     }
-    if (cron === "30 22 * * *") {
+    if (cron === "30 22 * * *" || (cron === "0,30 22 * * *" && utcMin >= 15)) {
       // V6.0 (06:30 BJT): Early self-heal — if 06:00 prepare failed/lagged, dispatch catchup 65 min early instead of waiting until 07:35!
       const bjt = toBeijingParts(new Date());
       const { envName, opsGeneration } = resolveOpsScope(env);
@@ -1035,13 +1038,13 @@ export default {
       console.log("[EARLY_SELF_HEAL_0630_OK]", JSON.stringify(readyEdition));
       return { ok: true, alreadyPrepared: true, edition: readyEdition };
     }
-    if (cron === "25 23 * * *") {
+    if (cron === "25 23 * * *" || (cron === "25,35,50 23 * * *" && utcMin < 30)) {
       // 07:25 BJT: Worker direct morning brief send from frozen OPS_DB edition
       const res = await runScheduledMorningSend(env);
       console.log("[MORNING_SEND_0725]", JSON.stringify(res));
       return res;
     }
-    if (cron === "35 23 * * *") {
+    if (cron === "35 23 * * *" || (cron === "25,35,50 23 * * *" && utcMin >= 30 && utcMin < 45)) {
       // 07:35 BJT: resume remaining batches/retries, then run watchdog if still delayed
       const sendRes = await runScheduledMorningSend(env);
       console.log("[MORNING_RESUME_0735]", JSON.stringify(sendRes));
@@ -1052,7 +1055,7 @@ export default {
       }
       return sendRes;
     }
-    if (cron === "50 23 * * *") {
+    if (cron === "50 23 * * *" || (cron === "25,35,50 23 * * *" && utcMin >= 45)) {
       // V6.0 (07:50 BJT): Dedicated catchup send tick so 07:35-triggered catchup editions (finishing ~07:41) ALWAYS deliver before 08:00!
       const sendRes = await runScheduledMorningSend(env);
       console.log("[MORNING_CATCHUP_SEND_0750]", JSON.stringify(sendRes));

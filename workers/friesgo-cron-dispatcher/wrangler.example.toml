@@ -63,11 +63,9 @@ database_id = "REPLACE_WITH_STAGING_OPS_D1_DATABASE_ID"
 migrations_dir = "../friesgo-ops-migrations"
 
 [triggers]
-# 22:00 UTC = 06:00 BJT (trigger daily-radar.yml prepare-only: fetch -> CI gate -> Pages -> OPS_DB edition)
-# 22:30 UTC = 06:30 BJT (early self-heal re-dispatch if 06:00 prepare failed)
-# 23:25 UTC = 07:25 BJT (Worker direct WeChat morning brief send from frozen OPS_DB edition)
-# 23:35 UTC = 07:35 BJT (resume remaining batches/transient retries & delay check)
-# 23:50 UTC = 07:50 BJT (catchup send if late prepare just finished)
-# 00:00 UTC = 08:00 BJT (auto-send any newly ready edition before 11-state dual-source watchdog & deduped alert)
-# 15 */6 * * * (Cloudflare-dispatched social-auto-harvest.yml to prevent GitHub scheduled cron drops)
-crons = ["0 22 * * *", "30 22 * * *", "25 23 * * *", "35 23 * * *", "50 23 * * *", "0 0 * * *", "15 */6 * * *"]
+# 4 compact Cloudflare Free-tier crons (<= 5 limit) covering all 7 slots:
+# "0,30 22 * * *"     -> 06:00 BJT prepare-only + 06:30 BJT early self-heal
+# "25,35,50 23 * * *" -> 07:25 BJT direct send + 07:35 BJT resume/watchdog + 07:50 BJT catchup send
+# "0 0 * * *"         -> 08:00 BJT auto-send any newly ready edition before 11-state watchdog
+# "15 */6 * * *"      -> Cloudflare-dispatched social-auto-harvest.yml every 6h
+crons = ["0,30 22 * * *", "25,35,50 23 * * *", "0 0 * * *", "15 */6 * * *"]
