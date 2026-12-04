@@ -354,7 +354,7 @@ APIFY_COST_PER_1K = {
     "facebook_ads": 5.00,
     "instagram": 1.80,
     "instagram_posts": 2.30,
-    "linkedin": 2.50,
+    "linkedin": 2.00,
     "youtube": 0.60,
 }
 
@@ -367,6 +367,7 @@ APIFY_ACTORS = {
     "instagram": "apify~instagram-scraper",
     "instagram_posts": "apify~instagram-scraper",
     "instagram_hashtag": "apify~instagram-hashtag-scraper",
+    "linkedin_posts": "harvestapi~linkedin-post-search",
 }
 
 # V6.0 Universal Multi-Product Physical-Grade Gate & Short-Video Inquiry Booster
@@ -2352,6 +2353,99 @@ def harvest_apify_platforms(
         except Exception as e_ig:
             print(f"[WARN] Apify Instagram hashtag '#{ig_tag}' skipped: {e_ig}")
 
+    # 5. V6.3 Apify Cookie-Free LinkedIn Post Search ($0.002/post, strict budget & slot guard)
+    should_run_li_apify = (
+        ("linkedin" in enabled_platforms or "youtube" in enabled_platforms)
+        and (remaining_usd - est_usd) >= 0.35
+        and (hour_slot in (1, 3) or trigger_source == "workflow_dispatch")
+        and bool(LINKEDIN_NATIVE_RFQ_QUERIES)
+    )
+    if should_run_li_apify:
+        picked_li = [
+            LINKEDIN_NATIVE_RFQ_QUERIES[(day_slot + i) % len(LINKEDIN_NATIVE_RFQ_QUERIES)]
+            for i in range(min(2, len(LINKEDIN_NATIVE_RFQ_QUERIES)))
+        ]
+        try:
+            ep_li = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['linkedin_posts']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+            _, li_posts = http_json(
+                ep_li,
+                method="POST",
+                payload={
+                    "searchQueries": [q for q, _ in picked_li],
+                    "maxPosts": 8,
+                    "postedLimit": "week" if max_age_days <= 7 else "month",
+                    "sortBy": "date",
+                },
+                timeout=85,
+            )
+            est_usd += 0.03
+            li_found = 0
+            seen_li_urls = set()
+            if isinstance(li_posts, list):
+                est_usd += (len(li_posts) / 1000.0) * APIFY_COST_PER_1K["linkedin"]
+                for lp in li_posts:
+                    if not isinstance(lp, dict):
+                        continue
+                    txt = str(lp.get("content") or lp.get("text") or lp.get("postContent") or lp.get("commentary") or "").strip()
+                    if len(txt) < 16:
+                        continue
+                    purl = str(lp.get("linkedinUrl") or lp.get("url") or lp.get("postUrl") or "").split("?")[0].strip()
+                    if purl and purl.lower() in seen_li_urls:
+                        continue
+                    posted_raw = lp.get("postedAt")
+                    pub_ts = ""
+                    if isinstance(posted_raw, dict):
+                        pub_ts = str(posted_raw.get("date") or posted_raw.get("timestamp") or "").strip()
+                    elif posted_raw:
+                        pub_ts = str(posted_raw).strip()
+                    if pub_ts and not is_within_max_age(pub_ts, max_age_days):
+                        continue
+                    auth_obj = lp.get("author") if isinstance(lp.get("author"), dict) else {}
+                    auth_name = str(auth_obj.get("name") or lp.get("authorName") or "LinkedIn Buyer").strip()
+                    auth_info = str(auth_obj.get("info") or auth_obj.get("headline") or auth_obj.get("occupation") or "").strip()
+                    auth_url = str(auth_obj.get("linkedinUrl") or auth_obj.get("url") or lp.get("authorUrl") or purl).split("?")[0].strip()
+                    combined = f"{auth_name} {auth_info} {txt}".strip()
+                    if is_chinese_factory_peer(combined, auth_name):
+                        continue
+                    if V6_RETAIL_HARDWARE_RE.search(combined) and not V6_INDUSTRIAL_SPEC_RE.search(combined):
+                        continue
+                    if not (REDDIT_VALVE_PIPE_RE.search(combined) or V6_INDUSTRIAL_SPEC_RE.search(combined)):
+                        continue
+                    if not (TG_BUYER_INTENT_RE.search(combined) or HIGH_INTENT_RE.search(combined) or B2B_BULK_RE.search(combined)):
+                        continue
+                    if negative_rules and match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits):
+                        continue
+                    if purl:
+                        seen_li_urls.add(purl.lower())
+                    ext_id = str(lp.get("id") or lp.get("urn") or hashlib.sha1((purl or txt[:80]).encode("utf-8")).hexdigest()[:12])
+                    auto_country, _ = detect_country(combined, "Global")
+                    auto_cat = detect_product_category(combined, picked_li[0][1])
+                    headline_tag = f" · {auth_info[:60]}" if auth_info else ""
+                    raw_items.append({
+                        "platform": "linkedin",
+                        "sourceMode": "linkedin_public_rfq",
+                        "watchlistHandle": "apify_linkedin",
+                        "watchlistId": "",
+                        "seedArmId": "",
+                        "externalCommentId": f"li_ap_{ext_id}",
+                        "replyCount": None,
+                        "countryHint": auto_country,
+                        "langHint": detect_script_lang(txt, "en"),
+                        "tier": "T1",
+                        "productCategory": auto_cat,
+                        "authorName": auth_name[:120],
+                        "authorHandle": auth_name[:120],
+                        "authorProfileUrl": auth_url or "https://www.linkedin.com/",
+                        "commentText": f"[LinkedIn采购/工程动态{headline_tag}] {txt}"[:1100],
+                        "postTitle": f"[LinkedIn RFQ] {auth_name[:50]}{headline_tag}: {txt[:90]}",
+                        "postUrl": purl or auth_url or "https://www.linkedin.com/",
+                        "publishedAt": pub_ts or now_iso(),
+                    })
+                    li_found += 1
+            print(f"[INFO] Apify LinkedIn post search returned {li_found} fresh RFQ post(s) (<= {max_age_days}d), est=${est_usd:.4f}")
+        except Exception as e_li:
+            print(f"[WARN] Apify LinkedIn post search skipped: {e_li}")
+
     return raw_items, round(est_usd, 4), fused
 
 
@@ -2618,6 +2712,14 @@ def harvest_telegram_public(watchlists=None, max_items=40, max_age_days=DEFAULT_
     return raw_items
 
 
+LINKEDIN_NATIVE_RFQ_QUERIES = [
+    ('"balancing valve" OR "DN150" OR "PN16" ("RFQ" OR "BOQ" OR "looking for supplier" OR "tender")', "valve_pipe"),
+    ('"HDPE pipe" OR "PE100" OR "gate valve" ("RFQ" OR "supplier" OR "quotation" OR "procurement")', "valve_pipe"),
+    ('"XPS insulation" OR "extruded polystyrene" OR "sandwich panel" ("supplier" OR "RFQ" OR "contractor")', "building_materials"),
+    ('"district cooling" OR "chiller plant" OR "heat substation" ("valve" OR "MEP" OR "tender")', "valve_pipe"),
+    ('"slurry pump" OR "XLPE cable" OR "switchgear" ("RFQ" OR "tender" OR "looking for supplier")', "pump_hydraulic"),
+]
+
 LINKEDIN_PUBLIC_RFQ_QUERIES = [
     ('site:linkedin.com/posts ("RFQ" OR "BOQ" OR "looking for supplier" OR "sourcing") ("HDPE pipe" OR "PE100" OR "balancing valve" OR "gate valve")', "valve_pipe"),
     ('site:linkedin.com/posts ("RFQ" OR "tender" OR "need supplier" OR "distributor") ("XPS insulation" OR "sandwich panel" OR "slurry pump" OR "XLPE cable")', "building_materials"),
@@ -2626,11 +2728,143 @@ LINKEDIN_PUBLIC_RFQ_QUERIES = [
 
 
 def harvest_linkedin_public_rfq(max_items=25, max_age_days=DEFAULT_MAX_AGE_DAYS, negative_rules=None, rule_hits=None):
-    """V6.1 Zero-cost LinkedIn public RFQ/BOQ post harvester via Google News RSS (no scraping login needed)."""
+    """V6.3 Unified FREE LinkedIn public RFQ harvester (Tavily + Serper.dev + Brave Search + Google News RSS) with cross-source dedup."""
     raw_items = []
     seen = set()
+    counts = {"tavily": 0, "serper": 0, "brave": 0, "rss": 0}
     age_days = max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS))
-    cutoff_ts = datetime.datetime.now(datetime.timezone.utc).timestamp() - age_days * 86400
+    now_dt = datetime.datetime.now(datetime.timezone.utc)
+    cutoff_ts = now_dt.timestamp() - age_days * 86400
+    day_slot = now_dt.timetuple().tm_yday * 4 + (now_dt.hour // 6)
+
+    def _norm_li_url(u):
+        s = str(u or "").split("?")[0].strip().rstrip("/")
+        return s.lower() if "linkedin.com" in s.lower() else ""
+
+    def _emit_li(title, body, link, author, pub_iso, default_cat, source_tag, count_key):
+        if len(raw_items) >= max_items:
+            return
+        combined = f"{title} {body}".strip()
+        if len(combined) < 16 or is_chinese_factory_peer(combined, author):
+            return
+        if V6_RETAIL_HARDWARE_RE.search(combined) and not V6_INDUSTRIAL_SPEC_RE.search(combined):
+            return
+        if not (REDDIT_VALVE_PIPE_RE.search(combined) or V6_INDUSTRIAL_SPEC_RE.search(combined)):
+            return
+        if not (TG_BUYER_INTENT_RE.search(combined) or HIGH_INTENT_RE.search(combined) or B2B_BULK_RE.search(combined)):
+            return
+        if negative_rules and match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits):
+            return
+        norm_u = _norm_li_url(link)
+        pid = hashlib.sha1((norm_u or f"{title}|{link}").encode("utf-8")).hexdigest()[:12]
+        if pid in seen or (norm_u and norm_u in seen):
+            return
+        seen.add(pid)
+        if norm_u:
+            seen.add(norm_u)
+        clean_author = re.sub(r"\s*[-–|].*$", "", str(author or title)).strip()[:90] or "LinkedIn Buyer"
+        auto_country, _ = detect_country(combined, "Global")
+        auto_cat = detect_product_category(combined, default_cat)
+        clean_link = str(link or "").split("?")[0].strip() or "https://www.linkedin.com/"
+        raw_items.append({
+            "platform": "linkedin",
+            "sourceMode": "linkedin_public_rfq",
+            "watchlistHandle": source_tag,
+            "watchlistId": "",
+            "seedArmId": "",
+            "externalCommentId": f"li_{pid}",
+            "replyCount": None,
+            "countryHint": auto_country,
+            "langHint": detect_script_lang(combined, "en"),
+            "tier": "T1",
+            "productCategory": auto_cat,
+            "authorName": clean_author,
+            "authorHandle": clean_author,
+            "authorProfileUrl": clean_link,
+            "commentText": combined[:1000],
+            "postTitle": f"[LinkedIn RFQ] {str(title or clean_author)[:160]}",
+            "postUrl": clean_link,
+            "publishedAt": pub_iso or now_iso(),
+        })
+        counts[count_key] += 1
+
+    # Rotate 2 native queries for Tavily / Serper / Brave to maximize free monthly quota longevity
+    picked_native = [LINKEDIN_NATIVE_RFQ_QUERIES[(day_slot + i) % len(LINKEDIN_NATIVE_RFQ_QUERIES)] for i in range(min(2, len(LINKEDIN_NATIVE_RFQ_QUERIES)))]
+
+    # Source A: Tavily Search API (1,000 free/mo, auto-renews)
+    tavily_key = os.environ.get("TAVILY_API_KEY", "").strip()
+    if tavily_key and len(raw_items) < max_items:
+        for q_text, default_cat in picked_native:
+            try:
+                _, tv = http_json(
+                    "https://api.tavily.com/search",
+                    method="POST",
+                    payload={
+                        "api_key": tavily_key,
+                        "query": q_text,
+                        "include_domains": ["linkedin.com/posts", "linkedin.com"],
+                        "days": age_days,
+                        "max_results": 8,
+                        "search_depth": "basic",
+                    },
+                    timeout=18,
+                )
+                for res in (tv or {}).get("results") or []:
+                    if not isinstance(res, dict):
+                        continue
+                    r_url = str(res.get("url") or "").strip()
+                    if "linkedin.com" not in r_url.lower():
+                        continue
+                    _emit_li(res.get("title") or "", res.get("content") or "", r_url, "", res.get("published_date") or now_iso(), default_cat, "tavily_linkedin", "tavily")
+            except Exception as e:
+                print(f"[INFO] LinkedIn Tavily query skipped: {e}")
+
+    # Source B: Serper.dev Google SERP API (2,500 free starter credits)
+    serper_key = os.environ.get("SERPER_API_KEY", "").strip()
+    if serper_key and len(raw_items) < max_items:
+        tbs_val = "qdr:w" if age_days <= 7 else "qdr:m"
+        for q_text, default_cat in picked_native:
+            try:
+                _, sp = http_json(
+                    "https://google.serper.dev/search",
+                    method="POST",
+                    headers={"X-API-KEY": serper_key},
+                    payload={"q": f"site:linkedin.com/posts {q_text}", "num": 10, "tbs": tbs_val},
+                    timeout=15,
+                )
+                for res in (sp or {}).get("organic") or []:
+                    if not isinstance(res, dict):
+                        continue
+                    r_url = str(res.get("link") or "").strip()
+                    if "linkedin.com" not in r_url.lower():
+                        continue
+                    _emit_li(res.get("title") or "", res.get("snippet") or "", r_url, "", now_iso(), default_cat, "serper_linkedin", "serper")
+            except Exception as e:
+                print(f"[INFO] LinkedIn Serper query skipped: {e}")
+
+    # Source C: Brave Search API ($5/mo free credits)
+    brave_key = os.environ.get("BRAVE_API_KEY", "").strip()
+    if brave_key and len(raw_items) < max_items:
+        fresh_val = "pw" if age_days <= 7 else "pm"
+        for q_text, default_cat in picked_native:
+            try:
+                bqs = urllib.parse.urlencode({"q": f"site:linkedin.com/posts {q_text}", "count": 10, "freshness": fresh_val})
+                _, br = http_json(
+                    f"https://api.search.brave.com/res/v1/web/search?{bqs}",
+                    headers={"X-Subscription-Token": brave_key, "Accept": "application/json"},
+                    timeout=15,
+                )
+                for res in ((br or {}).get("web") or {}).get("results") or []:
+                    if not isinstance(res, dict):
+                        continue
+                    r_url = str(res.get("url") or "").strip()
+                    if "linkedin.com" not in r_url.lower():
+                        continue
+                    _emit_li(res.get("title") or "", res.get("description") or "", r_url, "", now_iso(), default_cat, "brave_linkedin", "brave")
+            except Exception as e:
+                print(f"[INFO] LinkedIn Brave query skipped: {e}")
+
+    # Source D: Zero-cost Google News RSS fallback
     for q_idx, (q_text, default_cat) in enumerate(LINKEDIN_PUBLIC_RFQ_QUERIES):
         if len(raw_items) >= max_items:
             break
@@ -2656,45 +2890,14 @@ def harvest_linkedin_public_rfq(max_items=25, max_age_days=DEFAULT_MAX_AGE_DAYS,
                         pub_iso = pdt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                     except Exception:
                         pass
-                combined = f"{raw_title} {desc}".strip()
-                if len(combined) < 16 or is_chinese_factory_peer(combined):
-                    continue
-                if not (REDDIT_VALVE_PIPE_RE.search(combined) or V6_INDUSTRIAL_SPEC_RE.search(combined)):
-                    continue
-                if not (TG_BUYER_INTENT_RE.search(combined) or HIGH_INTENT_RE.search(combined) or B2B_BULK_RE.search(combined)):
-                    continue
-                if negative_rules and match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits):
-                    continue
-                pid = hashlib.sha1(f"{raw_title}|{link}".encode("utf-8")).hexdigest()[:12]
-                if pid in seen:
-                    continue
-                seen.add(pid)
-                clean_author = re.sub(r"\s*[-–|].*$", "", raw_title).strip()[:90] or "LinkedIn Buyer"
-                auto_country, _ = detect_country(combined, "Global")
-                auto_cat = detect_product_category(combined, default_cat)
-                raw_items.append({
-                    "platform": "linkedin",
-                    "sourceMode": "linkedin_public_rfq",
-                    "watchlistHandle": "linkedin_posts",
-                    "watchlistId": "",
-                    "seedArmId": "",
-                    "externalCommentId": f"li_{pid}",
-                    "replyCount": None,
-                    "countryHint": auto_country,
-                    "langHint": "en",
-                    "tier": "T1",
-                    "productCategory": auto_cat,
-                    "authorName": clean_author,
-                    "authorHandle": clean_author,
-                    "authorProfileUrl": link or "https://www.linkedin.com/",
-                    "commentText": combined[:1000],
-                    "postTitle": f"[LinkedIn RFQ] {raw_title[:160]}",
-                    "postUrl": link or "https://www.linkedin.com/",
-                    "publishedAt": pub_iso,
-                })
+                _emit_li(raw_title, desc, link, raw_title, pub_iso, default_cat, "rss_linkedin", "rss")
         except Exception as e:
             print(f"[INFO] LinkedIn RSS RFQ query skipped: {e}")
-    print(f"[INFO] LinkedIn FREE public RFQ harvest collected {len(raw_items)} fresh post(s) (<= {age_days}d)")
+
+    print(
+        f"[INFO] LinkedIn FREE search harvest (tavily={counts['tavily']}, serper={counts['serper']}, "
+        f"brave={counts['brave']}, rss={counts['rss']}) collected {len(raw_items)} fresh post(s) (<= {age_days}d)"
+    )
     return raw_items
 
 
@@ -2987,9 +3190,22 @@ def run_harvest(args):
             rule_hits=rule_hits,
             arm_metrics=arm_metrics,
         )
-        raw_items.extend(apify_rows)
-        for pl in ("tiktok", "facebook", "instagram"):
-            if any(r.get("platform") == pl for r in apify_rows):
+        # Deduplicate LinkedIn posts across free search APIs + Apify by canonical postUrl
+        seen_li_post_urls = {
+            str(x.get("postUrl") or "").split("?")[0].rstrip("/").lower()
+            for x in raw_items
+            if x.get("platform") == "linkedin" and x.get("postUrl")
+        }
+        for ar in apify_rows:
+            if ar.get("platform") == "linkedin":
+                u_key = str(ar.get("postUrl") or "").split("?")[0].rstrip("/").lower()
+                if u_key and u_key in seen_li_post_urls:
+                    continue
+                if u_key:
+                    seen_li_post_urls.add(u_key)
+            raw_items.append(ar)
+        for pl in ("tiktok", "facebook", "instagram", "linkedin"):
+            if any(r.get("platform") == pl for r in apify_rows) and pl not in used_platforms:
                 used_platforms.append(pl)
 
     # 3. Rule-based L0 filter + V5.0 dynamic noise shield + A/B reply variant assignment

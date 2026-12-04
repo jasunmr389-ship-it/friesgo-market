@@ -599,7 +599,65 @@ print("PY_V62_OK")
   assert.ok(dailyRadarYml.includes("trigger_worker_send_now"), "daily-radar.yml must expose guarded Worker resend trigger");
   console.log("  PASS V6.2-1..3: Cross-day WeChat rotation, triage lock guard & trade-data no-regression guard verified");
 
-  console.log("\n✅ ALL V6.0 + V6.1 + V6.2 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
+  // V6.3-1: Unified LinkedIn Multi-Source Harvester (Tavily + Serper + Brave + Apify harvestapi~linkedin-post-search) & Dedup
+  const pyV63 = execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import os, scripts.harvest_social as hs
+assert hs.APIFY_ACTORS.get("linkedin_posts") == "harvestapi~linkedin-post-search"
+assert len(hs.LINKEDIN_NATIVE_RFQ_QUERIES) >= 3
+
+orig_http_json = hs.http_json
+orig_http_text = hs.http_text
+try:
+    os.environ["TAVILY_API_KEY"] = "tv_test_key"
+    os.environ["SERPER_API_KEY"] = "sp_test_key"
+    os.environ["BRAVE_API_KEY"] = "br_test_key"
+
+    def fake_http_json(url, method="GET", headers=None, payload=None, timeout=25):
+        if "api.tavily.com" in url:
+            return 200, {"results": [
+                {"url": "https://www.linkedin.com/posts/buyer-kz_1001", "title": "Astana EPC Procurement", "content": "RFQ for DN150 PN16 balancing valve in Kazakhstan, looking for supplier"},
+                {"url": "https://www.linkedin.com/posts/cn-peer_999", "title": "Wenzhou Valve Co., Ltd", "content": "Made in China gate valve DN150 PN16 factory WeChat: 123"},
+            ]}
+        if "google.serper.dev" in url:
+            return 200, {"organic": [
+                {"link": "https://www.linkedin.com/posts/buyer-kz_1001?trk=feed", "title": "Astana EPC Duplicate", "snippet": "RFQ for DN150 PN16 balancing valve in Kazakhstan"},
+                {"link": "https://www.linkedin.com/posts/uae-mep_2002", "title": "Dubai MEP Contractor", "snippet": "BOQ urgent need supplier for district cooling HDPE PE100 pipe in Dubai"},
+            ]}
+        if "api.search.brave.com" in url:
+            return 200, {"web": {"results": [
+                {"url": "https://www.linkedin.com/posts/saudi-xps_3003", "title": "Riyadh Insulation Bid", "description": "Looking for supplier of 5000 sqm XPS insulation board in Saudi Arabia RFQ"},
+            ]}}
+        return 200, {}
+
+    def fake_http_text(url, headers=None, timeout=15):
+        return "<rss><channel></channel></rss>"
+
+    hs.http_json = fake_http_json
+    hs.http_text = fake_http_text
+    rows = hs.harvest_linkedin_public_rfq(max_items=20, max_age_days=14)
+    urls = [r["postUrl"] for r in rows]
+    assert len(rows) == 3, f"Expected 3 deduplicated non-peer LinkedIn RFQs across Tavily+Serper+Brave, got {len(rows)}: {urls}"
+    assert "https://www.linkedin.com/posts/buyer-kz_1001" in urls
+    assert "https://www.linkedin.com/posts/uae-mep_2002" in urls
+    assert "https://www.linkedin.com/posts/saudi-xps_3003" in urls
+    print("PY_V63_OK")
+finally:
+    hs.http_json = orig_http_json
+    hs.http_text = orig_http_text
+      `,
+    ],
+    { cwd: ROOT, encoding: "utf8" }
+  );
+  assert.ok(pyV63.includes("PY_V63_OK"));
+  const shYml = fs.readFileSync(path.join(ROOT, ".github/workflows/social-auto-harvest.yml"), "utf8");
+  assert.ok(shYml.includes("TAVILY_API_KEY") && shYml.includes("SERPER_API_KEY") && shYml.includes("BRAVE_API_KEY"), "Workflow must wire Tavily, Serper & Brave secrets");
+  console.log("  PASS V6.3-1: Unified LinkedIn multi-source harvest (Tavily+Serper+Brave+Apify), cross-source dedup & China peer filter verified");
+
+  console.log("\n✅ ALL V6.0 + V6.1 + V6.2 + V6.3 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
 })().catch((err) => {
   console.error("FAIL:", err);
   process.exit(1);
