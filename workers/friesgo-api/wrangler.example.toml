@@ -16,6 +16,8 @@ GMAPS_EMP_MONTHLY_CAP = "250"
 V3_SLICE1_ENABLED = "0"
 V31_AI_ASSIST_ENABLED = "0"
 OPS_GENERATION = "gen1"
+# Optional public Cloudflare Turnstile site key (paired with TURNSTILE_SECRET_KEY secret; leave "" when unset)
+TURNSTILE_SITE_KEY = ""
 
 [[d1_databases]]
 binding = "DB"
@@ -43,6 +45,7 @@ GMAPS_EMP_MONTHLY_CAP = "250"
 V3_SLICE1_ENABLED = "1"
 V31_AI_ASSIST_ENABLED = "0"
 OPS_GENERATION = "gen1"
+TURNSTILE_SITE_KEY = ""
 
 [[env.staging.d1_databases]]
 binding = "DB"

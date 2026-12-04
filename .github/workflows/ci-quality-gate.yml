@@ -111,6 +111,9 @@ jobs:
       - name: Run Cloud API Security, RBAC, 2FA, Locks, Dedupe & Restore Tests
         run: node --test tests/m2a-api-security.test.js
 
+      - name: Run V6.6 Batch 1-4 Security, Cron/Sync, Provenance & Pool UX Regression Tests
+        run: node --test tests/batch1-security-and-locks.test.js tests/batch2-cron-sync-and-reminders.test.js tests/batch3-origin-provenance.test.js tests/batch4-pool-ui-and-webmail.test.js
+
       - name: Run V3.0 Slice-1 Security, Isolation, Monetary, Public Intake & Browser Gate
         run: node tests/v3-slice1-verify.js
 
