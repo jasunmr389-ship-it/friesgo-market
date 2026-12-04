@@ -252,25 +252,25 @@ ISO2_TO_COUNTRY = {
 }
 
 TIKTOK_KEYWORD_SEEDS = [
-    ("HDPE pipe factory", "en", "valve_pipe", "Saudi Arabia"),
-    ("HDPE pipe price", "en", "valve_pipe", "United Arab Emirates"),
-    ("butt fusion machine", "en", "valve_pipe", "Saudi Arabia"),
-    ("gate valve factory", "en", "valve_pipe", "Nigeria"),
-    ("اسعار انابيب HDPE", "ar", "valve_pipe", "Saudi Arabia"),
-    ("harga pipa HDPE", "id", "valve_pipe", "Indonesia"),
-    ("giá ống HDPE", "vi", "valve_pipe", "Vietnam"),
-    ("трубы ПНД цена", "ru", "valve_pipe", "Kazakhstan"),
-    ("precio tubería HDPE", "es", "valve_pipe", "Mexico"),
-    ("ท่อ HDPE ราคา", "th", "valve_pipe", "Thailand"),
+    ("صمامات صناعية مورد", "ar", "valve_pipe", "Saudi Arabia"),
+    ("مواسير HDPE مشاريع", "ar", "valve_pipe", "Saudi Arabia"),
+    ("distributor pipa HDPE proyek", "id", "valve_pipe", "Indonesia"),
+    ("báo giá ống HDPE công trình", "vi", "valve_pipe", "Vietnam"),
+    ("монтаж ИТП БТП клапаны", "ru", "valve_pipe", "Kazakhstan"),
+    ("балансировочный клапан Danfoss монтаж", "ru", "valve_pipe", "Kazakhstan"),
+    ("distribuidor tubería HDPE válvulas", "es", "valve_pipe", "Mexico"),
+    ("ท่อ HDPE งานโครงการ", "th", "valve_pipe", "Thailand"),
+    ("district cooling balancing valve", "en", "valve_pipe", "United Arab Emirates"),
+    ("DN150 PN16 flange valve", "en", "valve_pipe", "Nigeria"),
 ]
 
-# Viral B2B TikTok hashtags where Valve & PE/HDPE Pipe factories and contractors actually tag product demos
+# Viral B2B TikTok hashtags focused on field installations & contractor projects (avoiding China factory spam)
 TIKTOK_HASHTAG_SEEDS = [
-    (["hdpepipe", "pepipe"], "en", "valve_pipe", "Saudi Arabia"),
-    (["industrialvalve", "gatevalve"], "en", "valve_pipe", "United Arab Emirates"),
-    (["butterflyvalve", "ballvalve"], "en", "valve_pipe", "Nigeria"),
+    (["districtcooling", "mepcontractor"], "en", "valve_pipe", "United Arab Emirates"),
+    (["монтажитп", "котельная"], "ru", "valve_pipe", "Kazakhstan"),
+    (["proyekpipa", "pipahdpe"], "id", "valve_pipe", "Indonesia"),
     (["buttfusion", "hdpewelding"], "en", "valve_pipe", "Saudi Arabia"),
-    (["pipahdpe", "onghdpe"], "id", "valve_pipe", "Indonesia"),
+    (["industrialvalve", "pn16"], "en", "valve_pipe", "Nigeria"),
 ]
 
 VIDEO_NOISE_RE = re.compile(
@@ -342,6 +342,7 @@ CATEGORY_PATTERNS = [
     ("machinery_agri", r"excavator|loader|tractor|agri|forklift|معدات\s*ثقيلة|زراعية|máy\s*công\s*trình|รถขุด|спецтехник"),
     ("automation_air", r"compressor|plc|sensor|automation|motor|ضاغط\s*هواء|máy\s*nén\s*khí|ปั๊มลม|компрессор"),
     ("construction_hardware", r"scaffold|crane|hoist|hardware|bearing|سقالات|رافعة|giàn\s*giáo|นั่งร้าน|кран|iskele"),
+    ("building_materials", r"\bxps\b|extruded\s+polystyrene|tile\s+backer|wedi|sandwich\s+panel|thermal\s+insulation|пеноплэкс|утеплител|теплоизоляц|عزل\s*حراري"),
 ]
 
 # Approximate Apify pay-per-result unit cost (USD per 1,000 results) for conservative budget accounting
@@ -691,6 +692,105 @@ def http_json(url, method="GET", headers=None, payload=None, timeout=25):
         raise RuntimeError(f"HTTP Error {e.code}: {e.reason}" + (f" | {body_snip}" if body_snip else "")) from None
 
 
+def http_text(url, headers=None, timeout=15):
+    hdrs = {"User-Agent": "Mozilla/5.0 (compatible; FriesGoBot/6.1)", "Accept": "text/html,application/xml,application/xhtml+xml,*/*"}
+    if headers:
+        hdrs.update(headers)
+    req = urllib.request.Request(url, headers=hdrs, method="GET")
+    ctx = ssl.create_default_context()
+    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+        return resp.read().decode("utf-8", errors="replace")
+
+
+CHINA_FACTORY_PEER_RE = re.compile(
+    r"(?:\b(?:made\s+in\s+china|china\s+(?:valve|pipe|factory|manufacturer|supplier)|chinese\s+(?:factory|manufacturer)|"
+    r"wenzhou|taizhou|zhejiang|shandong|hebei|ningbo|guangzhou|shenzhen|foshan|suzhou|tianjin|yongjia)\b|"
+    r"\b[a-z0-9\s-]{2,30}\s+co\.?,?\s*ltd\b|alibaba\.com|1688\.com|\bwechat\s*[:：]|中国工厂|源头厂家|温州|浙江|山东|河北)",
+    re.I,
+)
+LOCAL_BUYER_CUE_RE = re.compile(
+    r"\b(?:rfq|boq|looking\s+for\s+(?:supplier|manufacturer|quote)|need\s+quote|tender|project\s+in|contractor|distributor|importer)\b|"
+    r"куплю|ищем\s+поставщика|тендер|монтаж\s+итп|مطلوب|مناقص",
+    re.I,
+)
+
+
+def is_chinese_factory_peer(text, handle=""):
+    combined = f"{handle} {text}".strip()
+    if not combined:
+        return False
+    if CHINA_FACTORY_PEER_RE.search(combined) and not LOCAL_BUYER_CUE_RE.search(text or ""):
+        return True
+    return False
+
+
+def fetch_apify_real_monthly_usage(token):
+    """Query Apify official monthly usage endpoint to enforce accurate budget fuse including compute units."""
+    tok = str(token or "").strip()
+    if not tok:
+        return None
+    try:
+        ep = f"https://api.apify.com/v2/users/me/usage/monthly?token={urllib.parse.quote(tok)}"
+        _, resp = http_json(ep, timeout=10)
+        data = (resp.get("data") if isinstance(resp, dict) and isinstance(resp.get("data"), dict) else resp) or {}
+        for key in ("totalUsageCreditsUsdAfterVolumeDiscount", "totalUsageCreditsUsd", "totalUsageUsd"):
+            val = data.get(key)
+            if val is not None:
+                return max(0.0, float(val))
+    except Exception as e:
+        print(f"[INFO] Apify real usage endpoint check skipped: {e}")
+    return None
+
+
+def fetch_youtube_channel_videos_zero_quota(channel_id, api_key="", max_results=5):
+    """Discover latest videos for a YouTube channel at 0 quota via Atom RSS, falling back to 1-unit playlistItems (never 100-unit search.list)."""
+    cid = str(channel_id or "").strip()
+    if not cid:
+        return []
+    videos = []
+    try:
+        xml_txt = http_text(f"https://www.youtube.com/feeds/videos.xml?channel_id={urllib.parse.quote(cid)}", timeout=12)
+        root = ET.fromstring(xml_txt)
+        ns = {
+            "atom": "http://www.w3.org/2005/Atom",
+            "yt": "http://www.youtube.com/xml/schemas/2015",
+        }
+        ch_author = html.unescape(str(root.findtext("atom:author/atom:name", default="", namespaces=ns) or "")).strip()
+        for entry in root.findall("atom:entry", ns)[:max_results]:
+            vid = str(entry.findtext("yt:videoId", default="", namespaces=ns) or "").strip()
+            vtitle = html.unescape(str(entry.findtext("atom:title", default="", namespaces=ns) or "")).strip()
+            if vid:
+                videos.append({"videoId": vid, "postTitle": vtitle, "channelTitle": ch_author})
+        if videos:
+            return videos
+    except Exception:
+        pass
+
+    if api_key and cid.startswith("UC") and len(cid) > 4:
+        uploads_id = "UU" + cid[2:]
+        try:
+            pqs = urllib.parse.urlencode({
+                "part": "snippet",
+                "playlistId": uploads_id,
+                "maxResults": max_results,
+                "key": api_key,
+            })
+            _, pdata = http_json(f"https://www.googleapis.com/youtube/v3/playlistItems?{pqs}", timeout=12)
+            for it in pdata.get("items") or []:
+                snip = it.get("snippet") or {}
+                res_id = snip.get("resourceId") or {}
+                vid = str(res_id.get("videoId") or "").strip()
+                if vid:
+                    videos.append({
+                        "videoId": vid,
+                        "postTitle": html.unescape(str(snip.get("title") or "")),
+                        "channelTitle": html.unescape(str(snip.get("channelTitle") or "")),
+                    })
+        except Exception as e:
+            print(f"[WARN] YouTube uploads playlist fetch failed ({cid}): {e}")
+    return videos
+
+
 def detect_script_lang(text, fallback="en"):
     t = str(text or "")
     if re.search(r"[\u1000-\u109F]", t):
@@ -1009,8 +1109,9 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
     """Deterministic L0 pre-filter & B2B/pain-point/retail scorer with V6.0 physical-grade gate & short-video booster."""
     text = str(raw_item.get("commentText") or "").strip()
     plat_lower = str(raw_item.get("platform") or "youtube").lower()
+    source_mode = str(raw_item.get("sourceMode") or "keyword_discovery").lower()
     meaningful_chars = re.sub(r"[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0900-\u09FF\u0E00-\u0E7F\u1000-\u109F\u1780-\u17FF\u4E00-\u9FFF]+", "", text)
-    min_len = 2 if plat_lower in ("tiktok", "instagram", "facebook") else 4
+    min_len = 2 if plat_lower in ("tiktok", "instagram", "facebook", "telegram") else 4
     if len(text) < min_len or len(meaningful_chars) < min_len:
         return None
     pub_raw = str(raw_item.get("publishedAt") or "").strip()
@@ -1024,6 +1125,12 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
         }
     post_title_s = str(raw_item.get("postTitle") or "")
     combined_ctx = f"{text} {post_title_s}"
+    if is_chinese_factory_peer(combined_ctx, raw_item.get("authorHandle") or raw_item.get("authorName") or ""):
+        return {
+            "intentGrade": "C",
+            "intentScore": 8,
+            "commentZh": f"[疑似中国工厂/贸易同行] {text[:160]}",
+        }
     if negative_rules:
         if match_dynamic_negative_rules(post_title_s, negative_rules, scope="video_title", hit_counter=rule_hits) or match_dynamic_negative_rules(
             text, negative_rules, scope="comment", hit_counter=rule_hits
@@ -1067,6 +1174,12 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
         grade, score = "A", 90
     elif has_hi:
         grade, score = "A", 84
+    elif source_mode in ("ig_contractor_profile", "fb_advertiser_page"):
+        grade, score = ("A", 84) if (has_ct or (has_b2b and has_ind_spec)) else ("B", 74)
+        signal_kind = "b2b_entity_profile"
+    elif source_mode in ("telegram_public_channel", "linkedin_public_rfq"):
+        grade, score = ("A", 86 if has_ct else 82) if (has_b2b or has_ct or has_med) else ("B", 70)
+        signal_kind = "public_rfq_channel"
     elif has_ct and (has_med or has_short_inq):
         grade, score = "A", 82
     elif plat_lower in ("tiktok", "instagram", "facebook") and has_short_inq and not is_retail:
@@ -1263,6 +1376,7 @@ def harvest_youtube_free(
     rule_hits=None,
     arm_metrics=None,
     category_anchor=None,
+    trigger_source="cron",
 ):
     """Harvest strictly fresh (<= max_age_days) comments using FREE YouTube Data API v3 with V5.0 Bandit arm selection."""
     api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
@@ -1286,10 +1400,14 @@ def harvest_youtube_free(
     slot_idx = day_num * 4 + hour_slot
 
     # V5.0: Prefer D1 Bandit-scored seed arms (80% top winners + 20% exploration, >=75% valve_pipe anchor)
+    # V6.1: Cap at 6 slots and run keyword search.list only on slots 0/2 (or manual dispatch) to protect daily quota!
     anchor_cat = (category_anchor or {}).get("primaryCategory", "valve_pipe")
     anchor_share = float((category_anchor or {}).get("minShare", 0.75) or 0.75)
-    bandit_yt = select_bandit_arms(seed_arms, "youtube", total_slots=10, primary_category=anchor_cat, min_primary_share=anchor_share, slot_idx=slot_idx)
-    if bandit_yt:
+    run_kw_search = (hour_slot in (0, 2)) or (trigger_source == "workflow_dispatch")
+    bandit_yt = select_bandit_arms(seed_arms, "youtube", total_slots=6, primary_category=anchor_cat, min_primary_share=anchor_share, slot_idx=slot_idx) if run_kw_search else []
+    if not run_kw_search:
+        selected_seeds = []
+    elif bandit_yt:
         selected_seeds = [
             (
                 str(a.get("lang") or "en"),
@@ -1320,10 +1438,10 @@ def harvest_youtube_free(
             for grp in priority_by_lang:
                 if depth < len(grp):
                     priority_seeds.append(grp[depth])
-        pri_cnt = min(8, len(priority_seeds))
-        oth_cnt = min(2, len(other_seeds))
-        selected_seeds = [priority_seeds[(slot_idx * 8 + k) % len(priority_seeds)] for k in range(pri_cnt)] if priority_seeds else []
-        selected_seeds += [other_seeds[(slot_idx * 2 + k) % len(other_seeds)] for k in range(oth_cnt)] if other_seeds else []
+        pri_cnt = min(5, len(priority_seeds))
+        oth_cnt = min(1, len(other_seeds))
+        selected_seeds = [priority_seeds[(slot_idx * 5 + k) % len(priority_seeds)] for k in range(pri_cnt)] if priority_seeds else []
+        selected_seeds += [other_seeds[(slot_idx + k) % len(other_seeds)] for k in range(oth_cnt)] if other_seeds else []
 
     if arm_metrics is not None:
         for _, _, _, _, aid in selected_seeds:
@@ -1372,38 +1490,26 @@ def harvest_youtube_free(
                 except Exception as e:
                     print(f"[WARN] YouTube handle resolve failed ({m_hdl.group(1)}): {e}")
         if channel_id:
-            try:
-                vqs = urllib.parse.urlencode({
-                    "part": "snippet",
-                    "channelId": channel_id,
-                    "type": "video",
-                    "order": "date",
-                    "maxResults": 5,
-                    "key": api_key,
+            ch_videos = fetch_youtube_channel_videos_zero_quota(channel_id, api_key=api_key, max_results=5)
+            for ch_v in ch_videos:
+                vid = ch_v.get("videoId") or ""
+                if not vid or vid in seen_videos:
+                    continue
+                seen_videos.add(vid)
+                video_queue.append({
+                    "videoId": vid,
+                    "postTitle": ch_v.get("postTitle") or wl.get("handle_or_name") or "",
+                    "countryHint": wl.get("country_hint") or "",
+                    "langHint": "",
+                    "productCategory": wl.get("product_category") or "valve_pipe",
+                    "sourceMode": "competitor_watchlist",
+                    "watchlistHandle": wl.get("handle_or_name") or "",
+                    "watchlistId": str(wl.get("id") or ""),
+                    "seedArmId": "",
+                    "sourceChannelId": channel_id,
+                    "sourceChannelTitle": ch_v.get("channelTitle") or wl.get("handle_or_name") or "",
+                    "tier": wl.get("tier") or "T1",
                 })
-                _, vdata = http_json(f"https://www.googleapis.com/youtube/v3/search?{vqs}", timeout=15)
-                for it in vdata.get("items") or []:
-                    vid = ((it.get("id") or {}).get("videoId") or "").strip()
-                    if not vid or vid in seen_videos:
-                        continue
-                    seen_videos.add(vid)
-                    snip = it.get("snippet") or {}
-                    video_queue.append({
-                        "videoId": vid,
-                        "postTitle": html.unescape(str(snip.get("title") or wl.get("handle_or_name") or "")),
-                        "countryHint": wl.get("country_hint") or "",
-                        "langHint": "",
-                        "productCategory": wl.get("product_category") or "valve_pipe",
-                        "sourceMode": "competitor_watchlist",
-                        "watchlistHandle": wl.get("handle_or_name") or "",
-                        "watchlistId": str(wl.get("id") or ""),
-                        "seedArmId": "",
-                        "sourceChannelId": channel_id,
-                        "sourceChannelTitle": html.unescape(str(snip.get("channelTitle") or wl.get("handle_or_name") or "")),
-                        "tier": wl.get("tier") or "T1",
-                    })
-            except Exception as e:
-                print(f"[WARN] YouTube channel video list failed ({channel_id}): {e}")
 
     # 2. Keyword video discovery: mix evergreen top-ranked relevance + 365d viewCount
     for s_idx, (lang, query, prod_cat, c_hint, arm_id) in enumerate(selected_seeds):
@@ -1447,6 +1553,10 @@ def harvest_youtube_free(
                     "tier": "T1",
                 })
         except Exception as e:
+            msg_e = str(e)
+            if "429" in msg_e or "quotaExceeded" in msg_e:
+                print(f"[WARN] YouTube search quota exhausted (429); stopping keyword search loop early and keeping zero-quota watchlist RSS.")
+                break
             print(f"[WARN] YouTube search failed ({lang}): {e}")
 
     # 2b. Batch videos.list(part=statistics) (ONLY 1 quota unit per 50 videos!) to drop 0-comment videos & prioritize active ones
@@ -1857,6 +1967,8 @@ def harvest_apify_platforms(
                     search_payload["searchQueries"] = tt_terms
                     search_payload["searchSection"] = "/video"
                 _, vids = http_json(ep_search, method="POST", payload=search_payload, timeout=85)
+                est_usd += 0.03
+                arm_cost += 0.03
                 video_meta = {}
                 if isinstance(vids, list):
                     c_add = (len(vids) / 1000.0) * 4.0
@@ -1871,6 +1983,8 @@ def harvest_apify_platforms(
                         vtext = str(v.get("text") or tt_query)[:180]
                         creator_h = str(((v.get("authorMeta") or {}).get("name")) or "").strip()
                         if not vurl or "/video/" not in vurl or ccnt <= 0 or VIDEO_NOISE_RE.search(vtext):
+                            continue
+                        if is_chinese_factory_peer(vtext, creator_h):
                             continue
                         if negative_rules and match_dynamic_negative_rules(vtext, negative_rules, scope="video_title", hit_counter=rule_hits):
                             continue
@@ -1972,7 +2086,10 @@ def harvest_apify_platforms(
                     payload={"startUrls": [{"url": ad_lib_url}], "resultsLimit": 6},
                     timeout=85,
                 )
+                est_usd += 0.03
+                fb_arm_cost += 0.03
                 ad_targets = {}
+                fb_ad_entities = 0
                 if isinstance(ads, list):
                     c_add = (len(ads) / 1000.0) * APIFY_COST_PER_1K["facebook_ads"]
                     est_usd += c_add
@@ -1983,8 +2100,34 @@ def harvest_apify_platforms(
                         snap = ad.get("snapshot") if isinstance(ad.get("snapshot"), dict) else {}
                         page_url = str(ad.get("pageProfileUri") or snap.get("page_profile_uri") or ad.get("pageUrl") or "").strip()
                         page_name = str(ad.get("pageName") or snap.get("page_name") or fb_q).strip()
-                        if page_url.startswith("http") and "facebook.com" in page_url.lower() and len(ad_targets) < 3:
-                            ad_targets[page_url.rstrip("/").lower()] = {"url": page_url, "name": page_name[:120]}
+                        ad_body = str(((snap.get("body") or {}).get("text") if isinstance(snap.get("body"), dict) else snap.get("body")) or ad.get("adText") or ad.get("title") or "").strip()
+                        link_url = str(snap.get("link_url") or ad.get("linkUrl") or "").strip()
+                        ad_id = str(ad.get("adArchiveID") or ad.get("adArchiveId") or ad.get("pageID") or page_url or page_name).strip()
+                        if page_url.startswith("http") and "facebook.com" in page_url.lower() and not is_chinese_factory_peer(f"{ad_body} {page_name}", page_name):
+                            if len(ad_targets) < 3:
+                                ad_targets[page_url.rstrip("/").lower()] = {"url": page_url, "name": page_name[:120]}
+                            if fb_ad_entities < 4:
+                                raw_items.append({
+                                    "platform": "facebook",
+                                    "sourceMode": "fb_advertiser_page",
+                                    "watchlistHandle": page_name[:80],
+                                    "watchlistId": "",
+                                    "seedArmId": fb_arm_id,
+                                    "externalCommentId": f"fb_ad_{hashlib.sha1(ad_id.encode('utf-8')).hexdigest()[:14]}",
+                                    "replyCount": None,
+                                    "countryHint": fb_country,
+                                    "langHint": fb_lang,
+                                    "tier": "T1",
+                                    "productCategory": fb_cat,
+                                    "authorName": page_name[:120],
+                                    "authorHandle": page_name[:120],
+                                    "authorProfileUrl": page_url,
+                                    "commentText": f"[FB活跃投放本地分销商/工程商 · {fb_q}] {ad_body[:320]} {link_url}".strip(),
+                                    "postTitle": f"[FB广告主主体] {page_name[:90]} - {fb_q}",
+                                    "postUrl": page_url,
+                                    "publishedAt": now_iso(),
+                                })
+                                fb_ad_entities += 1
                 fb_post_targets = {}
                 if ad_targets and (remaining_usd - est_usd) >= 0.25:
                     # Step 1: Discover active commented post URLs from advertiser pages (facebook-comments-scraper requires Post URLs, not Page URLs)
@@ -2088,19 +2231,57 @@ def harvest_apify_platforms(
                 payload={"hashtags": [ig_tag], "resultsLimit": 8},
                 timeout=85,
             )
+            est_usd += 0.03
             ig_found = 0
+            ig_profiles_found = 0
+            seen_ig_owners = set()
             if isinstance(ig_posts, list):
                 est_usd += (len(ig_posts) / 1000.0) * APIFY_COST_PER_1K["instagram_posts"]
                 for ip in ig_posts:
                     if not isinstance(ip, dict):
                         continue
                     purl = str(ip.get("url") or "").strip()
-                    caption = str(ip.get("caption") or f"#{ig_tag}")[:200]
+                    caption = str(ip.get("caption") or f"#{ig_tag}")[:360]
+                    post_ts = str(ip.get("timestamp") or "").strip()
+                    owner_u = str(ip.get("ownerUsername") or "").strip().lstrip("@")
+                    owner_fn = str(ip.get("ownerFullName") or owner_u).strip()
+                    post_id = str(ip.get("id") or ip.get("shortCode") or purl).strip()
+                    # V6.1: Extract local field contractor / EPC poster profile directly (not just comments!)
+                    if (
+                        owner_u
+                        and owner_u.lower() not in seen_ig_owners
+                        and ig_profiles_found < 5
+                        and (not post_ts or is_within_max_age(post_ts, max(max_age_days, 30)))
+                        and not is_chinese_factory_peer(caption, owner_u)
+                        and (not V6_RETAIL_HARDWARE_RE.search(caption) or V6_INDUSTRIAL_SPEC_RE.search(caption))
+                    ):
+                        seen_ig_owners.add(owner_u.lower())
+                        raw_items.append({
+                            "platform": "instagram",
+                            "sourceMode": "ig_contractor_profile",
+                            "watchlistHandle": f"#{ig_tag}",
+                            "watchlistId": "",
+                            "seedArmId": "",
+                            "externalCommentId": f"ig_post_{post_id}",
+                            "replyCount": None,
+                            "countryHint": ig_country,
+                            "langHint": ig_lang,
+                            "tier": "T1",
+                            "productCategory": ig_cat,
+                            "authorName": owner_fn[:120],
+                            "authorHandle": owner_u[:120],
+                            "authorProfileUrl": f"https://www.instagram.com/{owner_u}/",
+                            "commentText": f"[IG工地工程商/发帖主体 #{ig_tag}] {caption}",
+                            "postTitle": f"[IG工地实拍 #{ig_tag}] {caption[:140]}",
+                            "postUrl": purl or f"https://www.instagram.com/{owner_u}/",
+                            "publishedAt": post_ts or now_iso(),
+                        })
+                        ig_profiles_found += 1
                     for lc in (ip.get("latestComments") or []):
                         if not isinstance(lc, dict):
                             continue
                         ctext = str(lc.get("text") or "").strip()
-                        pts = str(lc.get("timestamp") or ip.get("timestamp") or "").strip()
+                        pts = str(lc.get("timestamp") or post_ts).strip()
                         if not ctext or (pts and not is_within_max_age(pts, max_age_days)):
                             continue
                         cauth = str(lc.get("ownerUsername") or "IG Buyer").strip()
@@ -2120,12 +2301,12 @@ def harvest_apify_platforms(
                             "authorHandle": cauth,
                             "authorProfileUrl": f"https://www.instagram.com/{cauth}/" if cauth else "",
                             "commentText": ctext,
-                            "postTitle": caption,
+                            "postTitle": caption[:200],
                             "postUrl": purl,
                             "publishedAt": pts or now_iso(),
                         })
                         ig_found += 1
-            print(f"[INFO] Apify Instagram hashtag '#{ig_tag}' returned {ig_found} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
+            print(f"[INFO] Apify Instagram hashtag '#{ig_tag}' returned {ig_found} fresh comments + {ig_profiles_found} contractor profile(s), est=${est_usd:.4f}")
         except Exception as e_ig:
             print(f"[WARN] Apify Instagram hashtag '#{ig_tag}' skipped: {e_ig}")
 
@@ -2133,18 +2314,22 @@ def harvest_apify_platforms(
 
 
 REDDIT_INDUSTRIAL_SUB_LIST = [
-    "Plumbing",
-    "WaterTreatment",
-    "CivilEngineering",
+    "CommercialHVAC",
+    "HVAC",
     "MEPEngineering",
+    "ProcessEngineering",
+    "ChemicalEngineering",
+    "WaterTreatment",
+    "IndustrialMaintenance",
+    "buildingscience",
+    "CivilEngineering",
     "oilandgasworkers",
     "irrigation",
-    "Construction",
     "Manufacturing",
 ]
 REDDIT_VALVE_PIPE_RE = re.compile(
     CATEGORY_PATTERNS[0][1]
-    + r"|\b(?:xps\s+insulation|underfloor\s+heating|tile\s+backer|sandwich\s+panel|"
+    + r"|\b(?:xps\s+insulation|extruded\s+polystyrene|underfloor\s+heating|tile\s+backer|sandwich\s+panel|"
     + r"steel\s+structure|prefab\s+warehouse|xlpe\s+cable|switchgear|transformer|"
     + r"screw\s+air\s+compressor|slurry\s+pump|solar\s+borehole\s+pump|balancing\s+valve|dpcv|district\s+cooling)\b",
     re.I,
@@ -2153,6 +2338,8 @@ REDDIT_GNEWS_QUERIES = [
     ("site:reddit.com (\"HDPE pipe\" OR \"PE100\" OR \"butt fusion\" OR \"electrofusion\")", "valve_pipe"),
     ("site:reddit.com (\"gate valve\" OR \"butterfly valve\" OR \"ball valve\" OR \"industrial flange\")", "valve_pipe"),
     ("site:reddit.com (\"pipe supplier\" OR \"valve supplier\" OR \"ductile iron\" OR \"PN16\" OR \"Class 150\")", "valve_pipe"),
+    ("site:reddit.com (\"balancing valve\" OR \"chiller plant\" OR \"district cooling\" OR \"DPCV\" OR \"Danfoss\")", "valve_pipe"),
+    ("site:reddit.com (\"XPS insulation\" OR \"extruded polystyrene\" OR \"slurry pump\" OR \"XLPE cable\" OR \"switchgear\")", "building_materials"),
 ]
 
 
@@ -2184,6 +2371,8 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
             return
         seen_ids.add(pid)
         clean_author = str(author or "Reddit Engineer").strip()
+        auto_country, _ = detect_country(combined, "Global")
+        auto_cat = detect_product_category(combined, prod_cat or "valve_pipe")
         raw_items.append({
             "platform": "reddit",
             "sourceMode": source_mode,
@@ -2192,10 +2381,10 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
             "seedArmId": "",
             "externalCommentId": f"rd_{pid}",
             "replyCount": int(num_comments or 0),
-            "countryHint": "Global",
+            "countryHint": auto_country,
             "langHint": "en",
             "tier": "T1",
-            "productCategory": prod_cat,
+            "productCategory": auto_cat,
             "authorName": f"u/{clean_author}" if not clean_author.startswith("u/") else clean_author,
             "authorHandle": clean_author.lstrip("u/"),
             "authorProfileUrl": f"https://www.reddit.com/user/{clean_author.lstrip('u/')}" if clean_author != "Reddit Engineer" else post_url,
@@ -2205,13 +2394,13 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
             "publishedAt": pub_iso or now_iso(),
         })
 
-    # Tier 1: Arctic Shift public Reddit mirror (polite 1.2s spacing prevents 422 timeouts)
-    picked_subs = [REDDIT_INDUSTRIAL_SUB_LIST[(day_slot + i) % len(REDDIT_INDUSTRIAL_SUB_LIST)] for i in range(4)]
+    # Tier 1: Arctic Shift public Reddit mirror (polite 1.0s spacing prevents 422 timeouts)
+    picked_subs = [REDDIT_INDUSTRIAL_SUB_LIST[(day_slot + i) % len(REDDIT_INDUSTRIAL_SUB_LIST)] for i in range(6)]
     for sub_idx, sub in enumerate(picked_subs):
         if len(raw_items) >= max_items:
             break
         if sub_idx > 0:
-            time.sleep(1.2)
+            time.sleep(1.0)
         try:
             qs = urllib.parse.urlencode({
                 "subreddit": sub,
@@ -2287,6 +2476,186 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
             print(f"[INFO] Reddit RSS query skipped ({q_text[:36]}): {e}")
 
     print(f"[INFO] Reddit FREE industrial engineering harvest collected {len(raw_items)} fresh inquiry post(s) (<= {age_days}d)")
+    return raw_items
+
+
+TELEGRAM_INDUSTRIAL_CHANNELS = [
+    ("tender_kz", "Kazakhstan", "ru", "valve_pipe"),
+    ("hvac_ru_pro", "Kazakhstan", "ru", "valve_pipe"),
+    ("stroyka_kz_tender", "Kazakhstan", "ru", "building_materials"),
+    ("prom_snab_cis", "Uzbekistan", "ru", "valve_pipe"),
+    ("teploseti_news", "Kazakhstan", "ru", "valve_pipe"),
+]
+TG_BUYER_INTENT_RE = re.compile(
+    r"(?:\b(?:rfq|boq|looking\s+for\s+(?:supplier|manufacturer|quote)|need\s+(?:quote|supplier)|tender)\b|"
+    r"куплю|закуп|запрос\s+кп|требуется|тендер|ищем\s+поставщика|нужны|поставка|оптом|смет[аы]|спецификац)",
+    re.I,
+)
+
+
+def harvest_telegram_public(watchlists=None, max_items=40, max_age_days=DEFAULT_MAX_AGE_DAYS, negative_rules=None, rule_hits=None):
+    """V6.1 Zero-cost CIS/Global Telegram public channel procurement & tender harvester via t.me/s/<channel>."""
+    channels = []
+    seen_handles = set()
+    for wl in watchlists or []:
+        if str(wl.get("platform") or "").lower() != "telegram":
+            continue
+        m = re.search(r"t\.me/(?:s/)?([A-Za-z0-9_]{4,})", str(wl.get("profile_url") or ""))
+        if m and m.group(1).lower() not in seen_handles:
+            h = m.group(1)
+            seen_handles.add(h.lower())
+            channels.append((h, wl.get("country_hint") or "Kazakhstan", "ru", wl.get("product_category") or "valve_pipe"))
+    for h, c_hint, lg, cat in TELEGRAM_INDUSTRIAL_CHANNELS:
+        if h.lower() not in seen_handles:
+            seen_handles.add(h.lower())
+            channels.append((h, c_hint, lg, cat))
+
+    raw_items = []
+    seen_posts = set()
+    age_days = max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS))
+    for ch_idx, (handle, c_hint, lg_hint, cat_hint) in enumerate(channels[:6]):
+        if len(raw_items) >= max_items:
+            break
+        if ch_idx > 0:
+            time.sleep(0.8)
+        try:
+            page_html = http_text(f"https://t.me/s/{urllib.parse.quote(handle)}", timeout=12)
+            blocks = re.split(r'<div[^>]+class="[^"]*tgme_widget_message_wrap[^"]*"', page_html)[1:]
+            for blk in blocks:
+                if len(raw_items) >= max_items:
+                    break
+                m_post = re.search(r'data-post="([^"]+)"', blk)
+                m_time = re.search(r'<time[^>]+datetime="([^"]+)"', blk)
+                m_txt = re.search(r'<div[^>]+class="[^"]*tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', blk, re.S)
+                if not m_txt:
+                    continue
+                post_ref = m_post.group(1) if m_post else ""
+                pub_iso = m_time.group(1).strip() if m_time else ""
+                if pub_iso and not is_within_max_age(pub_iso, age_days):
+                    continue
+                clean_txt = re.sub(r"<br\s*/?>", "\n", m_txt.group(1), flags=re.I)
+                clean_txt = html.unescape(re.sub(r"<[^>]+>", " ", clean_txt))
+                clean_txt = re.sub(r"\s+", " ", clean_txt).strip()
+                if len(clean_txt) < 16:
+                    continue
+                if not (REDDIT_VALVE_PIPE_RE.search(clean_txt) or V6_INDUSTRIAL_SPEC_RE.search(clean_txt)):
+                    continue
+                if not (TG_BUYER_INTENT_RE.search(clean_txt) or HIGH_INTENT_RE.search(clean_txt)):
+                    continue
+                if is_chinese_factory_peer(clean_txt, handle):
+                    continue
+                if negative_rules and match_dynamic_negative_rules(clean_txt, negative_rules, scope="comment", hit_counter=rule_hits):
+                    continue
+                uid_key = post_ref or hashlib.sha1(f"{handle}|{clean_txt[:100]}".encode("utf-8")).hexdigest()[:12]
+                if uid_key in seen_posts:
+                    continue
+                seen_posts.add(uid_key)
+                auto_country, _ = detect_country(clean_txt, c_hint)
+                auto_cat = detect_product_category(clean_txt, cat_hint)
+                post_url = f"https://t.me/{post_ref}" if "/" in post_ref else f"https://t.me/s/{handle}"
+                raw_items.append({
+                    "platform": "telegram",
+                    "sourceMode": "telegram_public_channel",
+                    "watchlistHandle": f"@{handle}",
+                    "watchlistId": "",
+                    "seedArmId": "",
+                    "externalCommentId": f"tg_{uid_key.replace('/', '_')}",
+                    "replyCount": None,
+                    "countryHint": auto_country,
+                    "langHint": detect_script_lang(clean_txt, lg_hint),
+                    "tier": "T1",
+                    "productCategory": auto_cat,
+                    "authorName": f"TG @{handle}",
+                    "authorHandle": handle,
+                    "authorProfileUrl": f"https://t.me/{handle}",
+                    "commentText": clean_txt[:1000],
+                    "postTitle": f"[TG采购频道 @{handle}] {clean_txt[:110]}",
+                    "postUrl": post_url,
+                    "publishedAt": pub_iso or now_iso(),
+                })
+        except Exception as e:
+            print(f"[INFO] Telegram public channel @{handle} skipped: {e}")
+    print(f"[INFO] Telegram FREE public procurement harvest collected {len(raw_items)} fresh post(s) (<= {age_days}d)")
+    return raw_items
+
+
+LINKEDIN_PUBLIC_RFQ_QUERIES = [
+    ('site:linkedin.com/posts ("RFQ" OR "BOQ" OR "looking for supplier" OR "sourcing") ("HDPE pipe" OR "PE100" OR "balancing valve" OR "gate valve")', "valve_pipe"),
+    ('site:linkedin.com/posts ("RFQ" OR "tender" OR "need supplier" OR "distributor") ("XPS insulation" OR "sandwich panel" OR "slurry pump" OR "XLPE cable")', "building_materials"),
+    ('site:linkedin.com/posts ("district cooling" OR "MEP contractor" OR "heat substation") ("valve" OR "DN150" OR "PN16" OR "flange")', "valve_pipe"),
+]
+
+
+def harvest_linkedin_public_rfq(max_items=25, max_age_days=DEFAULT_MAX_AGE_DAYS, negative_rules=None, rule_hits=None):
+    """V6.1 Zero-cost LinkedIn public RFQ/BOQ post harvester via Google News RSS (no scraping login needed)."""
+    raw_items = []
+    seen = set()
+    age_days = max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS))
+    cutoff_ts = datetime.datetime.now(datetime.timezone.utc).timestamp() - age_days * 86400
+    for q_idx, (q_text, default_cat) in enumerate(LINKEDIN_PUBLIC_RFQ_QUERIES):
+        if len(raw_items) >= max_items:
+            break
+        if q_idx > 0:
+            time.sleep(0.9)
+        try:
+            qs = urllib.parse.urlencode({"q": f"{q_text} when:{age_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+            xml_txt = http_text(f"https://news.google.com/rss/search?{qs}", timeout=12)
+            root = ET.fromstring(xml_txt)
+            for item in root.findall(".//item")[:10]:
+                raw_title = html.unescape(str(item.findtext("title") or "")).strip()
+                link = str(item.findtext("link") or "").strip()
+                pub_raw = str(item.findtext("pubDate") or "").strip()
+                desc = re.sub(r"<[^>]+>", " ", html.unescape(str(item.findtext("description") or ""))).strip()
+                pub_iso = now_iso()
+                if pub_raw:
+                    try:
+                        pdt = email.utils.parsedate_to_datetime(pub_raw)
+                        if pdt.tzinfo is None:
+                            pdt = pdt.replace(tzinfo=datetime.timezone.utc)
+                        if pdt.timestamp() < cutoff_ts:
+                            continue
+                        pub_iso = pdt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    except Exception:
+                        pass
+                combined = f"{raw_title} {desc}".strip()
+                if len(combined) < 16 or is_chinese_factory_peer(combined):
+                    continue
+                if not (REDDIT_VALVE_PIPE_RE.search(combined) or V6_INDUSTRIAL_SPEC_RE.search(combined)):
+                    continue
+                if not (TG_BUYER_INTENT_RE.search(combined) or HIGH_INTENT_RE.search(combined) or B2B_BULK_RE.search(combined)):
+                    continue
+                if negative_rules and match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits):
+                    continue
+                pid = hashlib.sha1(f"{raw_title}|{link}".encode("utf-8")).hexdigest()[:12]
+                if pid in seen:
+                    continue
+                seen.add(pid)
+                clean_author = re.sub(r"\s*[-–|].*$", "", raw_title).strip()[:90] or "LinkedIn Buyer"
+                auto_country, _ = detect_country(combined, "Global")
+                auto_cat = detect_product_category(combined, default_cat)
+                raw_items.append({
+                    "platform": "linkedin",
+                    "sourceMode": "linkedin_public_rfq",
+                    "watchlistHandle": "linkedin_posts",
+                    "watchlistId": "",
+                    "seedArmId": "",
+                    "externalCommentId": f"li_{pid}",
+                    "replyCount": None,
+                    "countryHint": auto_country,
+                    "langHint": "en",
+                    "tier": "T1",
+                    "productCategory": auto_cat,
+                    "authorName": clean_author,
+                    "authorHandle": clean_author,
+                    "authorProfileUrl": link or "https://www.linkedin.com/",
+                    "commentText": combined[:1000],
+                    "postTitle": f"[LinkedIn RFQ] {raw_title[:160]}",
+                    "postUrl": link or "https://www.linkedin.com/",
+                    "publishedAt": pub_iso,
+                })
+        except Exception as e:
+            print(f"[INFO] LinkedIn RSS RFQ query skipped: {e}")
+    print(f"[INFO] LinkedIn FREE public RFQ harvest collected {len(raw_items)} fresh post(s) (<= {age_days}d)")
     return raw_items
 
 
@@ -2512,6 +2881,14 @@ def run_harvest(args):
     else:
         max_c = int(config.get("dailyMaxComments") or 600)
         enabled_plats = [str(x).lower() for x in (config.get("enabledPlatforms") or ["youtube"])]
+        apify_tok = os.environ.get("APIFY_API_TOKEN", "").strip()
+        if apify_tok:
+            real_spend = fetch_apify_real_monthly_usage(apify_tok)
+            if real_spend is not None:
+                budget_cap = float(config.get("monthlyApifyBudgetUsd") or 15.0)
+                real_remaining = max(0.0, budget_cap - real_spend)
+                remaining_usd = min(remaining_usd, real_remaining)
+                print(f"[INFO] Apify real monthly spend=${real_spend:.2f} (budget=${budget_cap:.2f}) -> effectiveRemaining=${remaining_usd:.2f}")
         if "youtube" in enabled_plats:
             yt_rows = harvest_youtube_free(
                 config.get("t1Countries") or DEFAULT_T1_COUNTRIES,
@@ -2523,6 +2900,7 @@ def run_harvest(args):
                 rule_hits=rule_hits,
                 arm_metrics=arm_metrics,
                 category_anchor=category_anchor,
+                trigger_source=args.trigger or "cron",
             )
             raw_items.extend(yt_rows)
             if yt_rows:
@@ -2537,6 +2915,27 @@ def run_harvest(args):
             raw_items.extend(rd_rows)
             if rd_rows:
                 used_platforms.append("reddit")
+        if "telegram" in enabled_plats or "youtube" in enabled_plats:
+            tg_rows = harvest_telegram_public(
+                watchlists=watchlists,
+                max_items=40,
+                max_age_days=max_age_days,
+                negative_rules=negative_rules,
+                rule_hits=rule_hits,
+            )
+            raw_items.extend(tg_rows)
+            if tg_rows:
+                used_platforms.append("telegram")
+        if "linkedin" in enabled_plats or "youtube" in enabled_plats:
+            li_rows = harvest_linkedin_public_rfq(
+                max_items=25,
+                max_age_days=max_age_days,
+                negative_rules=negative_rules,
+                rule_hits=rule_hits,
+            )
+            raw_items.extend(li_rows)
+            if li_rows:
+                used_platforms.append("linkedin")
         apify_rows, est_usd, budget_fused = harvest_apify_platforms(
             enabled_plats,
             watchlists,

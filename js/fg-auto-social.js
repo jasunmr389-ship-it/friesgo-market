@@ -11,6 +11,7 @@
     instagram: "📸 Instagram",
     linkedin: "👔 LinkedIn",
     reddit: "🟠 Reddit",
+    telegram: "✈️ Telegram",
   };
 
   var PLAT_SHORT = {
@@ -20,6 +21,7 @@
     instagram: "📸 IG",
     linkedin: "👔 LI",
     reddit: "🟠 RD",
+    telegram: "✈️ TG",
   };
 
   var GRADE_LABELS = {
@@ -386,7 +388,7 @@
     var budget = cfgRes.data.budget || {};
     var wls = (wlRes.ok && wlRes.data && wlRes.data.watchlists) || [];
     var t1Text = (cfg.t1Countries || []).join(", ");
-    var plats = cfg.enabledPlatforms || ["youtube", "tiktok", "facebook", "instagram", "reddit"];
+    var plats = cfg.enabledPlatforms || ["youtube", "tiktok", "facebook", "instagram", "reddit", "telegram", "linkedin"];
     var customRfqBase = "";
     try { customRfqBase = (localStorage.getItem("friesgo_custom_rfq_base_v1") || "").trim(); } catch (e) {}
     var outConfigured = !!(outRes && outRes.ok && outRes.data && outRes.data.configured);
@@ -403,8 +405,8 @@
       '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">月度 Apify 硬熔断 (USD)</label><input id="shCfgBudget" type="number" step="1" min="0" max="500" value="' + esc(cfg.monthlyApifyBudgetUsd) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
       '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">单日评论扫描上限</label><input id="shCfgMaxC" type="number" step="50" min="20" max="5000" value="' + esc(cfg.dailyMaxComments) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
       "    </div>" +
-      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">启用抓取平台（YT &amp; Reddit 完全 0 费用）：</div><div style="display:flex;gap:12px;flex-wrap:wrap">' +
-      ["youtube", "reddit", "tiktok", "facebook", "instagram"]
+      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">启用抓取平台（YT / Reddit / Telegram / LinkedIn 完全 0 费用）：</div><div style="display:flex;gap:12px;flex-wrap:wrap">' +
+      ["youtube", "reddit", "telegram", "linkedin", "tiktok", "facebook", "instagram"]
         .map(function (pl) {
           return '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" class="shCfgPlat" value="' + pl + '"' + (plats.indexOf(pl) >= 0 ? " checked" : "") + "> " + esc(PLAT_LABELS[pl]) + "</label>";
         })
@@ -439,7 +441,7 @@
       '    <div style="display:grid;gap:8px;margin-bottom:12px">' +
       '      <div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '        <select id="shWlPlat" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
-      '          <option value="youtube">▶️ YouTube（免费）</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option>' +
+      '          <option value="youtube">▶️ YouTube（免费）</option><option value="telegram">✈️ Telegram 频道（免费）</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option>' +
       "        </select>" +
       '        <input id="shWlName" type="text" placeholder="竞品名称（如 XX Valve Factory）" style="flex:1;min-width:140px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
       "      </div>" +
@@ -797,7 +799,7 @@
       '    <button type="button" class="fg-seg-btn' + (state.grade === "C" ? " active" : "") + '" data-sh-grade="C">🔇 噪音审计</button>' +
       "  </div>" +
       '  <select id="shFltPlat" aria-label="按平台筛选">' +
-      '    <option value="">全部平台</option><option value="youtube">▶️ YouTube</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option><option value="reddit">🟠 Reddit</option>' +
+      '    <option value="">全部平台</option><option value="youtube">▶️ YouTube</option><option value="reddit">🟠 Reddit</option><option value="telegram">✈️ Telegram</option><option value="linkedin">👔 LinkedIn</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option>' +
       "  </select>" +
       '  <input id="shFltQ" type="text" value="' + esc(state.q) + '" placeholder="搜中文译文、原评论、手机号、国家…" style="flex:1;min-width:150px">' +
       '  <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);font-weight:700;cursor:pointer;white-space:nowrap"><input type="checkbox" id="shFltContact"' + (state.hasContact ? " checked" : "") + " style=\"min-height:auto\"> 仅看有直联</label>" +

@@ -33,7 +33,7 @@ export const DEFAULT_T2_COUNTRIES = [
   "Poland", "Romania", "Serbia", "Germany", "Italy", "Spain", "United Kingdom", "United States",
 ];
 
-const VALID_PLATFORMS = new Set(["youtube", "tiktok", "facebook", "instagram", "linkedin", "reddit"]);
+const VALID_PLATFORMS = new Set(["youtube", "tiktok", "facebook", "instagram", "linkedin", "reddit", "telegram"]);
 const VALID_GRADES = new Set(["A", "B", "C"]);
 const VALID_FEEDBACK = new Set(["", "valid", "noise_competitor", "noise_retail", "noise_invalid"]);
 const VALID_TIERS = new Set(["T1", "T2", "T3"]);

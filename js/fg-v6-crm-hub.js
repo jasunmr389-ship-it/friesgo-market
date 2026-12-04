@@ -61,7 +61,7 @@
       + '    <option value="all">全部级别 (S/A/B/C)</option><option value="S">🔴 S级 (热线索/中标带号)</option><option value="A">🟠 A级 (高意向/可联系)</option><option value="B">🟡 B级 (常规待验证)</option><option value="C">⚪ C级 (低优先)</option>'
       + '  </select>'
       + '  <select id="v6CloudSourceFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">'
-      + '    <option value="all">全部来源渠道</option><option value="intel_buyer">🏛️ 商机总库买家</option><option value="social_youtube">▶️ YouTube 社媒</option><option value="social_tiktok">🎵 TikTok 社媒</option><option value="social_facebook">📘 Facebook 社媒</option><option value="social_instagram">📸 Instagram 社媒</option><option value="social_reddit">💬 Reddit 社区</option><option value="manual">✍️ 手工建档</option><option value="osm">🗺️ OSM 核实转入</option>'
+      + '    <option value="all">全部来源渠道</option><option value="intel_buyer">🏛️ 商机总库买家</option><option value="social_youtube">▶️ YouTube 社媒</option><option value="social_tiktok">🎵 TikTok 社媒</option><option value="social_facebook">📘 Facebook 社媒</option><option value="social_instagram">📸 Instagram 社媒</option><option value="social_reddit">💬 Reddit 社区</option><option value="social_telegram">✈️ Telegram 采购</option><option value="social_linkedin">👔 LinkedIn 动态</option><option value="manual">✍️ 手工建档</option><option value="osm">🗺️ OSM 核实转入</option>'
       + '  </select>'
       + '  <span id="v6SyncSummaryMsg" class="src-ok" style="font-size:11.5px">所有渠道线索经「域名+手机号后9位+公司名」自动去重汇入同一客户主库。</span>'
       + '</div>';
@@ -123,7 +123,7 @@
             return;
           }
           var s = (r.data && r.data.synced) || {};
-          var msg = "✅ 汇入完成：商机买家 +" + (s.intel_inserted || 0) + "（跳过重复 " + (s.intel_skipped || 0) + "）｜社媒线索 +" + (s.social_inserted || 0) + "（跳过 " + (s.social_skipped || 0) + "）｜当前统一大池共 " + (s.total_companies_now || 0) + " 家！";
+          var msg = "✅ 汇入完成：商机买家 +" + (s.intel_inserted || 0) + "（跳过重复 " + (s.intel_skipped || 0) + "）｜社媒线索 +" + (s.social_inserted || 0) + "（跳过 " + (s.social_skipped || 0) + (s.social_kept_hot_inbox ? "，留热盘待私信 " + s.social_kept_hot_inbox : "") + "）｜当前统一大池共 " + (s.total_companies_now || 0) + " 家！";
           toast(msg);
           var sm = document.getElementById("v6SyncSummaryMsg");
           if (sm) sm.textContent = msg;

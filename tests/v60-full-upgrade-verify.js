@@ -361,17 +361,148 @@ print("PY_V6_GATES_OK")
   // V6.0-7: Static/PWA/Cron Invariants
   const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swJs = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const fgAutoSocialJs = fs.readFileSync(path.join(ROOT, "js/fg-auto-social.js"), "utf8");
+  const fgV6HubJs = fs.readFileSync(path.join(ROOT, "js/fg-v6-crm-hub.js"), "utf8");
   const cronJs = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/src/index.js"), "utf8");
   const cronToml = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/wrangler.example.toml"), "utf8");
   assert.ok(Buffer.byteLength(indexHtml, "utf8") < 320 * 1024, "index.html must stay < 320 KB");
   assert.ok(!/href=["']mailto:/i.test(indexHtml), "index.html must contain zero mailto: hrefs");
-  assert.ok(swJs.includes("friesgo-shell-v6.0.0") && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6.0 modules");
+  assert.ok(swJs.includes("friesgo-shell-v6.1.0") && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6.x modules");
   assert.ok(swJs.includes("isLiveData") && swJs.includes("Network-First"), "sw.js must use Network-First for /data/* live feeds");
+  assert.ok(fgAutoSocialJs.includes("telegram") && fgAutoSocialJs.includes("linkedin"), "fg-auto-social.js must expose Telegram & LinkedIn filters");
+  assert.ok(fgV6HubJs.includes("social_telegram") && fgV6HubJs.includes("social_linkedin") && fgV6HubJs.includes("social_kept_hot_inbox"), "fg-v6-crm-hub.js must expose Telegram/LinkedIn filters & hot-inbox feedback");
   assert.ok(cronToml.includes("0,30 22 * * *") && cronToml.includes("25,35,50 23 * * *") && cronToml.includes("15 */6 * * *"), "Cron must schedule 4 compact triggers covering 06:00/06:30, 07:25/07:35/07:50, 08:00 and */6 social dispatch");
   assert.ok(cronJs.includes("social-auto-harvest.yml") && cronJs.includes("dispatchGithubWorkflow"), "Cron dispatcher must dispatch social-auto-harvest.yml");
   console.log("  PASS V6.0-7: PWA Network-First data cache, index.html < 320KB, zero mailto:, and Cron self-heal/social dispatch verified");
 
-  console.log("\n✅ ALL V6.0 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
+  // V6.1-1: Cold/Hot Social Sync Isolation, Honest email_verify_level & Telegram Platform Ingest
+  const tgIngest = await callApi(worker, env, "POST", "/api/internal/social-harvest/ingest", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN, "X-OPS-Env": env.ENVIRONMENT },
+    body: {
+      leads: [
+        {
+          leadUid: "sh_tg_cold_1",
+          platform: "telegram",
+          sourceMode: "comment_only",
+          countryEn: "Kazakhstan",
+          countryCn: "哈萨克斯坦",
+          lang: "ru",
+          tier: "T1",
+          productCategory: "valve_pipe",
+          intentGrade: "A",
+          intentScore: 84,
+          authorName: "@cold_handle_only",
+          authorHandle: "cold_handle_only",
+          commentText: "Цена на задвижки DN150?",
+          postTitle: "TG Handle Only",
+          postUrl: "https://t.me/s/tender_kz/999",
+        },
+        {
+          leadUid: "sh_ig_ent_1",
+          platform: "instagram",
+          sourceMode: "ig_contractor_profile",
+          countryEn: "United Arab Emirates",
+          countryCn: "阿联酋",
+          lang: "en",
+          tier: "T1",
+          productCategory: "valve_pipe",
+          intentGrade: "B",
+          intentScore: 74,
+          authorName: "Gulf District Cooling MEP",
+          authorHandle: "gulf_mep_dubai",
+          commentText: "[IG工地工程商/发帖主体 #districtcooling] Installing DN200 PN16 balancing valves",
+          postTitle: "[IG工地实拍 #districtcooling] Chiller plant",
+          postUrl: "https://www.instagram.com/p/test123/",
+          contactEmail: "bids@gulfmep-example.ae",
+          emailMxValid: true,
+        },
+      ],
+      run: { triggerSource: "test", tierScope: "T1", platforms: ["telegram", "instagram"], scannedComments: 2, estApifyUsd: 0.03, status: "ok" },
+    },
+  });
+  assert.equal(tgIngest.status, 200, "Telegram & IG entity ingest must succeed");
+
+  const syncV61 = await callApi(worker, env, "POST", "/api/companies/sync-sources", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+    body: { include_intel: false, include_social: true },
+  });
+  assert.equal(syncV61.status, 200);
+  assert.equal(syncV61.data.synced.social_kept_hot_inbox, 1, "Handle-only social lead without contact/entity must stay in hot inbox");
+  assert.equal(syncV61.data.synced.social_inserted, 1, "IG contractor profile entity lead must sync into companies");
+
+  const coldCompany = raw.prepare("SELECT id FROM companies WHERE canonical_name LIKE '%cold_handle_only%'").get();
+  assert.equal(coldCompany, undefined, "Handle-only social lead must NOT pollute companies table");
+  const igCt = raw.prepare("SELECT email_verify_level, verified_at FROM company_contacts WHERE email = 'bids@gulfmep-example.ae'").get();
+  assert.equal(igCt.email_verify_level, "mx_ok", "MX-verified social email must store mx_ok, never hardcoded verified");
+
+  // Also test guessed email level when emailMxValid is false/absent
+  await callApi(worker, env, "POST", "/api/internal/social-harvest/ingest", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN, "X-OPS-Env": env.ENVIRONMENT },
+    body: {
+      leads: [
+        {
+          leadUid: "sh_li_rfq_1",
+          platform: "linkedin",
+          sourceMode: "linkedin_public_rfq",
+          countryEn: "Saudi Arabia",
+          countryCn: "沙特阿拉伯",
+          lang: "en",
+          tier: "T1",
+          productCategory: "building_materials",
+          intentGrade: "A",
+          intentScore: 86,
+          authorName: "Riyadh MEP Procurement",
+          authorHandle: "riyadh_mep",
+          commentText: "RFQ for 5000 sqm XPS insulation board in Riyadh",
+          postTitle: "[LinkedIn RFQ] Riyadh MEP",
+          postUrl: "https://www.linkedin.com/posts/test-rfq",
+          contactEmail: "info@riyadh-mep-example.sa",
+          emailMxValid: false,
+        },
+      ],
+      run: { triggerSource: "test", tierScope: "T1", platforms: ["linkedin"], scannedComments: 1, estApifyUsd: 0.0, status: "ok" },
+    },
+  });
+  const syncV61b = await callApi(worker, env, "POST", "/api/companies/sync-sources", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+    body: { include_intel: false, include_social: true },
+  });
+  assert.equal(syncV61b.data.synced.social_inserted, 1);
+  const liCt = raw.prepare("SELECT email_verify_level, verified_at FROM company_contacts WHERE email = 'info@riyadh-mep-example.sa'").get();
+  assert.equal(liCt.email_verify_level, "guessed", "Unverified social email must store guessed, never hardcoded verified");
+  assert.equal(liCt.verified_at, null);
+  console.log("  PASS V6.1-1: Social Cold/Hot isolation, honest email_verify_level & Telegram/LinkedIn/IG entity ingest verified");
+
+  // V6.1-2: Python V6.1 Harvester Enhancements (Zero-quota YouTube RSS, China peer veto, Reddit 12-sub + XPS classification, IG/FB/TG/LI scoring)
+  const pyV61 = execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import inspect
+import scripts.harvest_social as hs
+yt_src = inspect.getsource(hs.harvest_youtube_free)
+assert "youtube/v3/search" not in inspect.getsource(hs.fetch_youtube_channel_videos_zero_quota), "Watchlist fetcher must never call search.list"
+assert "fetch_youtube_channel_videos_zero_quota" in yt_src, "harvest_youtube_free must use zero-quota watchlist fetcher"
+assert hs.is_chinese_factory_peer("Made in China Wenzhou Valve Co., Ltd WeChat: abc", "wenzhou_valve"), "Must filter Chinese factory peer"
+assert not hs.is_chinese_factory_peer("TOO KazTeploSkid looking for DN150 PN16 balancing valve RFQ in Astana", "kazteplo"), "Must keep real local buyer"
+assert "CommercialHVAC" in hs.REDDIT_INDUSTRIAL_SUB_LIST and "buildingscience" in hs.REDDIT_INDUSTRIAL_SUB_LIST and "Plumbing" not in hs.REDDIT_INDUSTRIAL_SUB_LIST
+assert hs.detect_product_category("Need 3000m2 XPS extruded polystyrene thermal insulation board") == "building_materials"
+ig_ent = hs.rule_score_comment({"platform": "instagram", "sourceMode": "ig_contractor_profile", "commentText": "[IG工地工程商/发帖主体 #districtcooling] Installing DN200 PN16 balancing valves", "postTitle": "Chiller plant", "countryHint": "United Arab Emirates"})
+assert ig_ent and ig_ent["intentGrade"] in ("A", "B"), f"IG contractor profile must score A/B, got {ig_ent}"
+fb_ent = hs.rule_score_comment({"platform": "facebook", "sourceMode": "fb_advertiser_page", "commentText": "[FB活跃投放本地分销商/工程商] HDPE PE100 PN16 pipes in Riyadh", "postTitle": "FB Advertiser", "countryHint": "Saudi Arabia"})
+assert fb_ent and fb_ent["intentGrade"] in ("A", "B"), f"FB advertiser page must score A/B, got {fb_ent}"
+tg_item = hs.rule_score_comment({"platform": "telegram", "sourceMode": "telegram_public_channel", "commentText": "Куплю задвижки Ду150 Ру16 и ПНД трубы для ИТП в Астане +7 701 555 88 99", "postTitle": "TG", "countryHint": "Kazakhstan"})
+assert tg_item and tg_item["intentGrade"] == "A", f"Telegram procurement post with phone must score A, got {tg_item}"
+print("PY_V61_OK")
+      `,
+    ],
+    { cwd: ROOT, encoding: "utf8" }
+  );
+  assert.ok(pyV61.includes("PY_V61_OK"));
+  console.log("  PASS V6.1-2: Zero-quota YouTube RSS, China peer filter, Reddit 12-sub/XPS classification & IG/FB/TG/LI scoring verified");
+
+  console.log("\n✅ ALL V6.0 + V6.1 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
 })().catch((err) => {
   console.error("FAIL:", err);
   process.exit(1);

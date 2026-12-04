@@ -978,6 +978,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     const body = await parseJsonBody(request, 16384);
     const includeIntel = body.include_intel !== false;
     const includeSocial = body.include_social !== false;
+    const forceIncludeColdSocial = body.force_include_cold_social === true;
     const now = nowIso();
     const hasMeta = await hasTable(env.DB, "company_pool_meta");
     const hasIntel = includeIntel && (await hasTable(env.DB, "intel_buyers"));
@@ -1015,6 +1016,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     let intelSkipped = 0;
     let socialInserted = 0;
     let socialSkipped = 0;
+    let socialKeptHotInbox = 0;
 
     if (hasIntel) {
       const buyers = (await env.DB.prepare("SELECT * FROM intel_buyers ORDER BY award_count DESC, has_contact DESC, project_count DESC LIMIT 500").all()).results || [];
@@ -1183,6 +1185,15 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           continue;
         }
 
+        const isEntityLead = ["ig_contractor_profile", "fb_advertiser_page", "linkedin_public_rfq"].includes(
+          String(s.source_mode || "").toLowerCase()
+        );
+        const hasDirectContact = Boolean(email || phone || corpDom);
+        if (!forceIncludeColdSocial && !hasDirectContact && !isEntityLead) {
+          socialKeptHotInbox++;
+          continue;
+        }
+
         const compId = randomId("cmp");
         const hasCt = Boolean(email || phone || s.has_contact);
         const compCheck = assessV6Compliance(country, `${name} ${email} ${phone} ${s.comment_text || ""}`, `${website} ${s.post_url || ""}`);
@@ -1226,19 +1237,26 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           .run();
 
         if (email || phone || rawAuthor) {
+          let rawObj = {};
+          try {
+            rawObj = s.raw_json ? JSON.parse(String(s.raw_json)) : {};
+          } catch {}
+          const emailVerifyLevel = email ? (rawObj && rawObj.emailMxValid === true ? "mx_ok" : "guessed") : "guessed";
+          const verifiedAtVal = emailVerifyLevel === "mx_ok" ? now : null;
           await env.DB
             .prepare(
               `INSERT INTO company_contacts (id, company_id, name, role, email, email_verify_level, phone_e164, whatsapp_ok, source_type, verified_at, opt_out_flag, deleted_at, schema_version, created_at, updated_at)
-               VALUES (?, ?, ?, 'social_inquirer', ?, 'verified', ?, ?, 'manual', ?, 0, NULL, 1, ?, ?)`
+               VALUES (?, ?, ?, 'social_inquirer', ?, ?, ?, ?, 'manual', ?, 0, NULL, 1, ?, ?)`
             )
             .bind(
               randomId("ct"),
               compId,
               rawAuthor.slice(0, 80),
               email,
+              emailVerifyLevel,
               normalizePhoneDigits(phone),
               s.contact_whatsapp ? 1 : 0,
-              now,
+              verifiedAtVal,
               now,
               now
             )
@@ -1291,7 +1309,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       "SYNC_UNIFIED_POOL_SOURCES",
       "database",
       orgId,
-      JSON.stringify({ intelInserted, intelSkipped, socialInserted, socialSkipped, isV4 })
+      JSON.stringify({ intelInserted, intelSkipped, socialInserted, socialSkipped, socialKeptHotInbox, isV4 })
     );
     return json(
       {
@@ -1301,6 +1319,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           intel_skipped: intelSkipped,
           social_inserted: socialInserted,
           social_skipped: socialSkipped,
+          social_kept_hot_inbox: socialKeptHotInbox,
           total_companies_now: Number((totalNowRow && totalNowRow.cnt) || 0),
         },
       },
