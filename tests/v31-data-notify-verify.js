@@ -210,7 +210,7 @@ async function startMockServer(handler) {
     assert.ok(ciYml.includes("inputs.deploy_pages == true && github.ref == 'refs/heads/main'"), "Called workflows must deploy Pages when deploy_pages=true");
     assert.ok(ciYml.includes("radarFeedJsSha256") && ciYml.includes("indexHtmlSha256"), "Manifest must include dual-source JS & index hashes");
     assert.ok(ciYml.includes("/api/internal/ops/releases/deploy-guard"), "ci-quality-gate must enforce monotonic deploy guard");
-    const cronToml = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/wrangler.toml"), "utf8");
+    const cronToml = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/wrangler.example.toml"), "utf8");
     assert.ok(!/^\s*schedule:\s*$/m.test(dailyYml) && cronToml.includes("0,30 22 * * *"), "daily-radar must rely solely on Cloudflare Cron 06:00/06:30 BJT (zero dual trigger)");
     assert.ok(/^concurrency:\s*$/m.test(dailyYml), "daily-radar must declare top-level concurrency guard");
     assert.ok(!dailyYml.includes("actions/cache@v4"), "daily-radar must NOT use ephemeral actions/cache as notify ledger");
