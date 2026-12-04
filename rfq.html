@@ -208,6 +208,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       </div>
 
       <div id="localApiGuardBanner" class="alert err" role="status" hidden></div>
+      <div id="rfqTurnstileSlot" style="margin:8px 0"></div>
 
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <button type="submit" class="btn primary" id="btnSubmitRfq" data-i18n="btnSubmit">Submit Inquiry</button>
@@ -235,6 +236,36 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
   var currentIdemKey = "";
   var currentPayloadSig = "";
   var approvedMap = Object.create(null);
+  var turnstileToken = "";
+  var turnstileWidgetId = null;
+
+  function mountTurnstileWidget(siteKey) {
+    if (!siteKey) return;
+    var slot = document.getElementById("rfqTurnstileSlot");
+    if (!slot) return;
+    function renderWidget() {
+      if (!window.turnstile || turnstileWidgetId !== null) return;
+      turnstileWidgetId = window.turnstile.render(slot, {
+        sitekey: siteKey,
+        callback: function (tok) { turnstileToken = tok || ""; },
+        "expired-callback": function () { turnstileToken = ""; },
+        "error-callback": function () { turnstileToken = ""; }
+      });
+    }
+    if (window.turnstile) {
+      renderWidget();
+      return;
+    }
+    if (!document.querySelector('script[data-fg-turnstile="1"]')) {
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.defer = true;
+      s.setAttribute("data-fg-turnstile", "1");
+      s.onload = renderWidget;
+      document.head.appendChild(s);
+    }
+  }
   var qs = new URLSearchParams(location.search);
   var refParam = (qs.get("ref") || "").trim();
   var srcParam = (qs.get("src") || "website").trim();
@@ -671,6 +702,9 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
         });
         renderCategoryChips();
       }
+      if (data.turnstile && data.turnstile.enabled && data.turnstile.siteKey) {
+        mountTurnstileWidget(data.turnstile.siteKey);
+      }
     } catch (_) {}
   }
 
@@ -797,7 +831,8 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       sourceTaskId: taskParam,
       privacyConsent: consentEl.checked,
       marketingOptIn: document.getElementById("rfqMarketingOptIn").checked,
-      idem_key: currentIdemKey
+      idem_key: currentIdemKey,
+      turnstile_token: turnstileToken || ""
     };
 
     var btn = document.getElementById("btnSubmitRfq");
@@ -821,6 +856,10 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
           : (t("errSubmitFailed") + (lang === "zh" ? "（请稍后重试，或直接发邮件至 export@friesgoglobal.com 联系外贸工程组）" : " (Please try again shortly, or email our export desk directly at export@friesgoglobal.com)"));
         errBox.textContent = friendlyErr;
         errBox.hidden = false;
+        turnstileToken = "";
+        if (window.turnstile && turnstileWidgetId !== null) {
+          try { window.turnstile.reset(turnstileWidgetId); } catch (_) {}
+        }
         return;
       }
       var missingHint = Array.isArray(data.missingFieldsHint) && data.missingFieldsHint.length

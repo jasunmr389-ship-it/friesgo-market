@@ -3,7 +3,7 @@
 
 import { requireLegacyMainInternal } from "../auth.js";
 import { randomId } from "../crypto.js";
-import { addSecondsIso, json, nowIso, parseJsonBody, writeAuditLog } from "../utils.js";
+import { addSecondsIso, formatBjtShort, json, nowIso, parseJsonBody, writeAuditLog } from "../utils.js";
 import { recomputeCompanyDerivedState } from "./companies.js";
 
 export async function handleLockRoutes(request, env, cors, url) {
@@ -72,8 +72,9 @@ export async function handleLockRoutes(request, env, cors, url) {
     const expiresAt = addSecondsIso(ttlSec);
     const lockId = randomId("lck");
 
-    // Single atomic SQLite UPSERT: only succeeds if no active lock exists OR previous lock expired.
-    // Note: even the SAME employee on a DIFFERENT device (session_id) will be blocked so two devices cannot collide!
+    // Single atomic SQLite UPSERT: succeeds if no active lock exists, previous lock expired,
+    // OR the same employee in the same browser session (or upgrading their own crm_triage lock) acquires/refreshes it.
+    // Same employee on a DIFFERENT device (session_id) with an active outreach lock is still blocked!
     const won = await env.DB
       .prepare(
         `INSERT INTO contact_locks (company_id, lock_id, employee_id, session_id, employee_name, channel, locked_at, expires_at)
@@ -87,6 +88,10 @@ export async function handleLockRoutes(request, env, cors, url) {
            locked_at = excluded.locked_at,
            expires_at = excluded.expires_at
          WHERE contact_locks.expires_at <= excluded.locked_at
+            OR (
+              contact_locks.employee_id = excluded.employee_id
+              AND (contact_locks.session_id = excluded.session_id OR contact_locks.channel = 'crm_triage')
+            )
          RETURNING *`
       )
       .bind(companyId, lockId, auth.actor.id, auth.sessionId, auth.actor.display_name, channel, now, expiresAt)
@@ -98,13 +103,14 @@ export async function handleLockRoutes(request, env, cors, url) {
         .bind(companyId)
         .first();
       const sameUserOtherDevice = holder && holder.employee_id === auth.actor.id && holder.session_id !== auth.sessionId;
+      const expBjt = formatBjtShort(holder && holder.expires_at);
       return json(
         {
           ok: false,
           code: "LOCK_HELD_BY_OTHER",
           error: sameUserOtherDevice
-            ? `🔒 你在另一台设备上正在处理联系「${comp.canonical_name}」（截止 ${holder.expires_at}），请勿跨设备重复发送`
-            : `🔒 同事「${(holder && holder.employee_name) || "其他成员"}」正在通过 ${(holder && holder.channel) || "沟通渠道"} 处理联系「${comp.canonical_name}」，请暂勿重复操作（锁定时效至 ${(holder && holder.expires_at) || ""}）`,
+            ? `🔒 你在另一台设备上正在处理联系「${comp.canonical_name}」（截止 ${expBjt}），请勿跨设备重复发送`
+            : `🔒 同事「${(holder && holder.employee_name) || "其他成员"}」正在通过 ${(holder && holder.channel) || "沟通渠道"} 处理联系「${comp.canonical_name}」，请暂勿重复操作（锁定时效至 ${expBjt}）`,
           holder: holder
             ? {
                 employee_id: holder.employee_id,

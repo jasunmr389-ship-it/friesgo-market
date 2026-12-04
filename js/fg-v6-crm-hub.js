@@ -13,6 +13,7 @@
     buyer_type: "all",
     peer_class: "all",
     source_channel: "all",
+    stale_only: false,
     viewMode: "list",
   };
 
@@ -40,34 +41,26 @@
 
     var bar = document.createElement("div");
     bar.id = "v6CloudHubBar";
-    bar.style.cssText = "padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);margin-bottom:10px";
+    bar.style.cssText = "padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);margin-bottom:8px";
     bar.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-      + '  <div style="font-size:12.5px;font-weight:800;color:var(--brown)">🌊 V6.0 统一客户大池 · 5大状态分桶 & 一键汇流</div>'
-      + '  <div class="pills" style="margin:0;gap:6px">'
-      + '    <button type="button" class="pill primary" id="btnV6SyncSources" style="min-height:28px;padding:2px 10px;font-size:12px">⚡ 一键汇入商机库+社媒热盘</button>'
-      + '    <button type="button" class="pill" id="btnV6CloudViewToggle" style="min-height:28px;padding:2px 10px;font-size:12px">📊 切到漏斗看板</button>'
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">'
+      + '  <div class="pills fg-pill-scroll-row" id="v6CloudBucketPills" style="margin:0;gap:5px;flex:1 1 320px;max-width:100%">'
+      + '    <button type="button" class="pill" data-v6-bucket="" aria-pressed="true" style="min-height:28px;padding:2px 9px;font-size:12px">🌐 全部 <span id="v6CntTotal"></span></button>'
+      + '    <button type="button" class="pill" data-v6-bucket="raw" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">📥 待筛选 <span id="v6CntRaw"></span></button>'
+      + '    <button type="button" class="pill" data-v6-bucket="pool" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🌊 团队公海 <span id="v6CntPool"></span></button>'
+      + '    <button type="button" class="pill" data-v6-bucket="mine" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🎯 跟进中 <span id="v6CntActive"></span></button>'
+      + '    <button type="button" class="pill" data-v6-bucket="plan_b" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">📌 Plan B <span id="v6CntPlanB"></span></button>'
+      + '    <button type="button" class="pill" data-v6-bucket="peer" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🚫 同行 <span id="v6CntPeer"></span></button>'
+      + '  </div>'
+      + '  <div class="pills" style="margin:0;gap:5px;flex:0 0 auto">'
+      + '    <button type="button" class="pill primary" id="btnV6SyncSources" style="min-height:28px;padding:2px 9px;font-size:11.5px">⚡ 汇入线索</button>'
+      + '    <button type="button" class="pill" id="btnV6CloudViewToggle" style="min-height:28px;padding:2px 9px;font-size:11.5px">📊 漏斗</button>'
       + '  </div>'
       + '</div>'
-      + '<div class="pills" id="v6CloudBucketPills" style="margin:0 0 8px;gap:5px">'
-      + '  <button type="button" class="pill" data-v6-bucket="" aria-pressed="true" style="min-height:28px;padding:2px 9px;font-size:12px">🌐 全部 <span id="v6CntTotal"></span></button>'
-      + '  <button type="button" class="pill" data-v6-bucket="raw" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">📥 待筛选 <span id="v6CntRaw"></span></button>'
-      + '  <button type="button" class="pill" data-v6-bucket="pool" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🌊 团队公海 <span id="v6CntPool"></span></button>'
-      + '  <button type="button" class="pill" data-v6-bucket="mine" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🎯 跟进中 <span id="v6CntActive"></span></button>'
-      + '  <button type="button" class="pill" data-v6-bucket="plan_b" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">📌 Plan B 唤醒 <span id="v6CntPlanB"></span></button>'
-      + '  <button type="button" class="pill" data-v6-bucket="peer" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🚫 同行黑名单 <span id="v6CntPeer"></span></button>'
-      + '</div>'
-      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-      + '  <select id="v6CloudTierFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">'
-      + '    <option value="all">全部级别 (S/A/B/C)</option><option value="S">🔴 S级 (热线索/中标带号)</option><option value="A">🟠 A级 (高意向/可联系)</option><option value="B">🟡 B级 (常规待验证)</option><option value="C">⚪ C级 (低优先)</option>'
-      + '  </select>'
-      + '  <select id="v6CloudSourceFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">'
-      + '    <option value="all">全部来源渠道</option><option value="intel_buyer">🏛️ 商机总库买家</option><option value="social_youtube">▶️ YouTube 社媒</option><option value="social_tiktok">🎵 TikTok 社媒</option><option value="social_facebook">📘 Facebook 社媒</option><option value="social_instagram">📸 Instagram 社媒</option><option value="social_reddit">💬 Reddit 社区</option><option value="social_telegram">✈️ Telegram 采购</option><option value="social_linkedin">👔 LinkedIn 动态</option><option value="manual">✍️ 手工建档</option><option value="osm">🗺️ OSM 核实转入</option>'
-      + '  </select>'
-      + '  <select id="v6CloudBuyerTypeFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">'
-      + '    <option value="all">全部客户类型</option><option value="epc_contractor">🏗️ EPC总包商</option><option value="mep_subcontractor">🔧 机电/管道分包商</option><option value="utility_owner">🏛️ 市政水务/能源业主</option><option value="distributor_importer">📦 工程分销商/进口商</option><option value="industrial_end_user">🏭 工业终端工厂</option>'
-      + '  </select>'
-      + '  <span id="v6SyncSummaryMsg" class="src-ok" style="font-size:11.5px">所有渠道线索经「域名+手机号后9位+公司名」自动去重汇入同一客户主库。</span>'
+      + '<div id="v6SyncSummaryMsg" hidden class="src-ok" style="font-size:11.5px;margin-top:6px"></div>'
+      + '<div id="v6Stale27dBanner" hidden style="margin-top:6px;padding:6px 10px;border-radius:8px;border:1px solid #f59e0b;background:rgba(245,158,11,0.12);font-size:12px;display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+      + '  <span id="v6Stale27dText" style="color:var(--ink);font-weight:700"></span>'
+      + '  <button type="button" class="pill" id="btnV6StaleFilter" style="min-height:26px;padding:2px 10px;font-size:11.5px;border-color:#d97706">查看未跟进客户</button>'
       + '</div>';
 
     var listBody = document.getElementById("cloudPoolListBody");
@@ -77,21 +70,85 @@
       cloudView.prepend(bar);
     }
 
+    // Mount 3 V6 secondary selects inside #v6AdvancedFiltersWrap (collapsed by default)
+    var advWrap = document.getElementById("v6AdvancedFiltersWrap");
+    var resetAdvBtn = document.getElementById("btnPoolResetAdvFilters");
+    var advHtml =
+      '<select id="v6CloudTierFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">'
+      + '  <option value="all">全部级别 (S/A/B/C)</option><option value="S">🔴 S级 (热线索/中标带号)</option><option value="A">🟠 A级 (高意向/可联系)</option><option value="B">🟡 B级 (常规待验证)</option><option value="C">⚪ C级 (低优先)</option>'
+      + '</select>'
+      + '<select id="v6CloudSourceFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">'
+      + '  <option value="all">全部来源渠道</option><option value="intel_buyer">🏛️ 商机总库买家</option><option value="social_youtube">▶️ YouTube 社媒</option><option value="social_tiktok">🎵 TikTok 社媒</option><option value="social_facebook">📘 Facebook 社媒</option><option value="social_instagram">📸 Instagram 社媒</option><option value="social_reddit">💬 Reddit 社区</option><option value="social_telegram">✈️ Telegram 采购</option><option value="social_linkedin">👔 LinkedIn 动态</option><option value="manual">✍️ 手工建档</option><option value="osm">🗺️ OSM 核实转入</option>'
+      + '</select>'
+      + '<select id="v6CloudBuyerTypeFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">'
+      + '  <option value="all">全部客户类型</option><option value="epc_contractor">🏗️ EPC总包商</option><option value="mep_subcontractor">🔧 机电/管道分包商</option><option value="utility_owner">🏛️ 市政水务/能源业主</option><option value="distributor_importer">📦 工程分销商/进口商</option><option value="industrial_end_user">🏭 工业终端工厂</option>'
+      + '</select>';
+    if (advWrap) {
+      var tmpAdv = document.createElement("div");
+      tmpAdv.innerHTML = advHtml;
+      while (tmpAdv.firstChild) {
+        if (resetAdvBtn && resetAdvBtn.parentNode === advWrap) {
+          advWrap.insertBefore(tmpAdv.firstChild, resetAdvBtn);
+        } else {
+          advWrap.appendChild(tmpAdv.firstChild);
+        }
+      }
+    } else {
+      var fbSec = document.createElement("div");
+      fbSec.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px";
+      fbSec.innerHTML = advHtml;
+      bar.appendChild(fbSec);
+    }
+
+    var bucketStageMap = { raw: "raw_pending", pool: "verified_pool", mine: "active" };
+    var stageBucketMap = { raw_pending: "raw", verified_pool: "pool", active: "mine", all: "" };
+
+    function syncBucketPillsUi(activeBucket) {
+      bar.querySelectorAll("button[data-v6-bucket]").forEach(function (x) {
+        x.setAttribute("aria-pressed", (x.getAttribute("data-v6-bucket") || "") === activeBucket ? "true" : "false");
+      });
+    }
+
+    global._fgV6SyncStageFromSelect = function (stageVal) {
+      var mappedBucket = Object.prototype.hasOwnProperty.call(stageBucketMap, stageVal) ? stageBucketMap[stageVal] : "";
+      global._fgV6CloudFilter.bucket = mappedBucket;
+      global._fgV6CloudFilter.stale_only = false;
+      syncBucketPillsUi(mappedBucket);
+    };
+
     bar.querySelectorAll("button[data-v6-bucket]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var b = btn.getAttribute("data-v6-bucket") || "";
         global._fgV6CloudFilter.bucket = b;
-        bar.querySelectorAll("button[data-v6-bucket]").forEach(function (x) {
-          x.setAttribute("aria-pressed", x === btn ? "true" : "false");
-        });
+        global._fgV6CloudFilter.stale_only = false;
+        syncBucketPillsUi(b);
+        var stageSel = document.getElementById("cloudPoolStage");
+        if (stageSel) {
+          stageSel.value = Object.prototype.hasOwnProperty.call(bucketStageMap, b) ? bucketStageMap[b] : "all";
+        }
         if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
       });
     });
+
+    var staleFilterBtn = document.getElementById("btnV6StaleFilter");
+    if (staleFilterBtn) {
+      staleFilterBtn.addEventListener("click", function () {
+        global._fgV6CloudFilter.stale_only = !global._fgV6CloudFilter.stale_only;
+        if (global._fgV6CloudFilter.stale_only) {
+          global._fgV6CloudFilter.bucket = "";
+          syncBucketPillsUi("");
+          var stageSel = document.getElementById("cloudPoolStage");
+          if (stageSel) stageSel.value = "all";
+        }
+        if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
+      });
+    }
 
     var tierSel = document.getElementById("v6CloudTierFilter");
     if (tierSel) {
       tierSel.addEventListener("change", function () {
         global._fgV6CloudFilter.tier_grade = tierSel.value;
+        if (typeof global._fgUpdateMoreFiltersBadge === "function") global._fgUpdateMoreFiltersBadge();
         if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
       });
     }
@@ -99,6 +156,7 @@
     if (srcSel) {
       srcSel.addEventListener("change", function () {
         global._fgV6CloudFilter.source_channel = srcSel.value;
+        if (typeof global._fgUpdateMoreFiltersBadge === "function") global._fgUpdateMoreFiltersBadge();
         if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
       });
     }
@@ -106,6 +164,7 @@
     if (btSel) {
       btSel.addEventListener("change", function () {
         global._fgV6CloudFilter.buyer_type = btSel.value;
+        if (typeof global._fgUpdateMoreFiltersBadge === "function") global._fgUpdateMoreFiltersBadge();
         if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
       });
     }
@@ -113,33 +172,71 @@
     if (viewBtn) {
       viewBtn.addEventListener("click", function () {
         global._fgV6CloudFilter.viewMode = global._fgV6CloudFilter.viewMode === "funnel" ? "list" : "funnel";
-        viewBtn.textContent = global._fgV6CloudFilter.viewMode === "funnel" ? "📋 切回列表视图" : "📊 切到漏斗看板";
+        viewBtn.textContent = global._fgV6CloudFilter.viewMode === "funnel" ? "📋 列表" : "📊 漏斗";
         if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(false);
       });
     }
     var syncBtn = document.getElementById("btnV6SyncSources");
     if (syncBtn) {
-      syncBtn.addEventListener("click", function () {
+      syncBtn.addEventListener("click", async function () {
         if (!global.FG_CLOUD || typeof global.FG_CLOUD.syncUnifiedSources !== "function") {
           toast("请先登录团队成员账号后再同步云端客户池");
           return;
         }
         syncBtn.disabled = true;
-        syncBtn.textContent = "⏳ 正在去重汇入…";
-        global.FG_CLOUD.syncUnifiedSources({ include_intel: true, include_social: true }).then(function (r) {
-          syncBtn.disabled = false;
-          syncBtn.textContent = "⚡ 一键汇入商机库+社媒热盘";
-          if (!r.ok) {
-            toast("❌ 汇入失败：" + ((r.data && r.data.error) || ("HTTP " + r.status)));
-            return;
+        var intelCursor = "";
+        var socialCursor = "";
+        var totIntelIns = 0;
+        var totIntelSkip = 0;
+        var totSocIns = 0;
+        var totSocSkip = 0;
+        var totSocHot = 0;
+        var totalNow = 0;
+        var loops = 0;
+        var hasMore = true;
+        try {
+          while (hasMore && loops < 20) {
+            loops++;
+            syncBtn.textContent = loops === 1 ? "⏳ 正在去重汇入…" : ("⏳ 正在汇入第 " + loops + " 批…");
+            var r = await global.FG_CLOUD.syncUnifiedSources({
+              include_intel: true,
+              include_social: true,
+              batch_size: 200,
+              intel_cursor: intelCursor,
+              social_cursor: socialCursor,
+            });
+            if (!r.ok) {
+              toast("❌ 汇入失败：" + ((r.data && r.data.error) || ("HTTP " + r.status)));
+              syncBtn.disabled = false;
+              syncBtn.textContent = "⚡ 汇入线索";
+              return;
+            }
+            var s = (r.data && r.data.synced) || {};
+            totIntelIns += Number(s.intel_inserted || 0);
+            totIntelSkip += Number(s.intel_skipped || 0);
+            totSocIns += Number(s.social_inserted || 0);
+            totSocSkip += Number(s.social_skipped || 0);
+            totSocHot = Number(s.social_kept_hot_inbox || 0) + totSocHot;
+            totalNow = Number(s.total_companies_now || totalNow);
+            hasMore = Boolean(s.has_more);
+            intelCursor = s.next_intel_cursor || intelCursor;
+            socialCursor = s.next_social_cursor || socialCursor;
           }
-          var s = (r.data && r.data.synced) || {};
-          var msg = "✅ 汇入完成：商机买家 +" + (s.intel_inserted || 0) + "（跳过重复 " + (s.intel_skipped || 0) + "）｜社媒线索 +" + (s.social_inserted || 0) + "（跳过 " + (s.social_skipped || 0) + (s.social_kept_hot_inbox ? "，留热盘待私信 " + s.social_kept_hot_inbox : "") + "）｜当前统一大池共 " + (s.total_companies_now || 0) + " 家！";
+          syncBtn.disabled = false;
+          syncBtn.textContent = "⚡ 汇入线索";
+          var msg = "✅ 汇入完成：商机买家 +" + totIntelIns + "（跳过重复 " + totIntelSkip + "）｜社媒线索 +" + totSocIns + "（跳过 " + totSocSkip + (totSocHot ? "，留热盘待私信 " + totSocHot : "") + "）｜当前统一大池共 " + totalNow + " 家！";
           toast(msg);
           var sm = document.getElementById("v6SyncSummaryMsg");
-          if (sm) sm.textContent = msg;
+          if (sm) {
+            sm.hidden = false;
+            sm.textContent = msg;
+          }
           if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
-        });
+        } catch (err) {
+          syncBtn.disabled = false;
+          syncBtn.textContent = "⚡ 汇入线索";
+          toast("❌ 汇入异常：" + ((err && err.message) || "网络错误"));
+        }
       });
     }
   }
@@ -158,6 +255,23 @@
       var el = document.getElementById(id);
       if (el) el.textContent = "(" + Number(map[id] || 0) + ")";
     });
+    var staleBanner = document.getElementById("v6Stale27dBanner");
+    var staleText = document.getElementById("v6Stale27dText");
+    var staleBtn = document.getElementById("btnV6StaleFilter");
+    var staleCnt = Number(counts.stale_27d || 0);
+    if (staleBanner && staleText) {
+      if (staleCnt > 0 || (global._fgV6CloudFilter && global._fgV6CloudFilter.stale_only)) {
+        staleBanner.hidden = false;
+        staleBanner.style.display = "flex";
+        staleText.textContent = "⏰ 27天未跟进提醒：当前有 " + staleCnt + " 家跟进中客户已超过 27 天无新联系记录（仅提醒，暂不自动回收公海）";
+        if (staleBtn) {
+          staleBtn.textContent = (global._fgV6CloudFilter && global._fgV6CloudFilter.stale_only) ? "↩️ 返回全部客户" : ("查看这 " + staleCnt + " 家");
+        }
+      } else {
+        staleBanner.hidden = true;
+        staleBanner.style.display = "none";
+      }
+    }
   }
 
   // ===== 5-Gate Lead QC & Programmatic Dedup Drawer (Works in BOTH Guest & Cloud Mode!) =====
@@ -189,11 +303,11 @@
       + '  <div id="v6QcResultBox" style="margin-top:10px"></div>'
       + '</div>';
 
-    var cloudBar = document.getElementById("cloudPoolBar");
-    if (cloudBar && cloudBar.parentNode) {
-      cloudBar.parentNode.insertBefore(drawer, cloudBar);
+    var cloudViewEl = document.getElementById("cloudPoolView");
+    if (cloudViewEl && cloudViewEl.parentNode) {
+      cloudViewEl.parentNode.insertBefore(drawer, cloudViewEl.nextSibling);
     } else {
-      toolsSec.prepend(drawer);
+      toolsSec.appendChild(drawer);
     }
 
     var lastQcPayload = null;

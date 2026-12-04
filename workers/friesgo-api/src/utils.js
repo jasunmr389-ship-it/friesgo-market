@@ -201,3 +201,65 @@ export function getClientIp(request) {
     "0.0.0.0"
   );
 }
+
+/**
+ * Strictly validates http:// or https:// URLs; rejects javascript:, data:, vbscript:, file:, quotes, angle brackets, and control chars.
+ */
+export function sanitizeSafeHttpUrl(raw, maxLen = 500) {
+  const s = String(raw || "").trim();
+  if (!s || /[\x00-\x1f\x7f<>"'`]/.test(s)) return "";
+  if (!/^https?:\/\//i.test(s)) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return u.href.slice(0, maxLen);
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Validates optional company website input: empty -> "", bare domain -> "https://domain", explicit non-http scheme -> invalid.
+ */
+export function normalizeOptionalWebsiteUrl(raw, maxLen = 300) {
+  const s = String(raw || "").trim();
+  if (!s) return { ok: true, url: "" };
+  if (/[\x00-\x1f\x7f<>"'`\s]/.test(s)) {
+    return { ok: false, error: "官网链接包含非法字符，仅支持有效 http:// 或 https:// 网址" };
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s) && !/^https?:\/\//i.test(s)) {
+    return { ok: false, error: "官网链接仅支持 http:// 或 https:// 协议" };
+  }
+  const candidate = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  const safe = sanitizeSafeHttpUrl(candidate, maxLen);
+  if (!safe) {
+    return { ok: false, error: "官网链接格式无效，仅支持 http:// 或 https:// 网址" };
+  }
+  return { ok: true, url: safe };
+}
+
+/**
+ * Formats an ISO timestamp into readable UTC+8 Beijing Time ("YYYY-MM-DD HH:MM (北京时间)").
+ */
+export function formatBjtShort(isoStr) {
+  const ms = Date.parse(String(isoStr || ""));
+  if (!Number.isFinite(ms)) return String(isoStr || "");
+  const d = new Date(ms + 8 * 3600 * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${y}-${m}-${day} ${hh}:${mm} (北京时间)`;
+}
+
+export async function dbHasColumn(db, tableName, colName) {
+  try {
+    const safeTbl = String(tableName || "").replace(/[^a-zA-Z0-9_]/g, "");
+    if (!safeTbl) return false;
+    const res = await db.prepare(`PRAGMA table_info(${safeTbl})`).all();
+    return (res.results || []).some((r) => r && r.name === colName);
+  } catch {
+    return false;
+  }
+}

@@ -8,8 +8,13 @@
 
 import { randomOpsId, timingSafeEqualStr } from "../../../shared/ops_ledger.js";
 import { requireLegacyMainInternal } from "../auth.js";
-import { batchDedupeCandidates } from "./companies.js";
-import { extractCleanDomain, isPublicOrPlatformDomain, json, normalizeCompanyName, nowIso, parseJsonBody } from "../utils.js";
+import {
+  batchDedupeCandidates,
+  ensureCompanyOriginEvidence,
+  isBareHomepageUrl,
+  upsertCompanyPoolMeta,
+} from "./companies.js";
+import { extractCleanDomain, isPublicOrPlatformDomain, json, normalizeCompanyName, nowIso, parseJsonBody, sanitizeSafeHttpUrl } from "../utils.js";
 
 function safeStr(v, maxLen = 200) {
   return String(v == null ? "" : v).trim().slice(0, maxLen);
@@ -212,7 +217,7 @@ export async function ingestRadarFeedToWarehouse(db, feed) {
     const deadline = safeStr(raw.deadline, 20);
     const procGroup = safeStr(raw.procGroup, 16);
     const sourceName = safeStr(raw.source, 100);
-    const sourceUrl = safeStr(raw.url, 500);
+    const sourceUrl = sanitizeSafeHttpUrl(raw.url, 500);
     const productsCn = safeStr(raw.productsCn, 240);
     const angleCn = safeStr(raw.angleCn, 400);
     const rawJson = JSON.stringify(raw).slice(0, 4000);
@@ -751,6 +756,7 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
       scopedOrgId
     );
     const hit = dedupe[0];
+    const safeOriginUrl = sanitizeSafeHttpUrl(item.source_url || "", 320);
     if (hit && hit.status === "existing" && hit.matched_company_id) {
       await env.DB.prepare("UPDATE intel_archive_items SET claimed_company_id = ? WHERE item_uid = ?")
         .bind(hit.matched_company_id, itemUid)
@@ -759,6 +765,14 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
         await env.DB.prepare("UPDATE intel_buyers SET claimed_company_id = ? WHERE buyer_key = ?")
           .bind(hit.matched_company_id, item.buyer_key)
           .run();
+      }
+      if (safeOriginUrl) {
+        const curPm = await env.DB.prepare("SELECT evidence_url FROM company_pool_meta WHERE company_id = ?").bind(hit.matched_company_id).first();
+        const curEv = sanitizeSafeHttpUrl((curPm && curPm.evidence_url) || "", 320);
+        if (!curEv || (!isBareHomepageUrl(safeOriginUrl) && isBareHomepageUrl(curEv))) {
+          await upsertCompanyPoolMeta(env.DB, hit.matched_company_id, { evidence_url: safeOriginUrl }, scopedOrgId || "org_friesgo_main");
+        }
+        await ensureCompanyOriginEvidence(env.DB, hit.matched_company_id, safeOriginUrl, item.source_key || "worldbank", actor.id, nowIso());
       }
       return json(
         {
@@ -848,6 +862,25 @@ export async function handleIntelWarehouseRoutes(request, env, cors, url) {
         )
         .run();
     }
+
+    if (safeOriginUrl) {
+      await ensureCompanyOriginEvidence(env.DB, companyId, safeOriginUrl, item.source_key || "worldbank", actor.id, now);
+    }
+    await upsertCompanyPoolMeta(
+      env.DB,
+      companyId,
+      {
+        source_channel: "intel_item",
+        source_ref_id: item.buyer_key || itemUid,
+        product_line: String(item.product_tags || "").split(",")[0].trim() || "all",
+        tier_grade: item.has_contact ? "A" : "B",
+        peer_class: "buyer",
+        evidence_url: safeOriginUrl || (domain ? `https://${domain}` : ""),
+        triage_reason: "从商机沉淀库一键认领入池",
+        triage_updated_by: actor.display_name,
+      },
+      scopedOrgId || "org_friesgo_main"
+    );
 
     await env.DB.prepare("UPDATE intel_archive_items SET claimed_company_id = ? WHERE item_uid = ?")
       .bind(companyId, itemUid)

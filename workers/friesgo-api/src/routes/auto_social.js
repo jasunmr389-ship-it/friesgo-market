@@ -11,9 +11,14 @@
 
 import { randomOpsId, timingSafeEqualStr } from "../../../shared/ops_ledger.js";
 import { requireLegacyMainInternal } from "../auth.js";
-import { batchDedupeCandidates } from "./companies.js";
+import {
+  batchDedupeCandidates,
+  ensureCompanyOriginEvidence,
+  isBareHomepageUrl,
+  upsertCompanyPoolMeta,
+} from "./companies.js";
 import { recordLeadFeedbackReward } from "./evolution.js";
-import { extractCleanDomain, isPublicOrPlatformDomain, json, normalizeCompanyName, nowIso, parseJsonBody, writeAuditLog } from "../utils.js";
+import { extractCleanDomain, isPublicOrPlatformDomain, json, normalizeCompanyName, nowIso, parseJsonBody, sanitizeSafeHttpUrl, writeAuditLog } from "../utils.js";
 
 function safeStr(v, maxLen = 200) {
   return String(v == null ? "" : v).trim().slice(0, maxLen);
@@ -75,15 +80,7 @@ function safeJsonArray(raw, fallback) {
 }
 
 function isSafeHttpUrl(raw) {
-  const s = safeStr(raw, 500);
-  if (!s) return "";
-  try {
-    const u = new URL(s);
-    if (u.protocol === "http:" || u.protocol === "https:") return u.toString();
-  } catch {
-    return "";
-  }
-  return "";
+  return sanitizeSafeHttpUrl(raw, 500);
 }
 
 async function computeLeadUid(lead) {
@@ -627,11 +624,20 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
       orgId
     );
     const hit = dedupe[0];
+    const safeSocOrigin = sanitizeSafeHttpUrl(lead.post_url || "", 320) || sanitizeSafeHttpUrl(lead.author_profile_url || "", 320);
     if (hit && hit.status === "existing" && hit.matched_company_id) {
       await env.DB
         .prepare("UPDATE social_harvest_leads SET claimed_company_id = ? WHERE lead_uid = ? AND org_id = ?")
         .bind(hit.matched_company_id, leadUid, orgId)
         .run();
+      if (safeSocOrigin) {
+        const curPm = await env.DB.prepare("SELECT evidence_url FROM company_pool_meta WHERE company_id = ?").bind(hit.matched_company_id).first();
+        const curEv = sanitizeSafeHttpUrl((curPm && curPm.evidence_url) || "", 320);
+        if (!curEv || (!isBareHomepageUrl(safeSocOrigin) && isBareHomepageUrl(curEv))) {
+          await upsertCompanyPoolMeta(env.DB, hit.matched_company_id, { evidence_url: safeSocOrigin }, orgId);
+        }
+        await ensureCompanyOriginEvidence(env.DB, hit.matched_company_id, safeSocOrigin, `social_${lead.platform || "social"}`, actor.id, nowIso());
+      }
       return json(
         {
           ok: true,
@@ -699,6 +705,25 @@ export async function handleAutoSocialRoutes(request, env, cors, url) {
         )
         .run();
     }
+
+    if (safeSocOrigin) {
+      await ensureCompanyOriginEvidence(env.DB, companyId, safeSocOrigin, `social_${lead.platform || "social"}`, actor.id, now);
+    }
+    await upsertCompanyPoolMeta(
+      env.DB,
+      companyId,
+      {
+        source_channel: `social_${String(lead.platform || "youtube").toLowerCase()}`,
+        source_ref_id: leadUid,
+        product_line: String(lead.product_category || "all"),
+        tier_grade: ["S", "A", "B", "C"].includes(String(lead.intent_grade || "").toUpperCase()) ? String(lead.intent_grade).toUpperCase() : "B",
+        peer_class: "buyer",
+        evidence_url: safeSocOrigin || sanitizeSafeHttpUrl(lead.contact_website || "", 320),
+        triage_reason: "从社媒热盘一键认领入池",
+        triage_updated_by: actor.display_name,
+      },
+      orgId
+    );
 
     await env.DB
       .prepare("UPDATE social_harvest_leads SET claimed_company_id = ? WHERE lead_uid = ? AND org_id = ?")

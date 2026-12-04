@@ -564,6 +564,8 @@
     if (p.peer_class && p.peer_class !== "all") qs.set("peer_class", p.peer_class);
     if (p.source_channel && p.source_channel !== "all") qs.set("source_channel", p.source_channel);
     if (p.plan_b) qs.set("plan_b", "1");
+    if (p.stale_only) qs.set("stale_only", "1");
+    if (p.stale_days) qs.set("stale_days", String(p.stale_days));
     if (p.include_counts) qs.set("include_counts", "1");
     if (p.q) qs.set("q", p.q);
     qs.set("limit", String(Math.min(50, Math.max(1, p.limit || 30))));
@@ -579,8 +581,20 @@
     return apiFetch("/api/companies/" + encodeURIComponent(companyId) + "/request-profile", { method: "POST", body: {} });
   }
 
+  function backfillProvenance(payload) {
+    return apiFetch("/api/companies/backfill-provenance", { method: "POST", body: payload || {} });
+  }
+
   function syncUnifiedSources(payload) {
     return apiFetch("/api/companies/sync-sources", { method: "POST", body: payload || {} });
+  }
+
+  function getStaleReminders(days, scope) {
+    var qs = new URLSearchParams();
+    if (days) qs.set("days", String(days));
+    if (scope) qs.set("scope", String(scope));
+    var suffix = qs.toString() ? "?" + qs.toString() : "";
+    return apiFetch("/api/companies/stale-reminders" + suffix, { method: "GET" });
   }
 
   function getCompany(id) {
@@ -1218,7 +1232,9 @@
     updateCompany: updateCompany,
     triageCompany: triageCompany,
     requestCompanyProfile: requestCompanyProfile,
+    backfillProvenance: backfillProvenance,
     syncUnifiedSources: syncUnifiedSources,
+    getStaleReminders: getStaleReminders,
     addCompanyContact: addCompanyContact,
     dedupeBatch: dedupeBatch,
     mergeCompanies: mergeCompanies,

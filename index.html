@@ -342,7 +342,7 @@ details.splitbox table{font-size:12.5px}
 .form-grid label,.form-grid-4 label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px}
 .form-grid-4 input,.form-grid-4 select{width:100%;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--surface);color:var(--ink)}
 .lead-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99;background:var(--brown);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.22);opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:300;background:var(--brown);color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.22);opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1}
 .back-top{position:fixed;right:16px;bottom:22px;z-index:55;border:1px solid var(--line);background:var(--brown);color:#fff;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.22);cursor:pointer;opacity:0;pointer-events:none;transform:translateY(10px);transition:all .18s}
 .back-top.show{opacity:1;pointer-events:auto;transform:none}
@@ -632,8 +632,15 @@ html[data-theme="dark"] .fx-src-pill.live{color:#86efac}
 footer{margin-top:32px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 footer img{height:36px;width:auto;object-fit:contain;display:block;background:transparent;border:none;border-radius:0;padding:0}
 
+.fg-detail-backdrop:not([hidden]){position:fixed;inset:0;z-index:175;background:rgba(15,23,42,.38);backdrop-filter:blur(1px)}
+.fg-detail-drawer:not([hidden]){position:fixed;top:0;right:0;bottom:0;width:min(580px,92vw);max-width:100vw;z-index:180;background:var(--surface);border-left:2px solid var(--orange);box-shadow:-12px 0 36px rgba(15,23,42,.22);overflow-y:auto;padding:14px 16px 28px;box-sizing:border-box}
+.ms-card.is-drawer-active{border-color:var(--orange)!important;box-shadow:0 0 0 2px rgba(234,88,12,.18)!important}
+.fg-pill-scroll-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.fg-adv-filters:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding:9px 10px;margin-bottom:8px;border:1px dashed var(--line);border-radius:10px;background:var(--surface2);align-items:center}
+@media (max-width: 900px){.fg-detail-drawer:not([hidden]){width:100vw;left:0;right:0;border-left:none;border-top:2px solid var(--orange);padding:12px 12px 84px}.fg-pill-scroll-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}.fg-pill-scroll-row::-webkit-scrollbar{display:none}.fg-pill-scroll-row .pill,.fg-pill-scroll-row button{flex:0 0 auto;white-space:nowrap}#tools .fg-tools-sub{display:none}#cloudPoolView{padding:10px}#cloudSyncStatusLine{padding:5px 9px;font-size:11.5px;margin-bottom:6px!important}}
+
 @media print{
-  .sidebar,.mobile-subbar,.mobile-bottom-nav,.inner-tool-bar,.preset-bar,.controls,.pills,.icon-btn,.toast,.back-top,.v2-topbar,.v2-active-client,.fg-modal-backdrop{display:none!important}
+  .sidebar,.mobile-subbar,.mobile-bottom-nav,.inner-tool-bar,.preset-bar,.controls,.pills,.icon-btn,.toast,.back-top,.v2-topbar,.v2-active-client,.fg-modal-backdrop,.fg-detail-backdrop,.fg-detail-drawer{display:none!important}
   .main-stage{padding:0!important;max-width:100%!important}
   .card,.table-card{box-shadow:none;break-inside:avoid}
 }
@@ -2328,31 +2335,31 @@ Best regards,
 
   <!-- Client-Centric Hub: Side-by-Side Master-Detail Workspace -->
   <section class="block" id="tools">
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
       <div>
         <h2 style="margin:0">客户列表与统一工作区</h2>
-        <p class="sub" style="margin:3px 0 0">宽屏左列表、右详情同屏连续处理；自动按目的国真实工作周与停工大假安排跟进提醒。</p>
+        <p class="sub fg-tools-sub" style="margin:3px 0 0">宽屏左列表、右详情同屏连续处理；自动按目的国真实工作周与停工大假安排跟进提醒。</p>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div id="localCrmHeaderControls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span class="save-status-pill" id="crmSaveStatus">● IndexedDB 本地库就绪</span>
         <label style="font-size:12.5px;color:var(--muted);font-weight:700">负责人：<input id="defaultOwner" type="text" placeholder="填你的名字" style="width:105px;min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label>
         <button class="pill primary" id="btnToggleAddClient" type="button">＋ 新增客户</button>
       </div>
     </div>
 
-    <div id="cloudPoolBar" hidden style="margin-bottom:10px">
-      <div id="cloudSyncStatusLine" class="v2-guard-bar lv-green" style="margin-bottom:8px"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-        <div class="pills" id="cloudPoolModePills" style="margin:0">
-          <button class="pill" type="button" data-cmode="pool" aria-pressed="true">🌐 全球公海库</button>
-          <button class="pill" type="button" data-cmode="mine" aria-pressed="false">👤 我的跟进</button>
-          <button class="pill" type="button" data-cmode="team" aria-pressed="false">👥 团队跟进动态</button>
-          <button class="pill" type="button" data-cmode="osm" aria-pressed="false">🗃️ OSM 待核实池</button>
-          <button class="pill" type="button" data-cmode="local" aria-pressed="false">💻 本机草稿/旧档</button>
+    <div id="cloudPoolBar" hidden style="margin-bottom:8px">
+      <div id="cloudSyncStatusLine" class="v2-guard-bar lv-green" style="margin-bottom:6px"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div class="pills fg-pill-scroll-row" id="cloudPoolModePills" style="margin:0;max-width:100%">
+          <button class="pill" type="button" data-cmode="pool" aria-pressed="true" style="min-height:30px;padding:3px 10px;font-size:12px">🌐 全球公海库</button>
+          <button class="pill" type="button" data-cmode="mine" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">👤 我的跟进</button>
+          <button class="pill" type="button" data-cmode="team" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">👥 团队跟进动态</button>
+          <button class="pill" type="button" data-cmode="osm" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🗃️ OSM 待核实池</button>
+          <button class="pill" type="button" data-cmode="local" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">💻 本机草稿/旧档</button>
         </div>
-        <div class="pills" style="margin:0">
-          <button class="pill primary" type="button" id="btnCloudNewCompany" style="min-height:30px;padding:3px 10px;font-size:12px">＋ 新增公海企业</button>
-          <button class="pill" type="button" id="btnCloudOpenMigrate" style="min-height:30px;padding:3px 10px;font-size:12px">📤 6 步迁入本机客户</button>
+        <div class="pills" style="margin:0;gap:6px">
+          <button class="pill primary" type="button" id="btnCloudNewCompany" style="min-height:28px;padding:2px 9px;font-size:12px">＋ 新增</button>
+          <button class="pill" type="button" id="btnCloudOpenMigrate" style="min-height:28px;padding:2px 9px;font-size:12px">📤 迁移</button>
         </div>
       </div>
     </div>
@@ -2373,15 +2380,19 @@ Best regards,
         </div>
       </div>
 
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;max-width:100%">
-        <select id="cloudPoolCountry" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;max-width:100%;min-width:0;flex:1 1 135px"><option value="ALL">🌍 全部国家公海</option></select>
-        <select id="cloudPoolStage" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;max-width:100%;min-width:0;flex:1 1 110px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;max-width:100%">
+        <input id="cloudPoolSearch" type="search" placeholder="搜公司名、城市、官网域名或产品…" style="flex:1 1 160px;min-width:0;max-width:100%;min-height:32px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
+        <select id="cloudPoolCountry" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;max-width:100%;min-width:0;flex:0 1 135px"><option value="ALL">🌍 全部国家公海</option></select>
+        <select id="cloudPoolStage" hidden style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
           <option value="all">全部线索层</option>
           <option value="raw_pending">待核实线索</option>
           <option value="verified_pool">有效公海</option>
           <option value="active">跟进中</option>
         </select>
-        <select id="cloudPoolStatus" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;max-width:100%;min-width:0;flex:1 1 120px">
+        <button type="button" class="pill" id="btnPoolMoreFilters" aria-expanded="false" style="min-height:32px;padding:3px 10px;font-size:12px;flex:0 0 auto;white-space:nowrap">⚙️ 更多筛选</button>
+      </div>
+      <div id="v6AdvancedFiltersWrap" class="fg-adv-filters" hidden>
+        <select id="cloudPoolStatus" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">
           <option value="all">全部联系状态</option>
           <option value="uncontacted">未联系</option>
           <option value="preparing">准备联系（锁定中）</option>
@@ -2391,10 +2402,11 @@ Best regards,
           <option value="quoted">已报价</option>
           <option value="stopped">⛔ 停止联系/禁发</option>
         </select>
-        <input id="cloudPoolSearch" type="search" placeholder="搜公司名、城市、官网域名或产品…" style="flex:1 1 170px;min-width:0;max-width:100%;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
+        <button type="button" class="pill" id="btnPoolResetAdvFilters" style="min-height:30px;padding:2px 10px;font-size:12px">↺ 重置筛选</button>
       </div>
 
-      <div id="cloudPoolDetailBox" hidden style="padding:12px;border:2px solid var(--orange);border-radius:12px;background:var(--surface2);margin-bottom:12px"></div>
+      <div id="cloudDetailBackdrop" class="fg-detail-backdrop" hidden></div>
+      <div id="cloudPoolDetailBox" class="fg-detail-drawer" hidden></div>
       <div id="cloudPoolListBody"></div>
       <div id="cloudPoolPager" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
     </div>
@@ -2938,14 +2950,14 @@ Best regards,
 <script src="js/fg-channels.js"></script>
 <script src="js/fg-playbooks-v6.js"></script>
 <script src="js/fg-store.js"></script>
-<script src="js/fg-cloud.js?v=6.5.1"></script>
+<script src="js/fg-cloud.js?v=6.6.0"></script>
 
 <script>
 var CN = {"United States":"美国","China":"中国","Hong Kong SAR":"中国香港","Germany":"德国","Mexico":"墨西哥","Singapore":"新加坡","South Korea":"韩国","Taiwan (Other Asia nes)":"中国台湾","Japan":"日本","United Kingdom":"英国","France":"法国","Vietnam":"越南","Netherlands":"荷兰","India":"印度","Canada":"加拿大","Malaysia":"马来西亚","Italy":"意大利","Thailand":"泰国","Poland":"波兰","Czechia":"捷克","Spain":"西班牙","Brazil":"巴西","Australia":"澳大利亚","Turkey (Türkiye)":"土耳其","Indonesia":"印度尼西亚","Saudi Arabia":"沙特阿拉伯","Belgium":"比利时","Sweden":"瑞典","Hungary":"匈牙利","Austria":"奥地利","Switzerland":"瑞士","Philippines":"菲律宾","Slovakia":"斯洛伐克","Romania":"罗马尼亚","Ireland":"爱尔兰","Denmark":"丹麦","Norway":"挪威","South Africa":"南非","Israel":"以色列","Morocco":"摩洛哥","Portugal":"葡萄牙","Finland":"芬兰","Chile":"智利","Ukraine":"乌克兰","Argentina":"阿根廷","Kazakhstan":"哈萨克斯坦","Egypt":"埃及","Colombia":"哥伦比亚","Greece":"希腊","Peru":"秘鲁","New Zealand":"新西兰","Bulgaria":"保加利亚","Qatar":"卡塔尔","Algeria":"阿尔及利亚","Uzbekistan":"乌兹别克斯坦","Pakistan":"巴基斯坦","Slovenia":"斯洛文尼亚","Serbia":"塞尔维亚","Lithuania":"立陶宛","Croatia":"克罗地亚","Nigeria":"尼日利亚","Kuwait":"科威特","Iraq":"伊拉克","Ecuador":"厄瓜多尔","Dominican Republic":"多米尼加","Guatemala":"危地马拉","Tunisia":"突尼斯","Estonia":"爱沙尼亚","Costa Rica":"哥斯达黎加","Latvia":"拉脱维亚","Azerbaijan":"阿塞拜疆","Angola":"安哥拉","Kyrgyz Republic":"吉尔吉斯斯坦","Cambodia":"柬埔寨","Luxembourg":"卢森堡","Jordan":"约旦","Bahrain":"巴林","Tanzania":"坦桑尼亚","Kenya":"肯尼亚","Armenia":"亚美尼亚","Iceland":"冰岛","Sri Lanka":"斯里兰卡","Bosnia and Herzegovina":"波黑","North Macedonia":"北马其顿","Georgia":"格鲁吉亚","El Salvador":"萨尔瓦多","Honduras":"洪都拉斯","Panama":"巴拿马","Macao":"中国澳门","Uruguay":"乌拉圭","Guyana":"圭亚那","Uganda":"乌干达","Moldova":"摩尔多瓦","Malta":"马耳他","Senegal":"塞内加尔","Papua New Guinea":"巴布亚新几内亚","Mozambique":"莫桑比克","Namibia":"纳米比亚","Cyprus":"塞浦路斯","Lebanon":"黎巴嫩","Nicaragua":"尼加拉瓜","Albania":"阿尔巴尼亚","Trinidad and Tobago":"特立尼达和多巴哥","Congo Republic":"刚果（布）","Botswana":"博茨瓦纳","Mali":"马里","Jamaica":"牙买加","Myanmar":"缅甸","Burkina Faso":"布基纳法索","Mauritius":"毛里求斯","Bahamas":"巴哈马","Rwanda":"卢旺达","Mauritania":"毛里塔尼亚","Maldives":"马尔代夫","Madagascar":"马达加斯加","Montenegro":"黑山","Brunei":"文莱","Suriname":"苏里南","Malawi":"马拉维","Fiji":"斐济","Togo":"多哥","Barbados":"巴巴多斯","Lesotho":"莱索托","Liberia":"利比里亚","Belize":"伯利兹","French Polynesia":"法属波利尼西亚","Seychelles":"塞舌尔","Cayman Islands":"开曼群岛","Yemen":"也门","Niger":"尼日尔","Andorra":"安道尔","Bermuda":"百慕大","Central African Republic":"中非","Cabo Verde":"佛得角","Antigua and Barbuda":"安提瓜和巴布达","Grenada":"格林纳达","Gambia":"冈比亚","Samoa":"萨摩亚","Sao Tome and Principe":"圣多美和普林西比","Comoros":"科摩罗","Montserrat":"蒙特塞拉特","United Arab Emirates":"阿联酋","Russia":"俄罗斯","Iran":"伊朗","Ethiopia":"埃塞俄比亚","Belarus":"白俄罗斯"};
 </script>
 <script src="js/fg-market-datasets.js"></script>
 <script src="js/fg-workbench-app.js"></script>
-<script src="js/fg-cloud-ui.js?v=6.5.1"></script>
+<script src="js/fg-cloud-ui.js?v=6.6.0"></script>
 <script src="js/fg-v3-client.js"></script>
 <script src="js/fg-v3-ui.js"></script>
 <script src="js/fg-valve-pipe-pro.js"></script>
@@ -2954,7 +2966,7 @@ var CN = {"United States":"美国","China":"中国","Hong Kong SAR":"中国香�
 <script src="js/fg-enrichment-ui.js"></script>
 <script src="js/fg-win-flags.js" defer></script>
 <script src="js/fg-roi-and-outreach-ui.js"></script>
-<script src="js/fg-v6-crm-hub.js?v=6.5.1"></script>
+<script src="js/fg-v6-crm-hub.js?v=6.6.0"></script>
 <script src="js/fg-sales-playbooks-ui.js"></script>
 </body>
 </html>

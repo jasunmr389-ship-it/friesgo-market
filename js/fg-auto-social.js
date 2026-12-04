@@ -44,6 +44,20 @@
       .replace(/"/g, "&quot;");
   }
 
+  function safeHref(raw) {
+    if (w.FG_CORE && typeof w.FG_CORE.safeHttpUrl === "function") {
+      return w.FG_CORE.safeHttpUrl(raw);
+    }
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s || /[\x00-\x1f\x7f<>"'`]/.test(s) || !/^https?:\/\//i.test(s)) return "";
+    try {
+      var u = new URL(s);
+      return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function getApiBase() {
     var base = (w.FG_CLOUD && typeof w.FG_CLOUD.getApiBase === "function" && w.FG_CLOUD.getApiBase()) || "";
     if (!base) {
@@ -254,17 +268,20 @@
         (meta.emailMxValid ? ' <span class="fg-chip-soft ok" style="margin-left:4px">✅ MX验活</span>' : "") + "</div>"
       );
     }
-    if (ld.contact_website) {
+    var safeWebHref = safeHref(ld.contact_website);
+    if (safeWebHref) {
       contactRows.push(
-        '<div><span style="color:var(--muted)">🌐 官网：</span><a target="_blank" rel="noopener noreferrer" href="' + esc(ld.contact_website) + '">' + esc(ld.contact_website) + "</a></div>"
+        '<div><span style="color:var(--muted)">🌐 官网：</span><a target="_blank" rel="noopener noreferrer" href="' + esc(safeWebHref) + '">' + esc(safeWebHref) + "</a></div>"
       );
+    } else if (ld.contact_website) {
+      contactRows.push('<div><span style="color:var(--muted)">🌐 官网：</span><span>' + esc(ld.contact_website) + "</span></div>");
     }
     var enrichChips = [];
     if (meta.bioEnriched) enrichChips.push('<span class="fg-chip-soft ok">🔗 主页Bio已挖号</span>');
     if (meta.websiteEnriched) enrichChips.push('<span class="fg-chip-soft">🌐 官网已自动背调</span>');
 
     var customRfqBase = "";
-    try { customRfqBase = (localStorage.getItem("friesgo_custom_rfq_base_v1") || "").trim(); } catch (e) {}
+    try { customRfqBase = safeHref(localStorage.getItem("friesgo_custom_rfq_base_v1") || ""); } catch (e) {}
     var rfqBase = customRfqBase || "https://jasunmr389-ship-it.github.io/friesgo-market/rfq.html";
     var cleanLang = /^(en|zh|ar|es|pt|ru|fr|vi|th|id|my|tr)$/.test(rvLang) ? rvLang : "en";
     var defaultRfqQs =
@@ -277,19 +294,20 @@
     var trackedRfqUrl = "";
     if (customRfqBase) {
       var existingQs = meta.trackedRfqUrl && meta.trackedRfqUrl.indexOf("?") >= 0 ? meta.trackedRfqUrl.slice(meta.trackedRfqUrl.indexOf("?")) : defaultRfqQs;
-      trackedRfqUrl = customRfqBase.replace(/\/+$/, "") + existingQs;
+      trackedRfqUrl = safeHref(customRfqBase.replace(/\/+$/, "") + existingQs) || (rfqBase.replace(/\/+$/, "") + defaultRfqQs);
     } else {
-      trackedRfqUrl = meta.trackedRfqUrl || (rfqBase.replace(/\/+$/, "") + defaultRfqQs);
+      trackedRfqUrl = safeHref(meta.trackedRfqUrl) || (rfqBase.replace(/\/+$/, "") + defaultRfqQs);
     }
 
     var buyerQuery = ((ld.author_name || ld.author_handle || "").replace(/^[@u/]+/, "") + " " + (ld.country_en && ld.country_en !== "Global" ? ld.country_en : "") + " valve OR HDPE pipe").trim();
+    var safeTrackedRfqHref = safeHref(trackedRfqUrl);
     var reverseLookupHtml =
       '<div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">暂未提取公开电话/邮箱 — 可一键反向引流到追踪报价页，或快速反查买家公司触点：</div>' +
       '<div class="pills" style="margin:0;gap:6px">' +
       '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + encodeURIComponent(buyerQuery + " email OR whatsapp") + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🔎 Google反查公司/邮箱</a>' +
       '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(buyerQuery) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">👔 LinkedIn找采购</a>' +
       '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/' + encodeURIComponent(buyerQuery) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🗺️ 地图查官网电话</a>' +
-      '  <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(trackedRfqUrl) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🎯 预览追踪报价页</a>' +
+      (safeTrackedRfqHref ? ('  <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(safeTrackedRfqHref) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🎯 预览追踪报价页</a>') : '') +
       "</div>";
 
     var waGuardHtml = "";
@@ -323,8 +341,8 @@
       "    </div>" +
       (signalChips.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + signalChips.join("") + "</div>" : "") +
       "  </div>" +
-      (ld.post_url
-        ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(ld.post_url) + '" style="min-height:32px;padding:4px 12px;font-size:12.5px">查看原帖 ↗</a>'
+      (safeHref(ld.post_url)
+        ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(safeHref(ld.post_url)) + '" style="min-height:32px;padding:4px 12px;font-size:12.5px">查看原帖 ↗</a>'
         : "") +
       "</div>" +
 
@@ -458,7 +476,7 @@
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)">' +
                 '  <div style="min-width:0;overflow:hidden;text-overflow:ellipsis">' +
                 "    <b>" + esc(PLAT_LABELS[it.platform] || it.platform) + "</b> · " + esc(it.handle_or_name) +
-                '    <div style="font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a target="_blank" rel="noopener noreferrer" href="' + esc(it.profile_url) + '">' + esc(it.profile_url) + "</a></div>" +
+                '    <div style="font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (safeHref(it.profile_url) ? ('<a target="_blank" rel="noopener noreferrer" href="' + esc(safeHref(it.profile_url)) + '">' + esc(it.profile_url) + "</a>") : esc(it.profile_url)) + "</div>" +
                 "  </div>" +
                 '  <button type="button" class="pill" data-sh-del-wl="' + esc(it.id) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px;flex-shrink:0">删除</button>' +
                 "</div>"
@@ -473,7 +491,12 @@
     var saveRfqBtn = hostEl.querySelector("#btnSaveCustomRfqBase");
     if (saveRfqBtn) {
       saveRfqBtn.addEventListener("click", function () {
-        var val = ((hostEl.querySelector("#shCustomRfqBase") || {}).value || "").trim();
+        var rawVal = ((hostEl.querySelector("#shCustomRfqBase") || {}).value || "").trim();
+        var val = rawVal ? safeHref(rawVal) : "";
+        if (rawVal && !val) {
+          if (w.showToast) w.showToast("⚠️ 自定义落地页域名仅支持 https:// 或 http:// 协议");
+          return;
+        }
         try {
           if (val) localStorage.setItem("friesgo_custom_rfq_base_v1", val);
           else localStorage.removeItem("friesgo_custom_rfq_base_v1");

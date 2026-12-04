@@ -2,9 +2,19 @@
 // Employee lifecycle (create/disable/enable/reset password/device session revocation),
 // Audit logs, Full logical backup/restore, and Mandatory Post-Restore Security Re-Verification.
 
-import { EXPECTED_SCHEMA_VERSION, parseQuotaCapStrict, probeSchemaHealth, requireLegacyMainInternal, sanitizeEmployeePublic, verifyEmployeeTotpOrRecovery } from "../auth.js";
+import {
+  EXPECTED_SCHEMA_VERSION,
+  checkRateLimit,
+  clearRateLimit,
+  parseQuotaCapStrict,
+  probeSchemaHealth,
+  recordLoginFailure,
+  requireLegacyMainInternal,
+  sanitizeEmployeePublic,
+  verifyEmployeeTotpOrRecovery,
+} from "../auth.js";
 import { hashPassword, randomId, sha256Hex, validatePasswordStrength } from "../crypto.js";
-import { json, monotonicCompliance, monotonicOptOut, nowIso, parseJsonBody, safeJsonParse, writeAuditLog } from "../utils.js";
+import { addSecondsIso, dbHasColumn, json, monotonicCompliance, monotonicOptOut, nowIso, parseJsonBody, safeJsonParse, writeAuditLog } from "../utils.js";
 import { recomputeCompanyDerivedState } from "./companies.js";
 
 const BACKUP_TABLES = [
@@ -542,11 +552,79 @@ async function setRestoreFreeze(db, frozen, meta = {}) {
     .run();
 }
 
-async function enforceSuperAdminTotp(env, actor, body, cors) {
+async function hasOrgMembershipTables(db) {
+  try {
+    const r = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'org_memberships'").first();
+    return Boolean(r && r.name === "org_memberships");
+  } catch {
+    return false;
+  }
+}
+
+async function isMainOrgManagedEmployee(db, targetId) {
+  if (!(await hasOrgMembershipTables(db))) return true;
+  const mems = (await db.prepare("SELECT org_id, role FROM org_memberships WHERE employee_id = ?").bind(targetId).all()).results || [];
+  if (!mems.length) return true;
+  if (mems.some((m) => m.role === "independent_user")) return false;
+  return mems.some((m) => m.org_id === "org_friesgo_main");
+}
+
+function stableActionPayloadString(body) {
+  const clone = { ...(body && typeof body === "object" ? body : {}) };
+  delete clone.totp_code;
+  delete clone.admin_totp;
+  const sortVal = (v) => {
+    if (v === null || typeof v !== "object") return JSON.stringify(v);
+    if (Array.isArray(v)) return "[" + v.map(sortVal).join(",") + "]";
+    return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + sortVal(v[k])).join(",") + "}";
+  };
+  return sortVal(clone);
+}
+
+async function enforceSuperAdminTotp(env, actor, body, cors, reqMeta = {}) {
+  const rlKey = `admin_totp|${actor.id}`;
+  const rl = await checkRateLimit(env.DB, rlKey);
+  if (rl.blocked) {
+    return json(
+      {
+        error: `高危管理 2FA 连续校验失败过多，已临时锁定，请 ${rl.retryAfterSec} 秒后再试`,
+        code: "ADMIN_TOTP_RATE_LIMITED",
+        retryAfterSec: rl.retryAfterSec,
+      },
+      429,
+      { ...cors, "Retry-After": String(rl.retryAfterSec) }
+    );
+  }
+
   const code = body && (body.totp_code || body.admin_totp);
   const check = await verifyEmployeeTotpOrRecovery(env.DB, actor, code, env);
   if (!check.ok) {
+    await recordLoginFailure(env.DB, rlKey, 5, 900);
     return json({ error: "高危管理操作必须校验总负责人 2FA 动态码：" + check.error, code: "ADMIN_TOTP_REQUIRED" }, 403, cors);
+  }
+  await clearRateLimit(env.DB, rlKey);
+
+  // Per-(actor, step, action+payload) replay protection: prevents exact admin request replay while allowing multi-step ops
+  if (check.method === "totp" && check.step) {
+    const fingerprint = await sha256Hex(`${reqMeta.method || ""}|${reqMeta.path || ""}|${stableActionPayloadString(body)}`);
+    const replayKey = `admin_totp_replay|${actor.id}|${check.step}|${fingerprint.slice(0, 24)}`;
+    const now = nowIso();
+    const existing = await env.DB.prepare("SELECT locked_until FROM login_rate_limits WHERE bucket_key = ?").bind(replayKey).first();
+    if (existing && existing.locked_until && existing.locked_until > now) {
+      return json(
+        { error: "同一管理操作不允许在同一 30 秒 2FA 周期内重复提交", code: "ADMIN_TOTP_REPLAYED" },
+        403,
+        cors
+      );
+    }
+    await env.DB
+      .prepare(
+        `INSERT INTO login_rate_limits (bucket_key, fail_count, locked_until, updated_at)
+         VALUES (?, 1, ?, ?)
+         ON CONFLICT(bucket_key) DO UPDATE SET fail_count = 1, locked_until = excluded.locked_until, updated_at = excluded.updated_at`
+      )
+      .bind(replayKey, addSecondsIso(120), now)
+      .run();
   }
   return null;
 }
@@ -555,16 +633,23 @@ export async function handleAdminRoutes(request, env, cors, url) {
   const path = url.pathname;
   const method = request.method;
 
-  // 1. List members
+  // 1. List members (strictly scoped to main org; excludes independent_trial/independent_user accounts)
   if (path === "/api/admin/employees" && method === "GET") {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin", "manager"] });
     if (!auth.ok) return auth.response;
+    const hasOrgMems = await hasOrgMembershipTables(env.DB);
+    const mainEmpWhere = hasOrgMems
+      ? `WHERE NOT EXISTS (SELECT 1 FROM org_memberships m WHERE m.employee_id = e.id AND m.role = 'independent_user')
+           AND (NOT EXISTS (SELECT 1 FROM org_memberships m WHERE m.employee_id = e.id)
+                OR EXISTS (SELECT 1 FROM org_memberships m WHERE m.employee_id = e.id AND m.org_id = 'org_friesgo_main'))`
+      : "";
     const rows = await env.DB
       .prepare(
         `SELECT e.id, e.login_id, e.display_name, e.role, e.status, e.totp_enabled, e.must_reset_pwd,
                 e.gmaps_monthly_cap, e.created_at, e.updated_at, e.disabled_at,
                 (SELECT COUNT(*) FROM sessions s WHERE s.employee_id = e.id AND s.revoked_at IS NULL AND s.expires_at > ?) AS active_sessions
          FROM employees e
+         ${mainEmpWhere}
          ORDER BY CASE e.role WHEN 'super_admin' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END, e.created_at ASC`
       )
       .bind(nowIso())
@@ -577,7 +662,7 @@ export async function handleAdminRoutes(request, env, cors, url) {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin"] });
     if (!auth.ok) return auth.response;
     const body = await parseJsonBody(request, 16384);
-    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors);
+    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors, { method, path });
     if (totpErr) return totpErr;
 
     const loginId = String(body.login_id || "").trim().toLowerCase();
@@ -621,7 +706,7 @@ export async function handleAdminRoutes(request, env, cors, url) {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin"] });
     if (!auth.ok) return auth.response;
     const body = await parseJsonBody(request, 65536);
-    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors);
+    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors, { method, path });
     if (totpErr) return totpErr;
 
     const rawList = Array.isArray(body.employees) ? body.employees : [];
@@ -723,11 +808,13 @@ export async function handleAdminRoutes(request, env, cors, url) {
     if (!auth.ok) return auth.response;
     const targetId = decodeURIComponent(empMatch[1]);
     const body = await parseJsonBody(request, 16384);
-    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors);
+    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors, { method, path });
     if (totpErr) return totpErr;
 
     const target = await env.DB.prepare("SELECT * FROM employees WHERE id = ?").bind(targetId).first();
-    if (!target) return json({ error: "成员账号不存在" }, 404, cors);
+    if (!target || !(await isMainOrgManagedEmployee(env.DB, targetId))) {
+      return json({ error: "成员账号不存在", code: "EMPLOYEE_NOT_FOUND" }, 404, cors);
+    }
     if (target.id === auth.actor.id && body.status === "disabled") {
       return json({ error: "不能停用当前登录的总负责人账号" }, 400, cors);
     }
@@ -816,6 +903,9 @@ export async function handleAdminRoutes(request, env, cors, url) {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin"] });
     if (!auth.ok) return auth.response;
     const targetId = decodeURIComponent(empSesMatch[1]);
+    if (!(await isMainOrgManagedEmployee(env.DB, targetId))) {
+      return json({ error: "成员账号不存在", code: "EMPLOYEE_NOT_FOUND" }, 404, cors);
+    }
     const rows = await env.DB
       .prepare(
         "SELECT session_id, device_label, ua_fingerprint, expires_at, revoked_at, last_seen_at, created_at FROM sessions WHERE employee_id = ? ORDER BY created_at DESC LIMIT 30"
@@ -831,8 +921,11 @@ export async function handleAdminRoutes(request, env, cors, url) {
     if (!auth.ok) return auth.response;
     const targetId = decodeURIComponent(empRevMatch[1]);
     const body = await parseJsonBody(request, 8192);
-    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors);
+    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors, { method, path });
     if (totpErr) return totpErr;
+    if (!(await isMainOrgManagedEmployee(env.DB, targetId))) {
+      return json({ error: "成员账号不存在", code: "EMPLOYEE_NOT_FOUND" }, 404, cors);
+    }
 
     const now = nowIso();
     const singleSid = String(body.session_id || "").trim();
@@ -852,38 +945,79 @@ export async function handleAdminRoutes(request, env, cors, url) {
     return json({ ok: true }, 200, cors);
   }
 
-  // 5. Audit logs
+  // 5. Audit logs (main-org scoped when V4+ org tables exist; never leak independent_trial audit trails)
   if (path === "/api/admin/audit-logs" && method === "GET") {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin", "manager"], allowDuringRestoreFreeze: true });
     if (!auth.ok) return auth.response;
     const limit = Math.min(100, Math.max(10, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
-    const rows = await env.DB
-      .prepare("SELECT id, actor_id, actor_name, action, target_type, target_id, diff_summary, created_at FROM audit_logs ORDER BY created_at DESC LIMIT ?")
-      .bind(limit)
-      .all();
+    const hasOrgMems = await hasOrgMembershipTables(env.DB);
+    const rows = hasOrgMems
+      ? await env.DB
+          .prepare(
+            `SELECT id, actor_id, actor_name, action, target_type, target_id, diff_summary, created_at
+             FROM audit_logs
+             WHERE COALESCE(diff_summary, '') NOT LIKE '%org=org_ind_%'
+               AND actor_id NOT IN (SELECT employee_id FROM org_memberships WHERE role = 'independent_user')
+             ORDER BY created_at DESC LIMIT ?`
+          )
+          .bind(limit)
+          .all()
+      : await env.DB
+          .prepare("SELECT id, actor_id, actor_name, action, target_type, target_id, diff_summary, created_at FROM audit_logs ORDER BY created_at DESC LIMIT ?")
+          .bind(limit)
+          .all();
     return json({ ok: true, logs: rows.results || [] }, 200, cors);
   }
 
-  // 6. Export logical company backup snapshot (super_admin + TOTP; excludes password hashes & TOTP secrets)
+  // 6. Export logical company backup snapshot (super_admin + TOTP; excludes password hashes, TOTP secrets & independent_trial tenant rows)
   if (path === "/api/admin/export-backup" && method === "POST") {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin"], allowDuringRestoreFreeze: true });
     if (!auth.ok) return auth.response;
     const body = await parseJsonBody(request, 8192);
-    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors);
+    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors, { method, path });
     if (totpErr) return totpErr;
 
     const spec = await resolveBackupSpec(env.DB, env);
+    const hasOrgMems = await hasOrgMembershipTables(env.DB);
     const tables = {};
     const counts = {};
     for (const tbl of spec.tableList) {
-      const r = await env.DB.prepare(`SELECT * FROM ${tbl}`).all();
+      let stmt;
+      if (hasOrgMems) {
+        if (tbl === "orgs") {
+          stmt = env.DB.prepare("SELECT * FROM orgs WHERE id = 'org_friesgo_main'");
+        } else if (await dbHasColumn(env.DB, tbl, "org_id")) {
+          stmt = env.DB.prepare(`SELECT * FROM ${tbl} WHERE org_id = 'org_friesgo_main'`);
+        } else if (await dbHasColumn(env.DB, tbl, "company_id")) {
+          stmt = env.DB.prepare(
+            `SELECT * FROM ${tbl} WHERE company_id = '' OR company_id = 'unlinked_inquiry_buyer' OR company_id IN (SELECT id FROM companies WHERE org_id = 'org_friesgo_main')`
+          );
+        } else if (await dbHasColumn(env.DB, tbl, "employee_id")) {
+          stmt = env.DB.prepare(
+            `SELECT * FROM ${tbl} WHERE employee_id NOT IN (SELECT employee_id FROM org_memberships WHERE role = 'independent_user')`
+          );
+        } else {
+          stmt = env.DB.prepare(`SELECT * FROM ${tbl}`);
+        }
+      } else {
+        stmt = env.DB.prepare(`SELECT * FROM ${tbl}`);
+      }
+      const r = await stmt.all();
       tables[tbl] = r.results || [];
       counts[tbl] = tables[tbl].length;
     }
     const snapshotSha256 = await computeSnapshotSha256(tables, spec);
-    const empSnap = await env.DB
-      .prepare("SELECT id, login_id, display_name, role, status, totp_enabled, disabled_at FROM employees")
-      .all();
+    const empSnap = hasOrgMems
+      ? await env.DB
+          .prepare(
+            `SELECT id, login_id, display_name, role, status, totp_enabled, disabled_at
+             FROM employees
+             WHERE id NOT IN (SELECT employee_id FROM org_memberships WHERE role = 'independent_user')`
+          )
+          .all()
+      : await env.DB
+          .prepare("SELECT id, login_id, display_name, role, status, totp_enabled, disabled_at FROM employees")
+          .all();
     await writeAuditLog(env.DB, auth.actor, "EXPORT_BACKUP", "database", "d1", JSON.stringify({ counts, snapshotSha256 }));
     return json(
       {
@@ -906,7 +1040,7 @@ export async function handleAdminRoutes(request, env, cors, url) {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin"], allowDuringRestoreFreeze: true });
     if (!auth.ok) return auth.response;
     const body = await parseJsonBody(request, 5 * 1024 * 1024);
-    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors);
+    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors, { method, path });
     if (totpErr) return totpErr;
     if (body.confirmPhrase !== "RESTORE_CONFIRM") {
       return json({ error: "缺少明确恢复确认短语 RESTORE_CONFIRM", code: "CONFIRM_PHRASE_REQUIRED" }, 400, cors);
@@ -918,6 +1052,18 @@ export async function handleAdminRoutes(request, env, cors, url) {
     }
 
     const spec = await resolveBackupSpec(env.DB, env);
+    const hasOrgMems = await hasOrgMembershipTables(env.DB);
+    if (hasOrgMems) {
+      if (Array.isArray(tables.orgs) && tables.orgs.some((o) => o && o.id && o.id !== "org_friesgo_main")) {
+        return json({ ok: false, code: "RESTORE_CROSS_ORG_FORBIDDEN", error: "主空间恢复禁止包含非主组织空间记录" }, 400, cors);
+      }
+      for (const tbl of spec.tableList) {
+        const rows = Array.isArray(tables[tbl]) ? tables[tbl] : [];
+        if (rows.some((r) => r && typeof r === "object" && r.org_id && r.org_id !== "org_friesgo_main")) {
+          return json({ ok: false, code: "RESTORE_CROSS_ORG_FORBIDDEN", error: `表 ${tbl} 包含跨组织空间数据，拒绝恢复` }, 400, cors);
+        }
+      }
+    }
 
     // Step 0: Full schema, required-column, enum, count, digest & referential pre-validation BEFORE mutating any row!
     const validation = await validateRestorePayload(tables, env.DB, body.counts, spec);
@@ -1037,7 +1183,11 @@ export async function handleAdminRoutes(request, env, cors, url) {
     const preFallbackSnapshots = []; // { tbl, pkCols, pkTuple, prevRow }
 
     try {
-      await env.DB.prepare("DELETE FROM contact_locks").run();
+      if (hasOrgMems && (await dbHasColumn(env.DB, "companies", "org_id"))) {
+        await env.DB.prepare("DELETE FROM contact_locks WHERE company_id IN (SELECT id FROM companies WHERE org_id = 'org_friesgo_main')").run();
+      } else {
+        await env.DB.prepare("DELETE FROM contact_locks").run();
+      }
 
       if (writeOps.length > 0) {
         if (typeof env.DB.batch === "function") {
@@ -1216,7 +1366,7 @@ export async function handleAdminRoutes(request, env, cors, url) {
     const auth = await requireLegacyMainInternal(request, env, cors, { roles: ["super_admin"], allowDuringRestoreFreeze: true });
     if (!auth.ok) return auth.response;
     const body = await parseJsonBody(request, 8192);
-    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors);
+    const totpErr = await enforceSuperAdminTotp(env, auth.actor, body, cors, { method, path });
     if (totpErr) return totpErr;
 
     // R04 HARD GATE: verify latest restore job & freeze metadata before allowing unfreeze!

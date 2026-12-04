@@ -47,6 +47,20 @@
       .replace(/"/g, "&quot;");
   }
 
+  function safeHref(raw) {
+    if (w.FG_CORE && typeof w.FG_CORE.safeHttpUrl === "function") {
+      return w.FG_CORE.safeHttpUrl(raw);
+    }
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s || /[\x00-\x1f\x7f<>"'`]/.test(s) || !/^https?:\/\//i.test(s)) return "";
+    try {
+      var u = new URL(s);
+      return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function getApiBase() {
     if (w.FG_CLOUD && typeof w.FG_CLOUD.getApiBase === "function") {
       return String(w.FG_CLOUD.getApiBase() || "").replace(/\/+$/, "");
@@ -327,8 +341,10 @@
             var x = e.data;
             var portalsHtml = (x.portals || [])
               .map(function (p) {
-                return '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(p.url) + '" style="min-height:24px;padding:1px 8px;font-size:11.5px">🔗 ' + esc(p.name) + "</a>";
+                var pHref = safeHref(p.url);
+                return pHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(pHref) + '" style="min-height:24px;padding:1px 8px;font-size:11.5px">🔗 ' + esc(p.name) + "</a>" : "";
               })
+              .filter(Boolean)
               .join(" ");
             return (
               '<div class="radar-card" style="padding:12px">' +
@@ -504,7 +520,10 @@
               '  <div class="pills" style="gap:6px">' +
               claimBtn +
               waHtml +
-              (it.source_url ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(it.source_url) + '" style="min-height:26px;padding:2px 10px;font-size:12px">查看原文</a>' : "") +
+              (function () {
+                var srcHref = safeHref(it.source_url);
+                return srcHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(srcHref) + '" style="min-height:26px;padding:2px 10px;font-size:12px">查看原文</a>' : "";
+              }()) +
               "  </div>" +
               "</div>"
             );

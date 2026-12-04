@@ -671,7 +671,8 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       summary: { note: document.getElementById("experienceNote").value.trim() },
       privacyConsent: consentEl.checked,
       marketingOptIn: document.getElementById("marketingOptIn").checked,
-      idem_key: currentIdemKey
+      idem_key: currentIdemKey,
+      turnstile_token: turnstileToken || ""
     };
 
     var btn = document.getElementById("btnSubmitJoin");
@@ -693,6 +694,10 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
           ? jKnown[data.code]
           : (t("errSubmitFailed") + (currentLang === "zh" ? "（请稍后重试，或发送邮件至 partner@friesgoglobal.com 联系合作团队）" : " (Please try again shortly, or contact partner@friesgoglobal.com)"));
         errBox.hidden = false;
+        turnstileToken = "";
+        if (window.turnstile && turnstileWidgetId !== null) {
+          try { window.turnstile.reset(turnstileWidgetId); } catch (_) {}
+        }
         return;
       }
       lastReceipt = { application_no: data.application_no, lookup_secret: data.lookup_secret || "" };
@@ -801,8 +806,52 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     };
   };
 
+  var turnstileToken = "";
+  var turnstileWidgetId = null;
+
+  function mountJoinTurnstile(siteKey) {
+    if (!siteKey) return;
+    var slot = document.getElementById("turnstileSlot");
+    if (!slot) return;
+    function renderWidget() {
+      if (!window.turnstile || turnstileWidgetId !== null) return;
+      turnstileWidgetId = window.turnstile.render(slot, {
+        sitekey: siteKey,
+        callback: function (tok) { turnstileToken = tok || ""; },
+        "expired-callback": function () { turnstileToken = ""; },
+        "error-callback": function () { turnstileToken = ""; }
+      });
+    }
+    if (window.turnstile) {
+      renderWidget();
+      return;
+    }
+    if (!document.querySelector('script[data-fg-turnstile="1"]')) {
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.defer = true;
+      s.setAttribute("data-fg-turnstile", "1");
+      s.onload = renderWidget;
+      document.head.appendChild(s);
+    }
+  }
+
+  async function loadJoinTurnstileConfig() {
+    var apiInfo = resolveApiTarget();
+    if (!apiInfo.ok) return;
+    try {
+      var resp = await fetch(apiInfo.url + "/api/public/catalog");
+      var data = await resp.json();
+      if (resp.ok && data && data.ok && data.turnstile && data.turnstile.enabled && data.turnstile.siteKey) {
+        mountJoinTurnstile(data.turnstile.siteKey);
+      }
+    } catch (_) {}
+  }
+
   restoreDraft();
   applyLang();
+  loadJoinTurnstileConfig();
 })();
 </script>
 </body>

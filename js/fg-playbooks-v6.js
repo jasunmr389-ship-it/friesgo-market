@@ -21,7 +21,7 @@
     whatsapp: "",
     email: "",
     telegram: "",
-    webmailProvider: "gmail",
+    webmailProvider: "copy_only",
     customWebmailUrl: "",
   };
 
@@ -738,6 +738,26 @@
     return Object.assign({}, DEFAULT_SENDER_CARD);
   }
 
+  var WEBMAIL_ALLOWLIST = ["copy_only", "qqmail", "qqexmail", "netease163", "netease", "alimail", "gmail", "outlook", "office365", "yahoo", "zoho"];
+  var WEBMAIL_PROVIDER_LABELS = {
+    copy_only: "仅复制",
+    qqmail: "QQ邮箱",
+    qqexmail: "腾讯企业邮",
+    netease163: "网易163",
+    netease: "网易企业邮",
+    alimail: "阿里企业邮",
+    gmail: "Gmail 网页版",
+    outlook: "Outlook 网页版",
+    office365: "Office 365 企业邮",
+    yahoo: "Yahoo Mail",
+    zoho: "Zoho Mail",
+  };
+
+  function getWebmailProviderLabel(provider) {
+    var p = String(provider || getSenderCard().webmailProvider || "copy_only").toLowerCase();
+    return WEBMAIL_PROVIDER_LABELS[p] || WEBMAIL_PROVIDER_LABELS.copy_only;
+  }
+
   function saveSenderCard(card) {
     var merged = Object.assign({}, DEFAULT_SENDER_CARD, card || {});
     merged.name = String(merged.name || "").trim().slice(0, 60);
@@ -746,9 +766,9 @@
     merged.whatsapp = String(merged.whatsapp || "").trim().slice(0, 32);
     merged.email = String(merged.email || "").trim().slice(0, 120);
     merged.telegram = String(merged.telegram || "").trim().slice(0, 60);
-    merged.webmailProvider = ["gmail", "outlook", "office365", "yahoo", "zoho", "qqexmail", "netease"].indexOf(merged.webmailProvider) >= 0
+    merged.webmailProvider = WEBMAIL_ALLOWLIST.indexOf(merged.webmailProvider) >= 0
       ? merged.webmailProvider
-      : "gmail";
+      : "copy_only";
     try {
       if (global.localStorage) global.localStorage.setItem(SENDER_CARD_KEY, JSON.stringify(merged));
     } catch (_e) {}
@@ -764,14 +784,20 @@
       .trim();
   }
 
-  // Rule 5: Replace mailto: with Chrome Webmail Compose URLs (NEVER returns mailto:)
+  // Rule 5: Copy-first + domestic/overseas Webmail Compose URLs (NEVER returns mailto:)
   function buildChromeWebmailUrl(provider, opts) {
     var o = opts || {};
     var to = String(o.to || "").trim();
     var subject = String(o.subject || "").trim();
     var body = sanitizeFormalEmailBody(o.body || "");
-    var p = String(provider || getSenderCard().webmailProvider || "gmail").toLowerCase();
+    var p = String(provider || getSenderCard().webmailProvider || "copy_only").toLowerCase();
     var enc = encodeURIComponent;
+    if (p === "copy_only") return "";
+    if (p === "qqmail") return "https://mail.qq.com/";
+    if (p === "qqexmail") return "https://exmail.qq.com/login";
+    if (p === "netease163") return "https://mail.163.com/";
+    if (p === "netease") return "https://qiye.163.com/login/";
+    if (p === "alimail") return "https://qiye.aliyun.com/";
     if (p === "outlook") {
       return "https://outlook.live.com/mail/0/deeplink/compose?to=" + enc(to) + "&subject=" + enc(subject) + "&body=" + enc(body);
     }
@@ -784,35 +810,51 @@
     if (p === "zoho") {
       return "https://mail.zoho.com/zm/#compose?to=" + enc(to) + "&subject=" + enc(subject) + "&body=" + enc(body);
     }
-    if (p === "qqexmail") {
-      return "https://exmail.qq.com/login";
-    }
-    if (p === "netease") {
-      return "https://qiye.163.com/login/";
-    }
-    // Default: Gmail Web Compose in Chrome
+    // Gmail Web Compose in Chrome
     return "https://mail.google.com/mail/?view=cm&fs=1&to=" + enc(to) + "&su=" + enc(subject) + "&body=" + enc(body);
+  }
+
+  function copyClipText(txt) {
+    if (!txt) return;
+    try {
+      if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
+        global.navigator.clipboard.writeText(txt).catch(function () {});
+        return;
+      }
+    } catch (_e) {}
+    try {
+      if (global.document && typeof global.document.createElement === "function") {
+        var ta = global.document.createElement("textarea");
+        ta.value = txt;
+        ta.setAttribute("readonly", "readonly");
+        ta.style.cssText = "position:fixed;left:-9999px;top:0";
+        global.document.body.appendChild(ta);
+        ta.select();
+        global.document.execCommand("copy");
+        global.document.body.removeChild(ta);
+      }
+    } catch (_e2) {}
   }
 
   function openChromeWebmail(opts) {
     var o = opts || {};
     var card = getSenderCard();
-    var provider = o.provider || card.webmailProvider || "gmail";
+    var provider = o.provider || card.webmailProvider || "copy_only";
     var cleanBody = sanitizeFormalEmailBody(o.body || "");
     var url = buildChromeWebmailUrl(provider, { to: o.to || "", subject: o.subject || "", body: cleanBody });
-    // Copy full email to clipboard for instant fallback (especially for QQ/163 Enterprise Webmail)
-    try {
-      if (global.navigator && global.navigator.clipboard && (o.subject || cleanBody)) {
-        var clip = (o.to ? "To: " + o.to + "\n" : "") + (o.subject ? "Subject: " + o.subject + "\n\n" : "") + cleanBody;
-        global.navigator.clipboard.writeText(clip).catch(function () {});
+    var clip = (o.to ? "To: " + o.to + "\n" : "") + (o.subject ? "Subject: " + o.subject + "\n\n" : "") + cleanBody;
+    copyClipText(clip);
+    if (provider === "copy_only" || !url) {
+      if (typeof global.toast === "function") {
+        global.toast("📋 已一键复制收件人与开发信内容（不含 Telegram），可直接粘贴至任意邮箱发送");
       }
-    } catch (_e) {}
+      return "";
+    }
     if (typeof global.open === "function") {
       global.open(url, "_blank", "noopener,noreferrer");
     }
     if (typeof global.toast === "function") {
-      var labelMap = { gmail: "Gmail 网页版", outlook: "Outlook 网页版", office365: "Office 365 网页版", yahoo: "Yahoo Mail", zoho: "Zoho Mail", qqexmail: "腾讯企业邮", netease: "网易企业邮" };
-      global.toast("🌐 已在浏览器打开 " + (labelMap[provider] || "网页邮箱") + "（禁用本地 mailto，正文已自动去除 Telegram 并复制到剪贴板）");
+      global.toast("🌐 已复制内容并打开 " + getWebmailProviderLabel(provider) + "（禁用 mailto，正文已自动去 Telegram）");
     }
     return url;
   }
@@ -1027,6 +1069,7 @@
     getSenderCard: getSenderCard,
     saveSenderCard: saveSenderCard,
     sanitizeFormalEmailBody: sanitizeFormalEmailBody,
+    getWebmailProviderLabel: getWebmailProviderLabel,
     buildChromeWebmailUrl: buildChromeWebmailUrl,
     openChromeWebmail: openChromeWebmail,
     lookupValveCrossRef: lookupValveCrossRef,

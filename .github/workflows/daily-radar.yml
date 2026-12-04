@@ -1,11 +1,9 @@
 name: Daily Global Industrial Radar
 
+# Single-Scheduler Invariant (Batch 2 / 5A):
+# Cloudflare Worker (`friesgo-cron-dispatcher`: `0,30 22 * * *` -> 06:00/06:30 BJT) is the SOLE cron dispatcher for this workflow.
+# Removed duplicate GitHub Actions `on.schedule` trigger to eliminate double execution and race conditions.
 on:
-  schedule:
-    # V21-N01 Decoupled Preparation Window: 22:00 UTC = 06:00 Beijing Time
-    # GitHub Actions fetches, gates, deploys Pages, and writes verified edition into OPS_DB.
-    # Cloudflare Worker (`friesgo-cron-dispatcher`) owns 07:25 BJT direct WeChat sending (single sender invariant, V22-Q04).
-    - cron: "0 22 * * *"
   workflow_dispatch:
     inputs:
       prepare_only:
@@ -38,6 +36,10 @@ permissions:
   contents: write
   pages: write
   id-token: write
+
+concurrency:
+  group: daily-radar-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   # Stage 1: Fetch, validate JSON/JS parity, commit exact data snapshot (NEVER notifies before publish!)
@@ -159,13 +161,45 @@ jobs:
           API_BASE: ${{ secrets.FRIESGO_API_BASE || secrets.OPS_API_URL }}
           OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
         run: |
-          if [ -n "$API_BASE" ] && [ -n "$OPS_SERVICE_TOKEN" ]; then
-            BASE="${API_BASE%/}"
-            curl -fsS -X POST "$BASE/api/companies/sync-sources" \
-              -H "Content-Type: application/json" \
-              -H "X-OPS-Service-Token: $OPS_SERVICE_TOKEN" \
-              -d '{"include_intel":true,"include_social":true}' && echo "" || echo "::warning::Unified pool sync skipped"
-          fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+          base = (os.environ.get("API_BASE") or "").strip().rstrip("/")
+          tok = (os.environ.get("OPS_SERVICE_TOKEN") or "").strip()
+          if not base or not tok:
+              print("::warning::Unified pool sync skipped (missing API_BASE or OPS_SERVICE_TOKEN)")
+              raise SystemExit(0)
+          intel_cursor, social_cursor = "", ""
+          tot_i, tot_s = 0, 0
+          for page in range(1, 26):
+              payload = json.dumps({
+                  "include_intel": True,
+                  "include_social": True,
+                  "batch_size": 200,
+                  "intel_cursor": intel_cursor,
+                  "social_cursor": social_cursor,
+              }).encode("utf-8")
+              req = urllib.request.Request(
+                  f"{base}/api/companies/sync-sources",
+                  data=payload,
+                  method="POST",
+                  headers={"Content-Type": "application/json", "X-OPS-Service-Token": tok},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      res = json.loads(resp.read().decode("utf-8"))
+              except Exception as err:
+                  print(f"::warning::Unified pool sync page {page} skipped: {err}")
+                  break
+              s = res.get("synced") or {}
+              tot_i += int(s.get("intel_inserted") or 0)
+              tot_s += int(s.get("social_inserted") or 0)
+              intel_cursor = s.get("next_intel_cursor") or intel_cursor
+              social_cursor = s.get("next_social_cursor") or social_cursor
+              print(f"sync page {page}: +intel={s.get('intel_inserted', 0)} +social={s.get('social_inserted', 0)} has_more={s.get('has_more')}")
+              if not s.get("has_more"):
+                  break
+          print(f"Unified pool sync finished: total_intel_inserted={tot_i}, total_social_inserted={tot_s}")
+          PY
 
       - name: Manual guarded resend via Cloudflare Worker (only when trigger_worker_send_now=true)
         if: >-

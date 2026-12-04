@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: social-self-evolve
+  cancel-in-progress: false
+
 jobs:
   evolve-social:
     name: Evolve Bandit Seeds, Noise Shield, Watchlists & Send Weekly CEO Audit

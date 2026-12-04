@@ -26,6 +26,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: enrich-company-profiles
+  cancel-in-progress: false
+
 jobs:
   enrich-profiles:
     name: Enrich Global Pool Chinese Company Profiles (Serper/Tavily + Gemini)

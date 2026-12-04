@@ -5,18 +5,23 @@ import { timingSafeEqualStr } from "../../../shared/ops_ledger.js";
 import { requireLegacyMainInternal } from "../auth.js";
 import { randomId } from "../crypto.js";
 import {
+  addDaysIso,
   addSecondsIso,
+  dbHasColumn,
   deriveContactStatus,
   extractCleanDomain,
+  formatBjtShort,
   isPublicOrPlatformDomain,
   json,
   monotonicCompliance,
   monotonicOptOut,
   normalizeCompanyName,
+  normalizeOptionalWebsiteUrl,
   normalizePhoneDigits,
   nowIso,
   parseJsonBody,
   safeJsonParse,
+  sanitizeSafeHttpUrl,
   writeAuditLog,
 } from "../utils.js";
 
@@ -113,6 +118,179 @@ async function hasTable(db, tableName) {
   }
 }
 
+const STALE_REMINDER_DEFAULT_DAYS = 27;
+const TERMINAL_STAGES = new Set(["已成交", "无意向", "已作废", "同行/竞争对手"]);
+
+function getLastActivitySql(hasContactEvents) {
+  return hasContactEvents
+    ? "COALESCE((SELECT MAX(ce.occurred_at) FROM contact_events ce WHERE ce.company_id = c.id), c.updated_at, c.created_at)"
+    : "COALESCE(c.updated_at, c.created_at)";
+}
+
+function buildStaleActiveWhere(hasMeta, hasContactEvents) {
+  const peerGuard = hasMeta ? "AND COALESCE(pm.peer_class, 'buyer') != 'direct_peer' " : "";
+  const lastExpr = getLastActivitySql(hasContactEvents);
+  return (
+    "c.pool_stage = 'active' " +
+    peerGuard +
+    "AND COALESCE(c.stage, '') NOT IN ('已成交', '无意向', '已作废', '同行/竞争对手') " +
+    "AND COALESCE(c.opt_out_status, 'none') = 'none' " +
+    "AND COALESCE(c.compliance_status, 'pending') != 'blocked' " +
+    `AND ${lastExpr} <= ?`
+  );
+}
+
+function computeStaleDaysFromIso(lastIso, nowMs = Date.now()) {
+  const ts = Date.parse(String(lastIso || ""));
+  if (!Number.isFinite(ts) || ts <= 0) return 0;
+  return Math.max(0, Math.floor((nowMs - ts) / 86400000));
+}
+
+function chunkArray(arr, size = 40) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += size) {
+    out.push(arr.slice(i, i + size));
+  }
+  return out;
+}
+
+async function preloadChunkDedupeMaps(db, orgId, hasOrgIdCol, hasMeta, candidates) {
+  const existingIds = new Set();
+  const byDomain = new Map();
+  const byNormCountry = new Map();
+  const byPhone9 = new Map();
+  const bySourceRef = new Map();
+
+  const claimedSet = new Set();
+  const domainSet = new Set();
+  const normSet = new Set();
+  const phone9Set = new Set();
+  const refKeyList = [];
+
+  for (const c of candidates) {
+    if (c.claimedId) claimedSet.add(c.claimedId);
+    if (c.corpDom && !isPublicOrPlatformDomain(c.corpDom)) domainSet.add(c.corpDom.toLowerCase());
+    if (c.normName) normSet.add(c.normName);
+    if (c.phone9) phone9Set.add(c.phone9);
+    if (c.refKey) refKeyList.push(c.refKey);
+  }
+
+  const orgFilterC = hasOrgIdCol ? "c.org_id = ? AND " : "";
+  const orgBinds = hasOrgIdCol ? [orgId] : [];
+
+  for (const chunk of chunkArray([...claimedSet])) {
+    const ph = chunk.map(() => "?").join(",");
+    const rows = (
+      await db
+        .prepare(`SELECT c.id FROM companies c WHERE ${orgFilterC}c.deleted_at IS NULL AND c.merged_into_id IS NULL AND c.id IN (${ph})`)
+        .bind(...orgBinds, ...chunk)
+        .all()
+    ).results || [];
+    for (const r of rows) existingIds.add(r.id);
+  }
+
+  for (const chunk of chunkArray([...domainSet])) {
+    const ph = chunk.map(() => "?").join(",");
+    const rows = (
+      await db
+        .prepare(`SELECT c.id, c.website_domain FROM companies c WHERE ${orgFilterC}c.deleted_at IS NULL AND c.merged_into_id IS NULL AND lower(c.website_domain) IN (${ph})`)
+        .bind(...orgBinds, ...chunk)
+        .all()
+    ).results || [];
+    for (const r of rows) {
+      existingIds.add(r.id);
+      if (r.website_domain && !isPublicOrPlatformDomain(r.website_domain)) {
+        byDomain.set(String(r.website_domain).toLowerCase(), r.id);
+      }
+    }
+  }
+
+  for (const chunk of chunkArray([...normSet])) {
+    const ph = chunk.map(() => "?").join(",");
+    const rows = (
+      await db
+        .prepare(`SELECT c.id, c.norm_name, c.country_en FROM companies c WHERE ${orgFilterC}c.deleted_at IS NULL AND c.merged_into_id IS NULL AND c.norm_name IN (${ph})`)
+        .bind(...orgBinds, ...chunk)
+        .all()
+    ).results || [];
+    for (const r of rows) {
+      existingIds.add(r.id);
+      if (r.norm_name) byNormCountry.set(`${r.norm_name}|${String(r.country_en || "").toLowerCase()}`, r.id);
+    }
+  }
+
+  for (const chunk of chunkArray([...phone9Set])) {
+    const ph = chunk.map(() => "?").join(",");
+    const ctRows = (
+      await db
+        .prepare(
+          `SELECT cc.company_id, cc.phone_e164 FROM company_contacts cc
+           INNER JOIN companies c ON c.id = cc.company_id
+           WHERE ${orgFilterC}c.deleted_at IS NULL AND c.merged_into_id IS NULL
+             AND cc.deleted_at IS NULL AND length(cc.phone_e164) >= 9
+             AND substr(cc.phone_e164, -9) IN (${ph})`
+        )
+        .bind(...orgBinds, ...chunk)
+        .all()
+    ).results || [];
+    for (const ct of ctRows) {
+      const l9 = extractPhoneLast9(ct.phone_e164);
+      if (l9) {
+        existingIds.add(ct.company_id);
+        byPhone9.set(l9, ct.company_id);
+      }
+    }
+    if (hasMeta) {
+      const pmRows = (
+        await db
+          .prepare(
+            `SELECT pm.company_id, pm.phone_last9 FROM company_pool_meta pm
+             INNER JOIN companies c ON c.id = pm.company_id
+             WHERE ${orgFilterC}c.deleted_at IS NULL AND c.merged_into_id IS NULL AND pm.phone_last9 IN (${ph})`
+          )
+          .bind(...orgBinds, ...chunk)
+          .all()
+      ).results || [];
+      for (const pm of pmRows) {
+        if (pm.phone_last9) {
+          existingIds.add(pm.company_id);
+          byPhone9.set(pm.phone_last9, pm.company_id);
+        }
+      }
+    }
+  }
+
+  if (hasMeta && refKeyList.length) {
+    const refPairs = new Map();
+    for (const rk of refKeyList) {
+      const idx = rk.indexOf(":");
+      if (idx > 0) refPairs.set(rk, [rk.slice(0, idx), rk.slice(idx + 1)]);
+    }
+    const refIds = [...new Set([...refPairs.values()].map((p) => p[1]).filter(Boolean))];
+    for (const chunk of chunkArray(refIds)) {
+      const ph = chunk.map(() => "?").join(",");
+      const pmRows = (
+        await db
+          .prepare(
+            `SELECT pm.company_id, pm.source_channel, pm.source_ref_id FROM company_pool_meta pm
+             INNER JOIN companies c ON c.id = pm.company_id
+             WHERE ${orgFilterC}c.deleted_at IS NULL AND c.merged_into_id IS NULL AND pm.source_ref_id IN (${ph})`
+          )
+          .bind(...orgBinds, ...chunk)
+          .all()
+      ).results || [];
+      for (const pm of pmRows) {
+        if (pm.source_channel && pm.source_ref_id) {
+          existingIds.add(pm.company_id);
+          bySourceRef.set(`${pm.source_channel}:${pm.source_ref_id}`, pm.company_id);
+        }
+      }
+    }
+  }
+
+  return { existingIds, byDomain, byNormCountry, byPhone9, bySourceRef };
+}
+
 function addDaysYmd(days) {
   const dt = new Date(Date.now() + Number(days || 0) * 86400000);
   return dt.toISOString().slice(0, 10);
@@ -133,7 +311,7 @@ function assessV6Compliance(countryEn, text, url) {
   return { compliance: "unchecked", russiaRisk: "clear", noteHint: "" };
 }
 
-async function upsertCompanyPoolMeta(db, companyId, meta, orgId = "org_friesgo_main") {
+export async function upsertCompanyPoolMeta(db, companyId, meta, orgId = "org_friesgo_main") {
   if (!(await hasTable(db, "company_pool_meta"))) return null;
   const now = nowIso();
   const tierGrade = ["S", "A", "B", "C"].includes(meta.tier_grade) ? meta.tier_grade : "B";
@@ -202,6 +380,137 @@ async function upsertCompanyPoolMeta(db, companyId, meta, orgId = "org_friesgo_m
       .run();
   }
   return db.prepare("SELECT * FROM company_pool_meta WHERE company_id = ?").bind(companyId).first();
+}
+
+export function isBareHomepageUrl(rawUrl) {
+  const safe = sanitizeSafeHttpUrl(rawUrl || "", 320);
+  if (!safe) return false;
+  try {
+    const u = new URL(safe);
+    return (u.pathname === "" || u.pathname === "/") && !u.search && !u.hash;
+  } catch {
+    return false;
+  }
+}
+
+export function extractFirstHttpUrlFromText(text) {
+  const m = String(text || "").match(/https?:\/\/[^\s<>"'`|｜）)\]]+/i);
+  return m ? sanitizeSafeHttpUrl(m[0], 320) : "";
+}
+
+function pickOriginLabelAndKind(channel, fallbackKind = "origin") {
+  const ch = String(channel || "").toLowerCase();
+  if (ch === "intel_buyer" || ch === "intel_item" || /^(worldbank|adb|afdb|idb|ebrd|ungm|tender|award)/.test(ch)) {
+    return { origin_label: "查看标讯原文", origin_kind: "tender" };
+  }
+  if (ch.startsWith("social_") || /^(youtube|tiktok|facebook|instagram|linkedin|reddit|telegram)/.test(ch)) {
+    return { origin_label: "查看社媒原帖", origin_kind: "social" };
+  }
+  if (ch === "dd_source") {
+    return { origin_label: "查看背调依据", origin_kind: "dd_source" };
+  }
+  return { origin_label: "查看来源原文", origin_kind: fallbackKind };
+}
+
+export function resolveCompanyOrigin({ company = {}, poolMeta = null, sources = [] } = {}) {
+  const ch = (poolMeta && poolMeta.source_channel) || company.pm_source_channel || "";
+  const pmUrl = sanitizeSafeHttpUrl((poolMeta && poolMeta.evidence_url) || company.pm_evidence_url || "", 320);
+  const srcHttpUrls = (Array.isArray(sources) ? sources : [])
+    .map((s) => ({
+      url: sanitizeSafeHttpUrl(typeof s === "string" ? s : (s && s.source_url) || "", 320),
+      type: typeof s === "string" ? "" : String((s && s.source_type) || ""),
+    }))
+    .filter((x) => Boolean(x.url));
+  const nonHomePm = pmUrl && !isBareHomepageUrl(pmUrl) ? pmUrl : "";
+  const nonHomeSrc = srcHttpUrls.find((x) => !isBareHomepageUrl(x.url));
+  const ddObj = company.dd_profile || company.dd || safeJsonParse(company.dd_json, {});
+  const ddUrl = Array.isArray(ddObj.source_urls)
+    ? ddObj.source_urls.map((u) => sanitizeSafeHttpUrl(u, 320)).find(Boolean) || ""
+    : "";
+  const noteUrl = extractFirstHttpUrlFromText(company.note || "");
+
+  if (nonHomePm) return { origin_url: nonHomePm, ...pickOriginLabelAndKind(ch, "evidence") };
+  if (nonHomeSrc) return { origin_url: nonHomeSrc.url, ...pickOriginLabelAndKind(ch || nonHomeSrc.type, "evidence") };
+  if (pmUrl) return { origin_url: pmUrl, ...pickOriginLabelAndKind(ch, "homepage") };
+  if (srcHttpUrls.length) return { origin_url: srcHttpUrls[0].url, ...pickOriginLabelAndKind(ch || srcHttpUrls[0].type, "evidence") };
+  if (ddUrl) return { origin_url: ddUrl, ...pickOriginLabelAndKind("dd_source", "dd_source") };
+  if (noteUrl) return { origin_url: noteUrl, ...pickOriginLabelAndKind(ch || "note", "note") };
+  return { origin_url: "", origin_label: "", origin_kind: "" };
+}
+
+const VALID_SOURCE_EV_TYPES = new Set(["website", "worldbank", "customs_csv", "expo", "manual", "osm", "migration"]);
+function normalizeSourceEvType(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (VALID_SOURCE_EV_TYPES.has(s)) return s;
+  if (/worldbank|adb|afdb|idb|ebrd|ungm|tender|award/.test(s)) return "worldbank";
+  return "manual";
+}
+
+export async function ensureCompanyOriginEvidence(db, companyId, url, sourceType = "manual", actorId = "system", now = nowIso()) {
+  const safeUrl = sanitizeSafeHttpUrl(url || "", 320);
+  if (!safeUrl) return false;
+  const existing = await db
+    .prepare("SELECT id FROM source_evidences WHERE company_id = ? AND source_url = ? LIMIT 1")
+    .bind(companyId, safeUrl)
+    .first();
+  if (existing && existing.id) return false;
+  const normType = normalizeSourceEvType(sourceType);
+  await db
+    .prepare(
+      `INSERT INTO source_evidences (id, company_id, field_scope, source_type, source_url, license_class, verified_by, verified_at, schema_version, created_at)
+       VALUES (?, ?, 'company', ?, ?, 'independent', ?, ?, 1, ?)`
+    )
+    .bind(randomId("src"), companyId, normType, safeUrl, String(actorId || "system").slice(0, 64), now, now)
+    .run();
+  return true;
+}
+
+async function preloadIntelOriginMap(db, buyers) {
+  const out = new Map();
+  if (!buyers.length || !(await hasTable(db, "intel_archive_items"))) return out;
+  const byUid = new Map();
+  const uids = [...new Set(buyers.map((b) => String(b.latest_project_uid || "").trim()).filter(Boolean))];
+  for (const chunk of chunkArray(uids)) {
+    const ph = chunk.map(() => "?").join(",");
+    const rows = (
+      await db
+        .prepare(`SELECT item_uid, source_url FROM intel_archive_items WHERE COALESCE(source_url, '') LIKE 'http%' AND item_uid IN (${ph})`)
+        .bind(...chunk)
+        .all()
+    ).results || [];
+    for (const r of rows) {
+      const safe = sanitizeSafeHttpUrl(r.source_url, 320);
+      if (safe) byUid.set(r.item_uid, safe);
+    }
+  }
+  const missingKeys = [];
+  for (const b of buyers) {
+    const uidUrl = b.latest_project_uid ? byUid.get(b.latest_project_uid) : "";
+    if (uidUrl) {
+      out.set(b.buyer_key, uidUrl);
+    } else if (b.buyer_key) {
+      missingKeys.push(b.buyer_key);
+    }
+  }
+  for (const chunk of chunkArray([...new Set(missingKeys)])) {
+    const ph = chunk.map(() => "?").join(",");
+    const rows = (
+      await db
+        .prepare(
+          `SELECT buyer_key, source_url FROM intel_archive_items
+           WHERE COALESCE(source_url, '') LIKE 'http%' AND buyer_key IN (${ph})
+           ORDER BY item_date DESC, last_seen_at DESC`
+        )
+        .bind(...chunk)
+        .all()
+    ).results || [];
+    for (const r of rows) {
+      if (out.has(r.buyer_key)) continue;
+      const safe = sanitizeSafeHttpUrl(r.source_url, 320);
+      if (safe) out.set(r.buyer_key, safe);
+    }
+  }
+  return out;
 }
 
 export async function recomputeCompanyDerivedState(db, companyId) {
@@ -582,14 +891,27 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     const peerClass = String(url.searchParams.get("peer_class") || "").trim().toLowerCase();
     const sourceChannel = String(url.searchParams.get("source_channel") || "").trim().toLowerCase();
     const planBOnly = url.searchParams.get("plan_b") === "1";
+    const staleOnly = url.searchParams.get("stale_only") === "1";
+    const staleDaysThreshold = Math.min(
+      365,
+      Math.max(1, parseInt(url.searchParams.get("stale_days") || String(STALE_REMINDER_DEFAULT_DAYS), 10) || STALE_REMINDER_DEFAULT_DAYS)
+    );
     const includeCounts = url.searchParams.get("include_counts") === "1";
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase();
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get("limit") || "30", 10) || 30));
     const offset = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
     const hasMeta = await hasTable(env.DB, "company_pool_meta");
+    const hasContactEvents = await hasTable(env.DB, "contact_events");
+    const lastActivitySql = getLastActivitySql(hasContactEvents);
+    const staleCutoffIso = addDaysIso(-staleDaysThreshold);
+    const stale27CutoffIso = addDaysIso(-STALE_REMINDER_DEFAULT_DAYS);
 
     const where = ["c.deleted_at IS NULL", "c.merged_into_id IS NULL"];
     const binds = [];
+    if (staleOnly) {
+      where.push(buildStaleActiveWhere(hasMeta, hasContactEvents));
+      binds.push(staleCutoffIso);
+    }
     if (auth.v4) {
       where.push("c.org_id = ?");
       binds.push(auth.orgId);
@@ -599,7 +921,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       where.push("c.country_en = ?");
       binds.push(country);
     }
-    if (poolStage && ["raw_pending", "verified_pool", "active"].includes(poolStage)) {
+    if (!bucket && poolStage && ["raw_pending", "verified_pool", "active"].includes(poolStage)) {
       where.push("c.pool_stage = ?");
       binds.push(poolStage);
     }
@@ -681,6 +1003,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     const listRes = await env.DB
       .prepare(
         `SELECT c.*,
+                ${lastActivitySql} AS last_activity_at,
                 l.lock_id AS active_lock_id, l.employee_id AS lock_emp_id, l.employee_name AS lock_emp_name,
                 l.channel AS lock_channel, l.expires_at AS lock_expires_at${metaSelectSql}
          FROM companies c
@@ -695,6 +1018,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
 
     const rawRows = listRes.results || [];
     const primaryContactMap = new Map();
+    const srcEvMap = new Map();
     if (rawRows.length) {
       const ids = rawRows.map((r) => r.id);
       const ph = ids.map(() => "?").join(",");
@@ -705,12 +1029,21 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       for (const ct of ctRes.results || []) {
         if (!primaryContactMap.has(ct.company_id)) primaryContactMap.set(ct.company_id, ct);
       }
+      const seRes = await env.DB
+        .prepare(`SELECT company_id, source_type, source_url FROM source_evidences WHERE company_id IN (${ph}) AND COALESCE(source_url, '') LIKE 'http%' ORDER BY verified_at DESC, created_at DESC`)
+        .bind(...ids)
+        .all();
+      for (const se of seRes.results || []) {
+        if (!srcEvMap.has(se.company_id)) srcEvMap.set(se.company_id, []);
+        srcEvMap.get(se.company_id).push(se);
+      }
     }
 
     let bucketCounts = null;
     if (includeCounts) {
       const orgCond = auth.v4 ? " AND c.org_id = ?" : "";
       const orgArg = auth.v4 ? [auth.orgId] : [];
+      const staleWhereSql = buildStaleActiveWhere(hasMeta, hasContactEvents);
       const bRow = await env.DB
         .prepare(
           hasMeta
@@ -720,7 +1053,8 @@ export async function handleCompanyRoutes(request, env, cors, url) {
                  SUM(CASE WHEN c.pool_stage = 'verified_pool' AND COALESCE(pm.peer_class,'buyer') != 'direct_peer' AND COALESCE(pm.plan_b_wake_at,'') = '' THEN 1 ELSE 0 END) AS pool_cnt,
                  SUM(CASE WHEN c.pool_stage = 'active' AND COALESCE(pm.peer_class,'buyer') != 'direct_peer' THEN 1 ELSE 0 END) AS active_cnt,
                  SUM(CASE WHEN COALESCE(pm.plan_b_wake_at,'') != '' THEN 1 ELSE 0 END) AS plan_b_cnt,
-                 SUM(CASE WHEN pm.peer_class = 'direct_peer' THEN 1 ELSE 0 END) AS peer_cnt
+                 SUM(CASE WHEN pm.peer_class = 'direct_peer' THEN 1 ELSE 0 END) AS peer_cnt,
+                 SUM(CASE WHEN ${staleWhereSql} THEN 1 ELSE 0 END) AS stale_27d_cnt
                FROM companies c
                LEFT JOIN company_pool_meta pm ON pm.company_id = c.id
                WHERE c.deleted_at IS NULL AND c.merged_into_id IS NULL${orgCond}`
@@ -730,11 +1064,12 @@ export async function handleCompanyRoutes(request, env, cors, url) {
                  SUM(CASE WHEN c.pool_stage = 'verified_pool' THEN 1 ELSE 0 END) AS pool_cnt,
                  SUM(CASE WHEN c.pool_stage = 'active' THEN 1 ELSE 0 END) AS active_cnt,
                  0 AS plan_b_cnt,
-                 0 AS peer_cnt
+                 0 AS peer_cnt,
+                 SUM(CASE WHEN ${staleWhereSql} THEN 1 ELSE 0 END) AS stale_27d_cnt
                FROM companies c
                WHERE c.deleted_at IS NULL AND c.merged_into_id IS NULL${orgCond}`
         )
-        .bind(...orgArg)
+        .bind(stale27CutoffIso, ...orgArg)
         .first();
       bucketCounts = {
         total: Number((bRow && bRow.total) || 0),
@@ -743,9 +1078,11 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         active: Number((bRow && bRow.active_cnt) || 0),
         plan_b: Number((bRow && bRow.plan_b_cnt) || 0),
         peer: Number((bRow && bRow.peer_cnt) || 0),
+        stale_27d: Number((bRow && bRow.stale_27d_cnt) || 0),
       };
     }
 
+    const nowMs = Date.now();
     const items = rawRows.map((r) => {
       const hasLock = Boolean(r.active_lock_id && r.lock_expires_at > now);
       const effectiveStatus =
@@ -754,10 +1091,28 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           : hasLock
             ? "preparing"
             : r.derived_contact_status;
+      const lastActivityAt = String(r.last_activity_at || r.updated_at || r.created_at || "");
+      const staleDays = computeStaleDaysFromIso(lastActivityAt, nowMs);
+      const isTerminalStage = TERMINAL_STAGES.has(String(r.stage || ""));
+      const isStale27d =
+        String(r.pool_stage || "") === "active" &&
+        !isTerminalStage &&
+        String(r.opt_out_status || "none") === "none" &&
+        String(r.compliance_status || "pending") !== "blocked" &&
+        String(r.pm_peer_class || "buyer") !== "direct_peer" &&
+        staleDays >= STALE_REMINDER_DEFAULT_DAYS;
       const ct = primaryContactMap.get(r.id) || null;
+      const origin = resolveCompanyOrigin({
+        company: r,
+        poolMeta: hasMeta ? { source_channel: r.pm_source_channel, evidence_url: r.pm_evidence_url } : null,
+        sources: srcEvMap.get(r.id) || [],
+      });
       return {
         id: r.id,
         canonical_name: r.canonical_name,
+        origin_url: origin.origin_url,
+        origin_label: origin.origin_label,
+        origin_kind: origin.origin_kind,
         aliases: safeJsonParse(r.aliases_json, []),
         country_en: r.country_en,
         city: r.city,
@@ -779,6 +1134,9 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         note: r.note,
         dd_profile: safeJsonParse(r.dd_json, {}),
         derived_contact_status: effectiveStatus,
+        last_activity_at: lastActivityAt,
+        stale_days: staleDays,
+        is_stale_27d: isStale27d,
         last_event_summary: safeJsonParse(r.last_event_summary_json, {}),
         primary_contact: ct
           ? {
@@ -869,7 +1227,13 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     }
     const city = String(body.city || "").trim();
     const address = String(body.address || "").trim();
-    const website = String(body.website || "").trim();
+    const webNorm = normalizeOptionalWebsiteUrl(body.website || "", 300);
+    if (!webNorm.ok) {
+      return json({ error: webNorm.error, code: "INVALID_WEBSITE_URL" }, 400, cors);
+    }
+    const website = webNorm.url;
+    const safeSourceUrl = sanitizeSafeHttpUrl(body.source_url || "", 300) || website;
+    const safeEvidenceUrl = sanitizeSafeHttpUrl(body.evidence_url || "", 300) || safeSourceUrl;
     const domRaw = extractCleanDomain(website || body.email || "");
     const corpDom = isPublicOrPlatformDomain(domRaw) ? "" : domRaw;
     const normName = normalizeCompanyName(name);
@@ -935,45 +1299,95 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       : "none";
     const derived = optOut !== "none" || compStatus === "blocked" ? "stopped" : "uncontacted";
 
-    await env.DB
-      .prepare(
-        `INSERT INTO companies (
-           id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
-           industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
-           compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
-           cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
-           version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
-      )
-      .bind(
-        id,
-        name,
-        normName,
-        JSON.stringify(Array.isArray(body.aliases) ? body.aliases : []),
-        country,
-        city,
-        address,
-        website,
-        corpDom,
-        String(body.industry_type || "").trim(),
-        String(body.buyer_type || "").trim(),
-        String(body.product_summary || body.product || "").trim(),
-        poolStage,
-        body.parent_company_id || null,
-        placeId,
-        compStatus,
-        JSON.stringify(body.dd && typeof body.dd === "object" ? body.dd : {}),
-        optOut,
-        String(body.stage || "待开发"),
-        String(body.next_follow_date || ""),
-        String(body.note || ""),
-        derived,
-        auth.actor.id,
-        auth.actor.id,
-        now,
-        now
-      )
-      .run();
+    const compIdOrFallbackDd = body.dd && typeof body.dd === "object" ? { ...body.dd } : {};
+    if (Array.isArray(compIdOrFallbackDd.source_urls)) {
+      compIdOrFallbackDd.source_urls = compIdOrFallbackDd.source_urls.map((u) => sanitizeSafeHttpUrl(u, 300)).filter(Boolean).slice(0, 5);
+    }
+
+    const hasOrgIdCol = await dbHasColumn(env.DB, "companies", "org_id");
+    const targetOrgId = auth.v4 ? auth.orgId : "org_friesgo_main";
+    if (hasOrgIdCol) {
+      await env.DB
+        .prepare(
+          `INSERT INTO companies (
+             id, org_id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
+             industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
+             compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
+             cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
+             version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
+        )
+        .bind(
+          id,
+          targetOrgId,
+          name,
+          normName,
+          JSON.stringify(Array.isArray(body.aliases) ? body.aliases : []),
+          country,
+          city,
+          address,
+          website,
+          corpDom,
+          String(body.industry_type || "").trim(),
+          String(body.buyer_type || "").trim(),
+          String(body.product_summary || body.product || "").trim(),
+          poolStage,
+          body.parent_company_id || null,
+          placeId,
+          compStatus,
+          JSON.stringify(compIdOrFallbackDd),
+          optOut,
+          String(body.stage || "待开发"),
+          String(body.next_follow_date || ""),
+          String(body.note || ""),
+          derived,
+          auth.actor.id,
+          auth.actor.id,
+          now,
+          now
+        )
+        .run();
+    } else {
+      await env.DB
+        .prepare(
+          `INSERT INTO companies (
+             id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
+             industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
+             compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
+             cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
+             version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
+        )
+        .bind(
+          id,
+          name,
+          normName,
+          JSON.stringify(Array.isArray(body.aliases) ? body.aliases : []),
+          country,
+          city,
+          address,
+          website,
+          corpDom,
+          String(body.industry_type || "").trim(),
+          String(body.buyer_type || "").trim(),
+          String(body.product_summary || body.product || "").trim(),
+          poolStage,
+          body.parent_company_id || null,
+          placeId,
+          compStatus,
+          JSON.stringify(compIdOrFallbackDd),
+          optOut,
+          String(body.stage || "待开发"),
+          String(body.next_follow_date || ""),
+          String(body.note || ""),
+          derived,
+          auth.actor.id,
+          auth.actor.id,
+          now,
+          now
+        )
+        .run();
+    }
 
     // Optional initial contact
     if (body.email || body.phone || body.contact_name) {
@@ -1010,7 +1424,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         randomId("src"),
         id,
         sourceType,
-        String(body.source_url || website || "").slice(0, 300),
+        safeSourceUrl,
         sourceType === "osm" ? "ODbL" : "independent",
         auth.actor.id,
         now,
@@ -1032,7 +1446,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         import_capability: body.import_capability || "unverified",
         russia_reexport_risk: body.russia_reexport_risk || v6Check.russiaRisk,
         phone_last9: extractPhoneLast9(body.phone || body.whatsapp || ""),
-        evidence_url: body.evidence_url || body.source_url || website,
+        evidence_url: safeEvidenceUrl,
         plan_b_wake_at: body.plan_b_wake_at || "",
         triage_reason: body.triage_reason || "",
         triage_updated_by: auth.actor.display_name,
@@ -1064,38 +1478,127 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     const includeIntel = body.include_intel !== false;
     const includeSocial = body.include_social !== false;
     const forceIncludeColdSocial = body.force_include_cold_social === true;
+    const batchSize = Math.min(500, Math.max(1, parseInt(String(body.batch_size || "200"), 10) || 200));
+    const intelCursor = String(body.intel_cursor || "").trim();
+    const socialCursor = String(body.social_cursor || "").trim();
     const now = nowIso();
     const hasMeta = await hasTable(env.DB, "company_pool_meta");
     const hasIntel = includeIntel && (await hasTable(env.DB, "intel_buyers"));
     const hasSocial = includeSocial && (await hasTable(env.DB, "social_harvest_leads"));
 
-    // Load existing companies & dedup indices once (O(1) lookup, zero N+1)
-    const compRows = (
-      await env.DB.prepare("SELECT id, norm_name, country_en, website_domain FROM companies WHERE deleted_at IS NULL AND merged_into_id IS NULL").all()
-    ).results || [];
-    const existingIds = new Set();
-    const byDomain = new Map();
-    const byNormCountry = new Map();
-    for (const c of compRows) {
-      existingIds.add(c.id);
-      if (c.website_domain && !isPublicOrPlatformDomain(c.website_domain)) byDomain.set(c.website_domain.toLowerCase(), c.id);
-      if (c.norm_name) byNormCountry.set(`${c.norm_name}|${String(c.country_en || "").toLowerCase()}`, c.id);
-    }
-    const byPhone9 = new Map();
-    const bySourceRef = new Map();
-    const ctRows = (await env.DB.prepare("SELECT company_id, phone_e164 FROM company_contacts WHERE deleted_at IS NULL AND phone_e164 != ''").all()).results || [];
-    for (const ct of ctRows) {
-      const l9 = extractPhoneLast9(ct.phone_e164);
-      if (l9 && existingIds.has(ct.company_id)) byPhone9.set(l9, ct.company_id);
-    }
-    if (hasMeta) {
-      const pmRows = (await env.DB.prepare("SELECT company_id, source_channel, source_ref_id, phone_last9 FROM company_pool_meta").all()).results || [];
-      for (const pm of pmRows) {
-        if (!existingIds.has(pm.company_id)) continue;
-        if (pm.source_channel && pm.source_ref_id) bySourceRef.set(`${pm.source_channel}:${pm.source_ref_id}`, pm.company_id);
-        if (pm.phone_last9) byPhone9.set(pm.phone_last9, pm.company_id);
+    const hasOrgIdCol = await dbHasColumn(env.DB, "companies", "org_id");
+
+    // Keyset-paginated unclaimed queries (no full-table scan / no 500-row starvation truncation)
+    let buyers = [];
+    let intelHasMore = false;
+    let nextIntelCursor = intelCursor;
+    let remainingIntel = 0;
+    if (hasIntel) {
+      const intelRaw = (
+        await env.DB
+          .prepare(
+            `SELECT * FROM intel_buyers
+             WHERE COALESCE(claimed_company_id, '') = '' AND (? = '' OR buyer_key > ?)
+             ORDER BY buyer_key ASC
+             LIMIT ?`
+          )
+          .bind(intelCursor, intelCursor, batchSize + 1)
+          .all()
+      ).results || [];
+      if (intelRaw.length > batchSize) {
+        intelHasMore = true;
+        buyers = intelRaw.slice(0, batchSize);
+      } else {
+        buyers = intelRaw;
+      }
+      if (buyers.length) {
+        nextIntelCursor = String(buyers[buyers.length - 1].buyer_key || "");
+      }
+      if (intelHasMore && nextIntelCursor) {
+        const remRow = await env.DB
+          .prepare("SELECT COUNT(*) AS cnt FROM intel_buyers WHERE COALESCE(claimed_company_id, '') = '' AND buyer_key > ?")
+          .bind(nextIntelCursor)
+          .first();
+        remainingIntel = Number((remRow && remRow.cnt) || 0);
       }
     }
+
+    let leads = [];
+    let socialHasMore = false;
+    let nextSocialCursor = socialCursor;
+    let remainingSocial = 0;
+    if (hasSocial) {
+      const socialRaw = (
+        await env.DB
+          .prepare(
+            `SELECT * FROM social_harvest_leads
+             WHERE COALESCE(claimed_company_id, '') = ''
+               AND intent_grade IN ('S','A','B')
+               AND COALESCE(feedback_status, '') NOT LIKE 'noise%'
+               AND (? = '' OR lead_uid > ?)
+             ORDER BY lead_uid ASC
+             LIMIT ?`
+          )
+          .bind(socialCursor, socialCursor, batchSize + 1)
+          .all()
+      ).results || [];
+      if (socialRaw.length > batchSize) {
+        socialHasMore = true;
+        leads = socialRaw.slice(0, batchSize);
+      } else {
+        leads = socialRaw;
+      }
+      if (leads.length) {
+        nextSocialCursor = String(leads[leads.length - 1].lead_uid || "");
+      }
+      if (socialHasMore && nextSocialCursor) {
+        const remRow = await env.DB
+          .prepare(
+            `SELECT COUNT(*) AS cnt FROM social_harvest_leads
+             WHERE COALESCE(claimed_company_id, '') = ''
+               AND intent_grade IN ('S','A','B')
+               AND COALESCE(feedback_status, '') NOT LIKE 'noise%'
+               AND lead_uid > ?`
+          )
+          .bind(nextSocialCursor)
+          .first();
+        remainingSocial = Number((remRow && remRow.cnt) || 0);
+      }
+    }
+
+    // Bounded chunked dedupe index lookup (avoids loading entire companies/contacts tables into RAM)
+    const dedupeCandidates = [];
+    for (const b of buyers) {
+      const bName = String(b.buyer_name || "").trim();
+      if (!bName) continue;
+      const bDom = extractCleanDomain(String(b.contact_email || "").trim().toLowerCase());
+      dedupeCandidates.push({
+        claimedId: b.claimed_company_id || "",
+        refKey: `intel_buyer:${b.buyer_key}`,
+        corpDom: isPublicOrPlatformDomain(bDom) ? "" : bDom,
+        phone9: extractPhoneLast9(String(b.contact_phone || "").trim()),
+        normName: normalizeCompanyName(bName),
+      });
+    }
+    for (const s of leads) {
+      const rawAuthor = String(s.author_name || s.author_handle || "").replace(/^@+/, "").trim();
+      const sName = rawAuthor ? `${rawAuthor} (${String(s.platform || "social").toUpperCase()})` : `社媒买家 ${String(s.lead_uid || "").slice(0, 10)}`;
+      const sEmail = String(s.contact_email || "").trim().toLowerCase();
+      const sWebsite = sanitizeSafeHttpUrl(s.contact_website || "", 260);
+      const sDom = extractCleanDomain(sWebsite || sEmail);
+      const srcChan = `social_${String(s.platform || "youtube").toLowerCase()}`;
+      dedupeCandidates.push({
+        claimedId: s.claimed_company_id || "",
+        refKey: `${srcChan}:${s.lead_uid}`,
+        corpDom: isPublicOrPlatformDomain(sDom) ? "" : sDom,
+        phone9: extractPhoneLast9(String(s.contact_whatsapp || s.contact_phone || "").trim()),
+        normName: normalizeCompanyName(sName),
+      });
+    }
+
+    const { existingIds, byDomain, byNormCountry, byPhone9, bySourceRef } = dedupeCandidates.length
+      ? await preloadChunkDedupeMaps(env.DB, orgId, hasOrgIdCol, hasMeta, dedupeCandidates)
+      : { existingIds: new Set(), byDomain: new Map(), byNormCountry: new Map(), byPhone9: new Map(), bySourceRef: new Map() };
 
     let intelInserted = 0;
     let intelSkipped = 0;
@@ -1103,8 +1606,9 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     let socialSkipped = 0;
     let socialKeptHotInbox = 0;
 
-    if (hasIntel) {
-      const buyers = (await env.DB.prepare("SELECT * FROM intel_buyers ORDER BY award_count DESC, has_contact DESC, project_count DESC LIMIT 500").all()).results || [];
+    const intelOriginMap = buyers.length ? await preloadIntelOriginMap(env.DB, buyers) : new Map();
+
+    if (buyers.length) {
       for (const b of buyers) {
         const name = String(b.buyer_name || "").trim();
         if (!name || name.length < 2 || INVALID_SYNC_NAMES.has(name.toLowerCase())) {
@@ -1134,10 +1638,23 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           byNormCountry.get(`${normName}|${country.toLowerCase()}`) ||
           null;
 
+        const intelOriginUrl = intelOriginMap.get(b.buyer_key) || "";
+        const bestEvidenceUrl = intelOriginUrl || (corpDom ? `https://${corpDom}` : "");
+
         if (matchedId) {
           intelSkipped++;
           if (!b.claimed_company_id) {
             await env.DB.prepare("UPDATE intel_buyers SET claimed_company_id = ? WHERE buyer_key = ?").bind(matchedId, b.buyer_key).run();
+          }
+          if (hasMeta && bestEvidenceUrl) {
+            const pm = await env.DB.prepare("SELECT evidence_url FROM company_pool_meta WHERE company_id = ?").bind(matchedId).first();
+            const curEv = sanitizeSafeHttpUrl((pm && pm.evidence_url) || "", 320);
+            if (!curEv || (intelOriginUrl && !isBareHomepageUrl(intelOriginUrl) && isBareHomepageUrl(curEv))) {
+              await upsertCompanyPoolMeta(env.DB, matchedId, { evidence_url: bestEvidenceUrl }, orgId);
+            }
+          }
+          if (intelOriginUrl) {
+            await ensureCompanyOriginEvidence(env.DB, matchedId, intelOriginUrl, "worldbank", actor.id, now);
           }
           continue;
         }
@@ -1157,36 +1674,70 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         ].filter(Boolean);
         const derived = compCheck.compliance === "blocked" ? "stopped" : "uncontacted";
 
-        await env.DB
-          .prepare(
-            `INSERT INTO companies (
-               id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
-               industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
-               compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
-               cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
-               version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
-             ) VALUES (?, ?, ?, '[]', ?, '', '', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
-          )
-          .bind(
-            compId,
-            name.slice(0, 160),
-            normName,
-            country,
-            corpDom ? `https://${corpDom}` : "",
-            corpDom,
-            metaZh.industryZh.slice(0, 60),
-            metaZh.buyerTypeZh.slice(0, 60),
-            metaZh.productSummaryZh.slice(0, 160),
-            poolStage,
-            compCheck.compliance,
-            noteParts.join(" · ").slice(0, 480),
-            derived,
-            actor.id,
-            actor.id,
-            now,
-            now
-          )
-          .run();
+        if (hasOrgIdCol) {
+          await env.DB
+            .prepare(
+              `INSERT INTO companies (
+                 id, org_id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
+                 industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
+                 compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
+                 cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
+                 version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, '[]', ?, '', '', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
+            )
+            .bind(
+              compId,
+              orgId,
+              name.slice(0, 160),
+              normName,
+              country,
+              corpDom ? `https://${corpDom}` : "",
+              corpDom,
+              metaZh.industryZh.slice(0, 60),
+              metaZh.buyerTypeZh.slice(0, 60),
+              metaZh.productSummaryZh.slice(0, 160),
+              poolStage,
+              compCheck.compliance,
+              noteParts.join(" · ").slice(0, 480),
+              derived,
+              actor.id,
+              actor.id,
+              now,
+              now
+            )
+            .run();
+        } else {
+          await env.DB
+            .prepare(
+              `INSERT INTO companies (
+                 id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
+                 industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
+                 compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
+                 cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
+                 version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
+               ) VALUES (?, ?, ?, '[]', ?, '', '', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
+            )
+            .bind(
+              compId,
+              name.slice(0, 160),
+              normName,
+              country,
+              corpDom ? `https://${corpDom}` : "",
+              corpDom,
+              metaZh.industryZh.slice(0, 60),
+              metaZh.buyerTypeZh.slice(0, 60),
+              metaZh.productSummaryZh.slice(0, 160),
+              poolStage,
+              compCheck.compliance,
+              noteParts.join(" · ").slice(0, 480),
+              derived,
+              actor.id,
+              actor.id,
+              now,
+              now
+            )
+            .run();
+        }
 
         if (email || phone) {
           await env.DB
@@ -1203,7 +1754,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
             `INSERT INTO source_evidences (id, company_id, field_scope, source_type, source_url, license_class, verified_by, verified_at, schema_version, created_at)
              VALUES (?, ?, 'company', 'worldbank', ?, 'independent', ?, ?, 1, ?)`
           )
-          .bind(randomId("src"), compId, `intel_buyer:${b.buyer_key}`, actor.id, now, now)
+          .bind(randomId("src"), compId, intelOriginUrl || `intel_buyer:${b.buyer_key}`, actor.id, now, now)
           .run();
 
         await upsertCompanyPoolMeta(
@@ -1218,7 +1769,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
             import_capability: impCap,
             russia_reexport_risk: compCheck.russiaRisk,
             phone_last9: phone9,
-            evidence_url: corpDom ? `https://${corpDom}` : "",
+            evidence_url: bestEvidenceUrl,
             triage_reason: "V6商机买家自动汇入统一公海",
             triage_updated_by: actor.display_name,
           },
@@ -1235,17 +1786,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       }
     }
 
-    if (hasSocial) {
-      const leads = (
-        await env.DB
-          .prepare(
-            `SELECT * FROM social_harvest_leads
-             WHERE intent_grade IN ('S','A','B') AND COALESCE(feedback_status, '') NOT LIKE 'noise%'
-             ORDER BY CASE intent_grade WHEN 'S' THEN 0 WHEN 'A' THEN 1 ELSE 2 END, has_contact DESC, first_seen_at DESC
-             LIMIT 500`
-          )
-          .all()
-      ).results || [];
+    if (leads.length) {
       for (const s of leads) {
         const rawAuthor = String(s.author_name || s.author_handle || "").replace(/^@+/, "").trim();
         const name = rawAuthor ? `${rawAuthor} (${String(s.platform || "social").toUpperCase()})` : `社媒买家 ${String(s.lead_uid || "").slice(0, 10)}`;
@@ -1253,7 +1794,10 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         const normName = normalizeCompanyName(name);
         const email = String(s.contact_email || "").trim().toLowerCase();
         const phone = String(s.contact_whatsapp || s.contact_phone || "").trim();
-        const website = String(s.contact_website || "").trim();
+        const website = sanitizeSafeHttpUrl(s.contact_website || "", 260);
+        const safePostUrl = sanitizeSafeHttpUrl(s.post_url || "", 300);
+        const safeAuthorUrl = sanitizeSafeHttpUrl(s.author_profile_url || "", 260);
+        const safeSocWeb = website || safeAuthorUrl || safePostUrl;
         const domRaw = extractCleanDomain(website || email);
         const corpDom = isPublicOrPlatformDomain(domRaw) ? "" : domRaw;
         const phone9 = extractPhoneLast9(phone);
@@ -1268,10 +1812,21 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           byNormCountry.get(`${normName}|${country.toLowerCase()}`) ||
           null;
 
+        const bestSocEvidence = safePostUrl || safeAuthorUrl;
         if (matchedId) {
           socialSkipped++;
           if (!s.claimed_company_id) {
             await env.DB.prepare("UPDATE social_harvest_leads SET claimed_company_id = ? WHERE lead_uid = ?").bind(matchedId, s.lead_uid).run();
+          }
+          if (hasMeta && bestSocEvidence) {
+            const pm = await env.DB.prepare("SELECT evidence_url FROM company_pool_meta WHERE company_id = ?").bind(matchedId).first();
+            const curEv = sanitizeSafeHttpUrl((pm && pm.evidence_url) || "", 320);
+            if (!curEv || (!isBareHomepageUrl(bestSocEvidence) && isBareHomepageUrl(curEv))) {
+              await upsertCompanyPoolMeta(env.DB, matchedId, { evidence_url: bestSocEvidence }, orgId);
+            }
+          }
+          if (bestSocEvidence) {
+            await ensureCompanyOriginEvidence(env.DB, matchedId, bestSocEvidence, "manual", actor.id, now);
           }
           continue;
         }
@@ -1298,36 +1853,70 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         ].filter(Boolean);
         const derived = compCheck.compliance === "blocked" ? "stopped" : "uncontacted";
 
-        await env.DB
-          .prepare(
-            `INSERT INTO companies (
-               id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
-               industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
-               compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
-               cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
-               version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
-             ) VALUES (?, ?, ?, '[]', ?, '', '', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
-          )
-          .bind(
-            compId,
-            name.slice(0, 160),
-            normName,
-            country,
-            website || String(s.author_profile_url || s.post_url || "").slice(0, 260),
-            corpDom,
-            socialMetaZh.industryZh.slice(0, 60),
-            socialMetaZh.buyerTypeZh.slice(0, 60),
-            socialMetaZh.productSummaryZh.slice(0, 160),
-            poolStage,
-            compCheck.compliance,
-            noteParts.join(" · ").slice(0, 480),
-            derived,
-            actor.id,
-            actor.id,
-            now,
-            now
-          )
-          .run();
+        if (hasOrgIdCol) {
+          await env.DB
+            .prepare(
+              `INSERT INTO companies (
+                 id, org_id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
+                 industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
+                 compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
+                 cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
+                 version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, '[]', ?, '', '', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
+            )
+            .bind(
+              compId,
+              orgId,
+              name.slice(0, 160),
+              normName,
+              country,
+              safeSocWeb,
+              corpDom,
+              socialMetaZh.industryZh.slice(0, 60),
+              socialMetaZh.buyerTypeZh.slice(0, 60),
+              socialMetaZh.productSummaryZh.slice(0, 160),
+              poolStage,
+              compCheck.compliance,
+              noteParts.join(" · ").slice(0, 480),
+              derived,
+              actor.id,
+              actor.id,
+              now,
+              now
+            )
+            .run();
+        } else {
+          await env.DB
+            .prepare(
+              `INSERT INTO companies (
+                 id, canonical_name, norm_name, aliases_json, country_en, city, address, website, website_domain,
+                 industry_type, buyer_type, product_summary, pool_stage, parent_company_id, google_place_id,
+                 compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
+                 cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
+                 version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
+               ) VALUES (?, ?, ?, '[]', ?, '', '', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
+            )
+            .bind(
+              compId,
+              name.slice(0, 160),
+              normName,
+              country,
+              safeSocWeb,
+              corpDom,
+              socialMetaZh.industryZh.slice(0, 60),
+              socialMetaZh.buyerTypeZh.slice(0, 60),
+              socialMetaZh.productSummaryZh.slice(0, 160),
+              poolStage,
+              compCheck.compliance,
+              noteParts.join(" · ").slice(0, 480),
+              derived,
+              actor.id,
+              actor.id,
+              now,
+              now
+            )
+            .run();
+        }
 
         if (email || phone || rawAuthor) {
           let rawObj = {};
@@ -1361,7 +1950,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
             `INSERT INTO source_evidences (id, company_id, field_scope, source_type, source_url, license_class, verified_by, verified_at, schema_version, created_at)
              VALUES (?, ?, 'company', 'manual', ?, 'independent', ?, ?, 1, ?)`
           )
-          .bind(randomId("src"), compId, String(s.post_url || s.author_profile_url || "").slice(0, 300), actor.id, now, now)
+          .bind(randomId("src"), compId, safePostUrl || safeAuthorUrl, actor.id, now, now)
           .run();
 
         await upsertCompanyPoolMeta(
@@ -1376,7 +1965,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
             import_capability: "unverified",
             russia_reexport_risk: compCheck.russiaRisk,
             phone_last9: phone9,
-            evidence_url: String(s.post_url || s.author_profile_url || "").slice(0, 300),
+            evidence_url: safePostUrl || safeAuthorUrl,
             triage_reason: "V6社媒热盘自动汇入统一公海",
             triage_updated_by: actor.display_name,
           },
@@ -1393,16 +1982,25 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       }
     }
 
-    const totalNowRow = await env.DB
-      .prepare("SELECT COUNT(*) AS cnt FROM companies WHERE deleted_at IS NULL AND merged_into_id IS NULL")
-      .first();
+    const totalNowRow = await (hasOrgIdCol
+      ? env.DB.prepare("SELECT COUNT(*) AS cnt FROM companies WHERE org_id = ? AND deleted_at IS NULL AND merged_into_id IS NULL").bind(orgId)
+      : env.DB.prepare("SELECT COUNT(*) AS cnt FROM companies WHERE deleted_at IS NULL AND merged_into_id IS NULL")
+    ).first();
     await writeAuditLog(
       env.DB,
       actor,
       "SYNC_UNIFIED_POOL_SOURCES",
       "database",
       orgId,
-      JSON.stringify({ intelInserted, intelSkipped, socialInserted, socialSkipped, socialKeptHotInbox, isV4 })
+      JSON.stringify({
+        intelInserted,
+        intelSkipped,
+        socialInserted,
+        socialSkipped,
+        socialKeptHotInbox,
+        hasMore: Boolean(intelHasMore || socialHasMore),
+        isV4,
+      })
     );
     return json(
       {
@@ -1414,6 +2012,12 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           social_skipped: socialSkipped,
           social_kept_hot_inbox: socialKeptHotInbox,
           total_companies_now: Number((totalNowRow && totalNowRow.cnt) || 0),
+          has_more: Boolean(intelHasMore || socialHasMore),
+          next_intel_cursor: nextIntelCursor,
+          next_social_cursor: nextSocialCursor,
+          remaining_intel: remainingIntel,
+          remaining_social: remainingSocial,
+          batch_size: batchSize,
         },
       },
       200,
@@ -1428,9 +2032,11 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     }
     const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "30", 10) || 30));
     const force = url.searchParams.get("force") === "1";
+    const hasOrgIdCol = await dbHasColumn(env.DB, "companies", "org_id");
+    const orgGuardSql = hasOrgIdCol ? "org_id = 'org_friesgo_main' AND " : "";
     const whereSql = force
-      ? "deleted_at IS NULL AND merged_into_id IS NULL"
-      : `deleted_at IS NULL AND merged_into_id IS NULL
+      ? `${orgGuardSql}deleted_at IS NULL AND merged_into_id IS NULL`
+      : `${orgGuardSql}deleted_at IS NULL AND merged_into_id IS NULL
          AND (COALESCE(dd_json, '') IN ('', '{}') OR dd_json NOT LIKE '%"profile_v":%' OR dd_json LIKE '%"profile_refresh_requested":true%')`;
     const cntRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM companies WHERE ${whereSql}`).first();
     const listRes = await env.DB
@@ -1488,6 +2094,8 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     const body = await parseJsonBody(request, 512 * 1024);
     const updates = Array.isArray(body.updates) ? body.updates.slice(0, 60) : [];
     const softDeleteNonTarget = body.soft_delete_non_target === true;
+    const hasOrgIdCol = await dbHasColumn(env.DB, "companies", "org_id");
+    const orgGuardSql = hasOrgIdCol ? " AND org_id = 'org_friesgo_main'" : "";
     const now = nowIso();
     let updated = 0;
     let contactsAdded = 0;
@@ -1501,7 +2109,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       }
       const cid = String(item.id).trim();
       const cur = await env.DB
-        .prepare("SELECT * FROM companies WHERE id = ? AND deleted_at IS NULL AND merged_into_id IS NULL")
+        .prepare(`SELECT * FROM companies WHERE id = ?${orgGuardSql} AND deleted_at IS NULL AND merged_into_id IS NULL`)
         .bind(cid)
         .first();
       if (!cur) {
@@ -1511,6 +2119,9 @@ export async function handleCompanyRoutes(request, env, cors, url) {
 
       const prof = item.profile && typeof item.profile === "object" ? item.profile : {};
       const existingDd = safeJsonParse(cur.dd_json, {});
+      const cleanSourceUrls = Array.isArray(prof.source_urls)
+        ? prof.source_urls.map((u) => sanitizeSafeHttpUrl(u, 300)).filter(Boolean).slice(0, 5)
+        : [];
       const mergedDd = {
         ...(existingDd && typeof existingDd === "object" ? existingDd : {}),
         profile_v: Number(prof.profile_v || 1),
@@ -1524,7 +2135,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         scale_hint_zh: String(prof.scale_hint_zh || "").trim().slice(0, 80),
         is_target_buyer: item.is_target_buyer !== false && prof.is_target_buyer !== false,
         reject_reason_zh: String(prof.reject_reason_zh || "").trim().slice(0, 180),
-        source_urls: Array.isArray(prof.source_urls) ? prof.source_urls.slice(0, 5) : [],
+        source_urls: cleanSourceUrls,
         enriched_at: String(prof.enriched_at || now),
         profile_refresh_requested: false,
       };
@@ -1548,11 +2159,12 @@ export async function handleCompanyRoutes(request, env, cors, url) {
 
       let nextWebsite = String(cur.website || "").trim();
       let nextDom = String(cur.website_domain || "").trim();
-      const candWeb = String(item.website || "").trim();
-      if (candWeb && (!nextWebsite || !nextDom || isPublicOrPlatformDomain(nextDom))) {
-        const candDom = extractCleanDomain(candWeb);
+      const candWebRaw = String(item.website || "").trim();
+      const candWebNorm = candWebRaw ? normalizeOptionalWebsiteUrl(candWebRaw, 260) : { ok: false, url: "" };
+      if (candWebNorm.ok && candWebNorm.url && (!nextWebsite || !nextDom || isPublicOrPlatformDomain(nextDom))) {
+        const candDom = extractCleanDomain(candWebNorm.url);
         if (candDom && !isPublicOrPlatformDomain(candDom)) {
-          nextWebsite = candWeb.startsWith("http") ? candWeb.slice(0, 260) : `https://${candDom}`;
+          nextWebsite = candWebNorm.url;
           nextDom = candDom.slice(0, 120);
         }
       }
@@ -1563,7 +2175,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
             `UPDATE companies
              SET industry_type = ?, buyer_type = ?, product_summary = ?, dd_json = ?,
                  deleted_at = ?, updated_by = 'v65_profile_enricher', updated_at = ?, version = version + 1
-             WHERE id = ?`
+             WHERE id = ?${orgGuardSql}`
           )
           .bind(nextIndustry, nextBuyerType, nextProdSummary, JSON.stringify(mergedDd), now, now, cid)
           .run();
@@ -1577,7 +2189,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           `UPDATE companies
            SET industry_type = ?, buyer_type = ?, product_summary = ?, city = ?, website = ?, website_domain = ?,
                dd_json = ?, updated_by = 'v65_profile_enricher', updated_at = ?, version = version + 1
-           WHERE id = ?`
+           WHERE id = ?${orgGuardSql}`
         )
         .bind(nextIndustry, nextBuyerType, nextProdSummary, nextCity, nextWebsite, nextDom, JSON.stringify(mergedDd), now, cid)
         .run();
@@ -1692,7 +2304,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     if (activeLock && activeLock.employee_id !== auth.actor.id && !isAdmin) {
       return json(
         {
-          error: `该客户正由 ${activeLock.employee_name || "同事"} 锁定跟进，仅认领人或管理员可执行分流操作`,
+          error: `该客户正由 ${activeLock.employee_name || "同事"} 锁定跟进（锁至 ${formatBjtShort(activeLock.expires_at)}），仅认领人或管理员可执行分流操作`,
           code: "LOCKED_BY_OTHER",
         },
         409,
@@ -1749,12 +2361,15 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     // Sync contact_locks ownership when entering active follow-up or exiting to Plan B / Peer / No-Intent
     const activeFollowActions = new Set(["claim", "contacted", "interested", "in_progress", "quoted", "won"]);
     const releaseLockActions = new Set(["direct_peer", "no_intent", "plan_b"]);
+    let activeLockId = activeLock ? activeLock.lock_id : null;
     if (releaseLockActions.has(action) || nextOptOut !== "none") {
       await env.DB.prepare("DELETE FROM contact_locks WHERE company_id = ?").bind(compId).run();
-    } else if (activeFollowActions.has(action) && !activeLock) {
+      activeLockId = null;
+    } else if (activeFollowActions.has(action) && (!activeLock || activeLock.employee_id === auth.actor.id)) {
       const ttlSec = Math.max(60, Number((env && env.LOCK_TTL_SECONDS) || 600));
       const expiresAt = addSecondsIso(ttlSec);
-      await env.DB
+      const triageLockId = randomId("lck");
+      const lockRes = await env.DB
         .prepare(
           `INSERT INTO contact_locks (company_id, lock_id, employee_id, session_id, employee_name, channel, locked_at, expires_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -1765,11 +2380,13 @@ export async function handleCompanyRoutes(request, env, cors, url) {
              employee_name = excluded.employee_name,
              channel = excluded.channel,
              locked_at = excluded.locked_at,
-             expires_at = excluded.expires_at`
+             expires_at = excluded.expires_at
+           WHERE contact_locks.expires_at <= excluded.locked_at
+              OR contact_locks.employee_id = excluded.employee_id`
         )
         .bind(
           compId,
-          randomId("lck"),
+          triageLockId,
           auth.actor.id,
           String(auth.sessionId || "sess_triage"),
           auth.actor.display_name,
@@ -1778,6 +2395,10 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           expiresAt
         )
         .run();
+      if (!lockRes || !lockRes.meta || lockRes.meta.changes === 0) {
+        return json({ error: "该客户刚被其他同事锁定跟进，请刷新列表后查看", code: "LOCKED_BY_OTHER" }, 409, cors);
+      }
+      activeLockId = triageLockId;
     }
 
     const planBWake =
@@ -1852,7 +2473,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     await recomputeCompanyDerivedState(env.DB, compId);
     await writeAuditLog(env.DB, auth.actor, "TRIAGE_COMPANY", "company", compId, `action=${action}; stage=${nextStage}; pool=${nextPoolStage}`);
     const updated = await env.DB.prepare("SELECT * FROM companies WHERE id = ?").bind(compId).first();
-    return json({ ok: true, company: updated, ...(poolMeta ? { pool_meta: poolMeta } : {}), negative_rule_added: negativeRuleAdded }, 200, cors);
+    return json({ ok: true, company: updated, lock_id: activeLockId, ...(poolMeta ? { pool_meta: poolMeta } : {}), negative_rule_added: negativeRuleAdded }, 200, cors);
   }
 
   // 4. Lossless Reversible Merge (super_admin | manager)
@@ -2266,6 +2887,12 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     }
 
     const quoteId = String(body.quote_id || "").trim() || randomId("qt");
+    if (body.quote_id) {
+      const existingQuote = await env.DB.prepare("SELECT company_id FROM quote_records WHERE quote_id = ?").bind(quoteId).first();
+      if (existingQuote && existingQuote.company_id !== compId) {
+        return json({ error: "报价记录 ID 归属其他企业，禁止跨客户覆盖", code: "QUOTE_ID_OWNERSHIP_CONFLICT" }, 403, cors);
+      }
+    }
     const refNo = String(body.ref_no || "").trim().slice(0, 64);
     const now = nowIso();
     await env.DB
@@ -2274,7 +2901,8 @@ export async function handleCompanyRoutes(request, env, cors, url) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
          ON CONFLICT(quote_id) DO UPDATE SET
            ref_no = excluded.ref_no, quote_tier = excluded.quote_tier, payload_json = excluded.payload_json,
-           sent_confirmed = excluded.sent_confirmed, updated_at = excluded.updated_at`
+           sent_confirmed = excluded.sent_confirmed, updated_at = excluded.updated_at
+         WHERE quote_records.company_id = excluded.company_id`
       )
       .bind(
         quoteId,
@@ -2341,12 +2969,19 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     }
 
     const logId = String(body.log_id || "").trim() || randomId("pcl");
+    if (body.log_id) {
+      const existingLog = await env.DB.prepare("SELECT company_id FROM compliance_order_logs WHERE log_id = ?").bind(logId).first();
+      if (existingLog && existingLog.company_id !== compId) {
+        return json({ error: "合规记录 ID 归属其他企业，禁止跨客户覆盖", code: "COMPLIANCE_LOG_OWNERSHIP_CONFLICT" }, 403, cors);
+      }
+    }
     const now = nowIso();
     await env.DB
       .prepare(
         `INSERT INTO compliance_order_logs (log_id, order_ref, company_id, decision, checks_json, reviewer, saved_at, schema_version, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
-         ON CONFLICT(log_id) DO UPDATE SET order_ref = excluded.order_ref, decision = excluded.decision, checks_json = excluded.checks_json, reviewer = excluded.reviewer, saved_at = excluded.saved_at`
+         ON CONFLICT(log_id) DO UPDATE SET order_ref = excluded.order_ref, decision = excluded.decision, checks_json = excluded.checks_json, reviewer = excluded.reviewer, saved_at = excluded.saved_at
+         WHERE compliance_order_logs.company_id = excluded.company_id`
       )
       .bind(
         logId,
@@ -2361,6 +2996,348 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       .run();
     await writeAuditLog(env.DB, auth.actor, "SAVE_COMPLIANCE_LOG", "company", compId, `log_id=${logId}; order=${orderRef}; decision=${decision}; checks=${confirmedCount}`);
     return json({ ok: true, log_id: logId, decision }, 201, cors);
+  }
+
+  // Decision 6: Read-only 27-day unfollowed active customer silent reminder (ZERO auto-reclaim)
+  if (path === "/api/companies/stale-reminders" && method === "GET") {
+    const auth = await requireLegacyMainInternal(request, env, cors);
+    if (!auth.ok) return auth.response;
+
+    const days = Math.min(
+      365,
+      Math.max(1, parseInt(url.searchParams.get("days") || String(STALE_REMINDER_DEFAULT_DAYS), 10) || STALE_REMINDER_DEFAULT_DAYS)
+    );
+    const scope = String(url.searchParams.get("scope") || "all").trim();
+    const hasMeta = await hasTable(env.DB, "company_pool_meta");
+    const hasContactEvents = await hasTable(env.DB, "contact_events");
+    const lastActivitySql = getLastActivitySql(hasContactEvents);
+    const cutoffIso = addDaysIso(-days);
+
+    const where = ["c.deleted_at IS NULL", "c.merged_into_id IS NULL", buildStaleActiveWhere(hasMeta, hasContactEvents)];
+    const binds = [cutoffIso];
+    if (auth.v4) {
+      where.push("c.org_id = ?");
+      binds.push(auth.orgId);
+    }
+
+    const metaJoin = hasMeta ? "LEFT JOIN company_pool_meta pm ON pm.company_id = c.id" : "";
+    const metaCols = hasMeta
+      ? ", pm.tier_grade AS pm_tier_grade, pm.product_line AS pm_product_line"
+      : ", 'B' AS pm_tier_grade, 'all' AS pm_product_line";
+
+    const now = nowIso();
+    const rows = (
+      await env.DB
+        .prepare(
+          `SELECT c.id, c.canonical_name, c.country_en, c.stage, c.pool_stage, c.next_follow_date,
+                  c.created_by, c.updated_by, c.created_at, c.updated_at,
+                  ${lastActivitySql} AS last_activity_at,
+                  l.employee_id AS lock_emp_id, l.employee_name AS lock_emp_name${metaCols}
+           FROM companies c
+           ${metaJoin}
+           LEFT JOIN contact_locks l ON l.company_id = c.id AND l.expires_at > ?
+           WHERE ${where.join(" AND ")}
+           ORDER BY last_activity_at ASC
+           LIMIT 200`
+        )
+        .bind(now, ...binds)
+        .all()
+    ).results || [];
+
+    const nowMs = Date.now();
+    const actorId = auth.actor.id;
+    let mineStale = 0;
+    const mapped = rows.map((r) => {
+      const lastActivityAt = String(r.last_activity_at || r.updated_at || r.created_at || "");
+      const staleDays = computeStaleDaysFromIso(lastActivityAt, nowMs);
+      const isMine = r.lock_emp_id === actorId || r.updated_by === actorId || r.created_by === actorId;
+      if (isMine) mineStale++;
+      return {
+        id: r.id,
+        canonical_name: r.canonical_name,
+        country_en: r.country_en,
+        stage: r.stage,
+        pool_stage: r.pool_stage,
+        next_follow_date: r.next_follow_date || "",
+        tier_grade: r.pm_tier_grade || "B",
+        product_line: r.pm_product_line || "all",
+        owner_id: r.lock_emp_id || r.updated_by || r.created_by || "",
+        owner_name: r.lock_emp_name || "",
+        is_mine: isMine,
+        last_activity_at: lastActivityAt,
+        stale_days: staleDays,
+        is_stale_27d: staleDays >= STALE_REMINDER_DEFAULT_DAYS,
+      };
+    });
+
+    const items = scope === "mine" ? mapped.filter((x) => x.is_mine) : mapped;
+    return json(
+      {
+        ok: true,
+        threshold_days: days,
+        auto_reclaim_enabled: false,
+        total_stale: mapped.length,
+        mine_stale: mineStale,
+        items,
+      },
+      200,
+      cors
+    );
+  }
+
+  // Decision 2A: Provenance Backfill Preview (dry_run: true default) & Idempotent Apply
+  if (path === "/api/companies/backfill-provenance" && method === "POST") {
+    const opsHeader = String(request.headers.get("X-OPS-Service-Token") || "").trim();
+    const expectedOps = String((env && env.OPS_SERVICE_TOKEN) || "").trim();
+    let actor = null;
+    let orgId = "org_friesgo_main";
+    let isV4 = false;
+    if (opsHeader && expectedOps && timingSafeEqualStr(opsHeader, expectedOps)) {
+      actor = { id: "system_provenance_backfill", display_name: "原文溯源回填引擎", role: "super_admin" };
+    } else {
+      const auth = await requireLegacyMainInternal(request, env, cors);
+      if (!auth.ok) return auth.response;
+      if (auth.actor.role !== "super_admin") {
+        return json({ error: "仅总负责人或运维令牌可执行来源回填", code: "FORBIDDEN" }, 403, cors);
+      }
+      actor = auth.actor;
+      orgId = auth.v4 ? auth.orgId : "org_friesgo_main";
+      isV4 = Boolean(auth.v4);
+    }
+
+    const body = await parseJsonBody(request, 16384);
+    const dryRun = body.dry_run !== false;
+    const upgradeHomepage = body.upgrade_homepage !== false;
+    const limit = Math.min(1000, Math.max(1, parseInt(String(body.limit || "500"), 10) || 500));
+    const hasMeta = await hasTable(env.DB, "company_pool_meta");
+    const hasIntelBuyers = await hasTable(env.DB, "intel_buyers");
+    const hasIntelItems = await hasTable(env.DB, "intel_archive_items");
+    const hasSocialLeads = await hasTable(env.DB, "social_harvest_leads");
+    const hasOrgIdCol = await dbHasColumn(env.DB, "companies", "org_id");
+
+    const metaJoin = hasMeta ? "LEFT JOIN company_pool_meta pm ON pm.company_id = c.id" : "";
+    const metaSel = hasMeta ? ", pm.source_channel AS pm_source_channel, pm.source_ref_id AS pm_source_ref_id, pm.evidence_url AS pm_evidence_url" : "";
+    const compRows = (
+      await (hasOrgIdCol
+        ? env.DB
+            .prepare(
+              `SELECT c.id, c.canonical_name, c.website, c.note, c.dd_json${metaSel}
+               FROM companies c ${metaJoin}
+               WHERE c.org_id = ? AND c.deleted_at IS NULL AND c.merged_into_id IS NULL
+               ORDER BY c.created_at ASC LIMIT ?`
+            )
+            .bind(orgId, limit)
+        : env.DB
+            .prepare(
+              `SELECT c.id, c.canonical_name, c.website, c.note, c.dd_json${metaSel}
+               FROM companies c ${metaJoin}
+               WHERE c.deleted_at IS NULL AND c.merged_into_id IS NULL
+               ORDER BY c.created_at ASC LIMIT ?`
+            )
+            .bind(limit)
+      ).all()
+    ).results || [];
+
+    const compIds = compRows.map((r) => r.id);
+    const srcEvByComp = new Map();
+    for (const chunk of chunkArray(compIds)) {
+      const ph = chunk.map(() => "?").join(",");
+      const rows = (
+        await env.DB
+          .prepare(`SELECT company_id, source_type, source_url FROM source_evidences WHERE company_id IN (${ph}) AND COALESCE(source_url, '') LIKE 'http%' ORDER BY verified_at DESC, created_at DESC`)
+          .bind(...chunk)
+          .all()
+      ).results || [];
+      for (const se of rows) {
+        if (!srcEvByComp.has(se.company_id)) srcEvByComp.set(se.company_id, []);
+        srcEvByComp.get(se.company_id).push(se);
+      }
+    }
+
+    const intelUrlByComp = new Map();
+    if (hasIntelItems) {
+      for (const chunk of chunkArray(compIds)) {
+        const ph = chunk.map(() => "?").join(",");
+        const directItems = (
+          await env.DB
+            .prepare(`SELECT claimed_company_id, source_url FROM intel_archive_items WHERE claimed_company_id IN (${ph}) AND COALESCE(source_url, '') LIKE 'http%' ORDER BY item_date DESC`)
+            .bind(...chunk)
+            .all()
+        ).results || [];
+        for (const it of directItems) {
+          if (intelUrlByComp.has(it.claimed_company_id)) continue;
+          const safe = sanitizeSafeHttpUrl(it.source_url, 320);
+          if (safe) intelUrlByComp.set(it.claimed_company_id, safe);
+        }
+      }
+      if (hasIntelBuyers) {
+        const buyersList = [];
+        for (const chunk of chunkArray(compIds)) {
+          const ph = chunk.map(() => "?").join(",");
+          const rows = (
+            await env.DB
+              .prepare(`SELECT buyer_key, latest_project_uid, claimed_company_id FROM intel_buyers WHERE claimed_company_id IN (${ph})`)
+              .bind(...chunk)
+              .all()
+          ).results || [];
+          for (const b of rows) buyersList.push({ ...b, targetCompId: b.claimed_company_id });
+        }
+        const metaBuyerKeys = [...new Set(compRows.filter((r) => r.pm_source_channel === "intel_buyer" && r.pm_source_ref_id).map((r) => r.pm_source_ref_id))];
+        for (const chunk of chunkArray(metaBuyerKeys)) {
+          const ph = chunk.map(() => "?").join(",");
+          const rows = (
+            await env.DB
+              .prepare(`SELECT buyer_key, latest_project_uid, claimed_company_id FROM intel_buyers WHERE buyer_key IN (${ph})`)
+              .bind(...chunk)
+              .all()
+          ).results || [];
+          const keyToComp = new Map(compRows.filter((r) => r.pm_source_channel === "intel_buyer" && r.pm_source_ref_id).map((r) => [r.pm_source_ref_id, r.id]));
+          for (const b of rows) {
+            const cid = b.claimed_company_id || keyToComp.get(b.buyer_key);
+            if (cid) buyersList.push({ ...b, targetCompId: cid });
+          }
+        }
+        const originByBuyerKey = buyersList.length ? await preloadIntelOriginMap(env.DB, buyersList) : new Map();
+        for (const b of buyersList) {
+          const u = originByBuyerKey.get(b.buyer_key);
+          if (u && b.targetCompId && !intelUrlByComp.has(b.targetCompId)) {
+            intelUrlByComp.set(b.targetCompId, u);
+          }
+        }
+      }
+    }
+
+    const socialUrlByComp = new Map();
+    if (hasSocialLeads) {
+      for (const chunk of chunkArray(compIds)) {
+        const ph = chunk.map(() => "?").join(",");
+        const rows = (
+          await env.DB
+            .prepare(`SELECT claimed_company_id, post_url, author_profile_url FROM social_harvest_leads WHERE claimed_company_id IN (${ph})`)
+            .bind(...chunk)
+            .all()
+        ).results || [];
+        for (const sl of rows) {
+          if (socialUrlByComp.has(sl.claimed_company_id)) continue;
+          const safe = sanitizeSafeHttpUrl(sl.post_url || "", 320) || sanitizeSafeHttpUrl(sl.author_profile_url || "", 320);
+          if (safe) socialUrlByComp.set(sl.claimed_company_id, safe);
+        }
+      }
+      const socRefIds = compRows
+        .filter((r) => String(r.pm_source_channel || "").startsWith("social_") && r.pm_source_ref_id)
+        .map((r) => ({ cid: r.id, uid: r.pm_source_ref_id }));
+      for (const chunk of chunkArray([...new Set(socRefIds.map((x) => x.uid))])) {
+        const ph = chunk.map(() => "?").join(",");
+        const rows = (
+          await env.DB
+            .prepare(`SELECT lead_uid, post_url, author_profile_url FROM social_harvest_leads WHERE lead_uid IN (${ph})`)
+            .bind(...chunk)
+            .all()
+        ).results || [];
+        const uidMap = new Map(socRefIds.map((x) => [x.uid, x.cid]));
+        for (const sl of rows) {
+          const cid = uidMap.get(sl.lead_uid);
+          if (cid && !socialUrlByComp.has(cid)) {
+            const safe = sanitizeSafeHttpUrl(sl.post_url || "", 320) || sanitizeSafeHttpUrl(sl.author_profile_url || "", 320);
+            if (safe) socialUrlByComp.set(cid, safe);
+          }
+        }
+      }
+    }
+
+    let alreadyHasOrigin = 0;
+    let canFillMissing = 0;
+    let canUpgradeHomepage = 0;
+    let unrecoverable = 0;
+    let updatedCount = 0;
+    const samples = [];
+    const now = nowIso();
+
+    for (const r of compRows) {
+      const curEv = sanitizeSafeHttpUrl(r.pm_evidence_url || "", 320);
+      const ddObj = safeJsonParse(r.dd_json, {});
+      const ddUrl = Array.isArray(ddObj.source_urls) ? ddObj.source_urls.map((u) => sanitizeSafeHttpUrl(u, 320)).find(Boolean) || "" : "";
+      const noteUrl = extractFirstHttpUrlFromText(r.note || "");
+      const srcRows = srcEvByComp.get(r.id) || [];
+      const nonHomeSrc = srcRows.find((s) => !isBareHomepageUrl(s.source_url));
+      const candidates = [
+        { url: intelUrlByComp.get(r.id) || "", sourceType: "worldbank" },
+        { url: socialUrlByComp.get(r.id) || "", sourceType: "manual" },
+        { url: nonHomeSrc ? nonHomeSrc.source_url : "", sourceType: (nonHomeSrc && nonHomeSrc.source_type) || "manual" },
+        { url: srcRows.length ? srcRows[0].source_url : "", sourceType: (srcRows[0] && srcRows[0].source_type) || "manual" },
+        { url: ddUrl, sourceType: "manual" },
+        { url: noteUrl, sourceType: "manual" },
+      ].filter((c) => Boolean(c.url));
+      const bestNonHome = candidates.find((c) => !isBareHomepageUrl(c.url));
+      const bestAny = bestNonHome || candidates[0] || null;
+
+      if (curEv && !isBareHomepageUrl(curEv)) {
+        alreadyHasOrigin++;
+        continue;
+      }
+      if (!curEv && bestAny) {
+        canFillMissing++;
+        if (samples.length < 15) {
+          samples.push({ id: r.id, canonical_name: r.canonical_name, action: "fill_missing", to_url: bestAny.url });
+        }
+        if (!dryRun) {
+          if (hasMeta) await upsertCompanyPoolMeta(env.DB, r.id, { evidence_url: bestAny.url }, orgId);
+          await ensureCompanyOriginEvidence(env.DB, r.id, bestAny.url, bestAny.sourceType, actor.id, now);
+          updatedCount++;
+        }
+        continue;
+      }
+      if (curEv && isBareHomepageUrl(curEv)) {
+        if (upgradeHomepage && bestNonHome && bestNonHome.url !== curEv) {
+          canUpgradeHomepage++;
+          if (samples.length < 15) {
+            samples.push({ id: r.id, canonical_name: r.canonical_name, action: "upgrade_homepage", from_url: curEv, to_url: bestNonHome.url });
+          }
+          if (!dryRun) {
+            if (hasMeta) await upsertCompanyPoolMeta(env.DB, r.id, { evidence_url: bestNonHome.url }, orgId);
+            await ensureCompanyOriginEvidence(env.DB, r.id, bestNonHome.url, bestNonHome.sourceType, actor.id, now);
+            updatedCount++;
+          }
+        } else {
+          alreadyHasOrigin++;
+        }
+        continue;
+      }
+      unrecoverable++;
+      if (samples.length < 15) {
+        samples.push({ id: r.id, canonical_name: r.canonical_name, action: "unrecoverable" });
+      }
+    }
+
+    if (!dryRun && updatedCount > 0) {
+      await writeAuditLog(
+        env.DB,
+        actor,
+        "BACKFILL_PROVENANCE_URLS",
+        "database",
+        orgId,
+        JSON.stringify({ updatedCount, canFillMissing, canUpgradeHomepage, unrecoverable, isV4 })
+      );
+    }
+
+    return json(
+      {
+        ok: true,
+        dry_run: dryRun,
+        upgrade_homepage: upgradeHomepage,
+        updated_count: updatedCount,
+        summary: {
+          total_scanned: compRows.length,
+          already_has_origin: alreadyHasOrigin,
+          can_fill_missing: canFillMissing,
+          can_upgrade_homepage: canUpgradeHomepage,
+          unrecoverable,
+        },
+        samples,
+      },
+      200,
+      cors
+    );
   }
 
   const compIdMatch = path.match(/^\/api\/companies\/([^/]+)$/);
@@ -2384,11 +3361,16 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         ok ? env.DB.prepare("SELECT * FROM company_pool_meta WHERE company_id = ?").bind(compId).first() : null
       ),
     ]);
+    const origin = resolveCompanyOrigin({ company: comp, poolMeta, sources: sources.results || [] });
     return json(
       {
         ok: true,
+        origin,
         company: {
           ...comp,
+          origin_url: origin.origin_url,
+          origin_label: origin.origin_label,
+          origin_kind: origin.origin_kind,
           aliases: safeJsonParse(comp.aliases_json, []),
           dd: safeJsonParse(comp.dd_json, {}),
           dd_profile: safeJsonParse(comp.dd_json, {}),
@@ -2435,16 +3417,58 @@ export async function handleCompanyRoutes(request, env, cors, url) {
 
     const now = nowIso();
     const nextName = typeof body.canonical_name === "string" && body.canonical_name.trim() ? body.canonical_name.trim() : cur.canonical_name;
-    const nextWebsite = typeof body.website === "string" ? body.website.trim() : cur.website;
+    let nextWebsite = cur.website;
+    if (typeof body.website === "string") {
+      const webNorm = normalizeOptionalWebsiteUrl(body.website, 300);
+      if (!webNorm.ok) {
+        return json({ error: webNorm.error, code: "INVALID_WEBSITE_URL" }, 400, cors);
+      }
+      nextWebsite = webNorm.url;
+    }
     const domRaw = extractCleanDomain(nextWebsite);
     const nextDom = nextWebsite ? (isPublicOrPlatformDomain(domRaw) ? cur.website_domain : domRaw) : cur.website_domain;
 
     // Monotonic non-downgrade protection for opt_out_status & compliance_status='blocked'
     const nextOptOut = body.opt_out_status ? monotonicOptOut(cur.opt_out_status, body.opt_out_status) : cur.opt_out_status;
     const allowUnblock = auth.actor.role === "super_admin" && Boolean(body.admin_compliance_override_reason);
+    const rawIncomingDd = body.dd && typeof body.dd === "object"
+      ? body.dd
+      : (body.dd_json && typeof body.dd_json === "object" ? body.dd_json : null);
+    if (
+      body.compliance_status &&
+      ["approved", "blocked"].includes(body.compliance_status) &&
+      body.compliance_status !== cur.compliance_status &&
+      auth.actor.role === "staff"
+    ) {
+      const hasValidDdEvidence = Boolean(
+        rawIncomingDd &&
+        rawIncomingDd.invalidApprove !== true &&
+        String(rawIncomingDd.reviewer || "").trim().length >= 1 &&
+        (
+          String(rawIncomingDd.evidence || "").trim().length >= 2 ||
+          (rawIncomingDd.checks && typeof rawIncomingDd.checks === "object" && Object.values(rawIncomingDd.checks).some(Boolean))
+        )
+      );
+      if (!hasValidDdEvidence) {
+        return json(
+          { error: "普通成员将企业设为合规通过/阻断须附带完整背调审核人与核查依据，禁止空背调直接变更", code: "COMPLIANCE_DD_EVIDENCE_REQUIRED" },
+          403,
+          cors
+        );
+      }
+    }
     const nextCompliance = body.compliance_status
       ? monotonicCompliance(cur.compliance_status, body.compliance_status, allowUnblock)
       : cur.compliance_status;
+    let nextDdJson = cur.dd_json;
+    if (rawIncomingDd) {
+      const existingDd = safeJsonParse(cur.dd_json, {});
+      const cleanDd = { ...(existingDd && typeof existingDd === "object" ? existingDd : {}), ...rawIncomingDd };
+      if (Array.isArray(cleanDd.source_urls)) {
+        cleanDd.source_urls = cleanDd.source_urls.map((u) => sanitizeSafeHttpUrl(u, 300)).filter(Boolean).slice(0, 5);
+      }
+      nextDdJson = JSON.stringify(cleanDd);
+    }
 
     const nextPoolStage = ["raw_pending", "verified_pool", "active"].includes(body.pool_stage) ? body.pool_stage : cur.pool_stage;
     const nextOptOutMeta =
@@ -2478,7 +3502,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         typeof body.product_summary === "string" ? body.product_summary.trim() : cur.product_summary,
         nextPoolStage,
         nextCompliance,
-        body.dd && typeof body.dd === "object" ? JSON.stringify(body.dd) : cur.dd_json,
+        nextDdJson,
         nextOptOut,
         nextOptOutMeta,
         typeof body.stage === "string" ? body.stage.trim() : cur.stage,

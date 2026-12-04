@@ -17,8 +17,67 @@
       .replace(/'/g, "&#39;");
   }
 
+  function safeHref(raw) {
+    if (global.FG_CORE && typeof global.FG_CORE.safeHttpUrl === "function") {
+      return global.FG_CORE.safeHttpUrl(raw);
+    }
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s || /[\x00-\x1f\x7f<>"'`]/.test(s) || !/^https?:\/\//i.test(s)) return "";
+    try {
+      var u = new URL(s);
+      return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function toast(msg) {
     if (typeof global.showToast === "function") global.showToast(msg);
+  }
+
+  function copyTextQuick(txt) {
+    var val = String(txt || "");
+    if (!val) return;
+    try {
+      if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
+        global.navigator.clipboard.writeText(val).catch(function () {});
+        return;
+      }
+    } catch (_e) {}
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = val;
+      ta.setAttribute("readonly", "readonly");
+      ta.style.cssText = "position:fixed;left:-9999px;top:0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (_e2) {}
+  }
+
+  function openDetailDrawer(selectedCompId) {
+    var box = document.getElementById("cloudPoolDetailBox");
+    var backdrop = document.getElementById("cloudDetailBackdrop");
+    if (box) {
+      box.hidden = false;
+      box.scrollTop = 0;
+    }
+    if (backdrop) backdrop.hidden = false;
+    document.querySelectorAll("#cloudPoolListBody .ms-card").forEach(function (card) {
+      var cid = card.getAttribute("data-cloud-card-id") || "";
+      card.classList.toggle("is-drawer-active", Boolean(selectedCompId && cid === selectedCompId));
+    });
+  }
+
+  function closeDetailDrawer() {
+    var box = document.getElementById("cloudPoolDetailBox");
+    var backdrop = document.getElementById("cloudDetailBackdrop");
+    if (box) box.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    document.querySelectorAll("#cloudPoolListBody .ms-card.is-drawer-active").forEach(function (card) {
+      card.classList.remove("is-drawer-active");
+    });
   }
 
   // S07: Unified Beijing Time (UTC+8) formatter — never expose raw UTC timestamps to business users
@@ -131,6 +190,7 @@
     uiState.selectedDetail = null;
     uiState.activeLockCtx = null;
 
+    closeDetailDrawer();
     ["cloudPoolDetailBox", "cloudPoolList", "cloudRecentEventsBox", "cloudOsmList", "fbCloudList", "cloudLockBody", "cloudAdminBody", "cloudMigrateBody"].forEach(function (id) {
       var el = document.getElementById(id);
       if (!el) return;
@@ -336,9 +396,11 @@
     var st = global.FG_CLOUD.getState();
     var cloudView = document.getElementById("cloudPoolView");
     var localCard = document.getElementById("localCrmCardWrap");
+    var localHdr = document.getElementById("localCrmHeaderControls");
     var isCloudMode = st.loggedIn && !st.requireTotpSetup && uiState.crmMode !== "local";
     if (cloudView) cloudView.hidden = !isCloudMode;
     if (localCard) localCard.hidden = isCloudMode;
+    if (localHdr) localHdr.hidden = isCloudMode;
 
     var bar = document.getElementById("cloudPoolModePills");
     if (bar) {
@@ -404,7 +466,7 @@
     var box = document.getElementById("cloudPoolDetailBox");
     if (!box) return;
     var failed = global.FG_CLOUD.getFailedQueue();
-    box.hidden = false;
+    openDetailDrawer("");
     if (!failed.length) {
       uiState.failedPage = 0;
       box.innerHTML = '<div class="v2-guard-bar lv-green">✅ 当前没有同步失败的离线记录。</div>';
@@ -446,7 +508,7 @@
         }).join("")
       + '</div>'
       + pagerHtml;
-    document.getElementById("btnCloseFailedBox").addEventListener("click", function () { box.hidden = true; });
+    document.getElementById("btnCloseFailedBox").addEventListener("click", closeDetailDrawer);
     var bPrev = document.getElementById("btnFailedPrevPage");
     var bNext = document.getElementById("btnFailedNextPage");
     if (bPrev) bPrev.addEventListener("click", function () { uiState.failedPage = Math.max(0, uiState.failedPage - 1); renderFailedQueueInspector(); });
@@ -778,6 +840,7 @@
       tier_grade: v6Filter.tier_grade || "all",
       peer_class: v6Filter.peer_class || "all",
       source_channel: v6Filter.source_channel || "all",
+      stale_only: Boolean(v6Filter.stale_only),
       include_counts: 1,
       q: ((document.getElementById("cloudPoolSearch") || {}).value || "").trim(),
       limit: uiState.pageLimit,
@@ -864,6 +927,12 @@
       return;
     }
 
+    var detailBoxEl = document.getElementById("cloudPoolDetailBox");
+    var drawerIsOpen = Boolean(detailBoxEl && !detailBoxEl.hidden);
+    var wmLabel = (global.FG_PLAYBOOKS_V6 && typeof global.FG_PLAYBOOKS_V6.getWebmailProviderLabel === "function")
+      ? global.FG_PLAYBOOKS_V6.getWebmailProviderLabel()
+      : "仅复制";
+
     body.innerHTML = '<div style="display:grid;gap:8px">' + uiState.items.map(function (c) {
       var stInfo = STATUS_LABELS[c.derived_contact_status] || STATUS_LABELS.uncontacted;
       var poolLbl = POOL_STAGE_LABELS[c.pool_stage] || c.pool_stage;
@@ -871,6 +940,9 @@
       var isBlocked = c.derived_contact_status === "stopped" || c.opt_out_status !== "none" || c.compliance_status === "blocked";
       var pm = c.pool_meta || {};
       var ct = c.primary_contact || {};
+      var originHref = safeHref(c.origin_url || (pm && pm.evidence_url) || "");
+      var originLbl = c.origin_label || "查看原文";
+      var isDrawerActive = drawerIsOpen && uiState.selectedCompanyId === c.id;
       var tier = pm.tier_grade || "B";
       var tierColor = tier === "S" ? "var(--danger)" : (tier === "A" ? "var(--orange)" : "var(--muted)");
       var prof = c.dd_profile || {};
@@ -889,6 +961,7 @@
       if (pm.plan_b_wake_at) extraBadges += ' <span class="meta-pill" style="padding:1px 6px;font-size:11px;color:var(--med)">📌 Plan B 唤醒:' + esc(pm.plan_b_wake_at) + '</span>';
       if (pm.peer_class === "direct_peer") extraBadges += ' <span class="mx-bad" style="font-size:11px">🚫 直接同行</span>';
       else if (pm.peer_class === "potential_partner") extraBadges += ' <span class="mx-ok" style="font-size:11px">🤝 潜在合作方</span>';
+      if (c.is_stale_27d) extraBadges += ' <span class="meta-pill" style="padding:1px 6px;font-size:11px;font-weight:800;color:#b45309;border-color:#f59e0b;background:rgba(245,158,11,0.14)">⏰ 已超 ' + esc(c.stale_days) + ' 天未跟进</span>';
       if (String(c.country_en || "").toLowerCase() === "belarus") extraBadges += ' <span class="mx-warn" style="font-size:11px">🟡 需核实合规本币收款路径</span>';
       if (pm.russia_reexport_risk === "suspect") extraBadges += ' <span class="mx-bad" style="font-size:11px">🔴 疑似涉俄转口</span>';
 
@@ -900,10 +973,8 @@
         : '';
       var ctQuick = '';
       if (ct.email) {
-        var wmUrl = global.FG_PLAYBOOKS_V6
-          ? global.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: ct.email, subject: "Industrial Supply Inquiry - " + c.canonical_name })
-          : ("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(ct.email));
-        ctQuick += ' <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(wmUrl) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">🌐 网页邮箱写信</a>';
+        ctQuick += ' <button type="button" class="pill" data-copy-email="' + esc(ct.email) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">📋 复制邮箱</button>';
+        ctQuick += ' <button type="button" class="pill" data-quick-webmail="' + esc(ct.email) + '" data-quick-cname="' + esc(c.canonical_name) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">✉️ 写信(' + esc(wmLabel) + ')</button>';
       }
       if (ct.phone_e164) {
         var waNum = String(ct.phone_e164).replace(/\D+/g, "");
@@ -912,12 +983,12 @@
         }
       }
 
-      var webHref = c.website || (c.website_domain ? ("https://" + c.website_domain) : "");
-      var webLinkHtml = c.website_domain
+      var webHref = safeHref(c.website || (c.website_domain ? ("https://" + c.website_domain) : ""));
+      var webLinkHtml = c.website_domain && webHref
         ? ('🌐 <a target="_blank" rel="noopener noreferrer" href="' + esc(webHref) + '" style="color:var(--orange);font-weight:700">' + esc(c.website_domain) + '</a> ｜ ')
-        : '';
+        : (c.website_domain ? ('🌐 <b>' + esc(c.website_domain) + '</b> ｜ ') : '');
 
-      return '<div class="ms-card" style="box-shadow:none">'
+      return '<div class="ms-card' + (isDrawerActive ? ' is-drawer-active' : '') + '" data-cloud-card-id="' + esc(c.id) + '" style="box-shadow:none">'
         + '<div class="ms-card-head">'
         + '  <div class="ms-card-title">' + esc(c.canonical_name) + ' <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + esc(c.country_en) + (c.city ? (' · ' + esc(c.city)) : '') + '</span> <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + esc(poolLbl) + '</span></div>'
         + '  <span class="' + stInfo.cls + '" style="font-size:11.5px">' + esc(stInfo.txt) + '</span>'
@@ -937,6 +1008,9 @@
             ? '<button type="button" class="pill danger" disabled style="min-height:28px;padding:2px 9px;font-size:11.5px;opacity:.75">⛔ 已禁发/退订</button>'
             : '<button type="button" class="pill primary" data-cloud-lock="' + esc(c.id) + '" data-cloud-cname="' + esc(c.canonical_name) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">⚡ 防重锁联系</button>')
         + '  <button type="button" class="pill" data-open-cloud-comp="' + esc(c.id) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">📂 详情</button>'
+        + (originHref
+            ? ('  <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(originHref) + '" data-card-origin-link="1" style="min-height:28px;padding:2px 9px;font-size:11.5px;color:var(--orange);font-weight:700">🔗 ' + esc(originLbl) + ' ↗</a>')
+            : '')
         + ctQuick
         + '</div>'
         + '<div class="pills" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);gap:4px;align-items:center">'
@@ -982,6 +1056,30 @@
         openCloudCompanyDetail(b.getAttribute("data-open-cloud-comp"));
       });
     });
+    container.querySelectorAll("[data-copy-email]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var em = b.getAttribute("data-copy-email") || "";
+        if (!em) return;
+        copyTextQuick(em);
+        toast("📋 已复制客户邮箱：" + em);
+      });
+    });
+    container.querySelectorAll("[data-quick-webmail]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var to = b.getAttribute("data-quick-webmail") || "";
+        var cname = b.getAttribute("data-quick-cname") || "";
+        if (global.FG_PLAYBOOKS_V6 && typeof global.FG_PLAYBOOKS_V6.openChromeWebmail === "function") {
+          global.FG_PLAYBOOKS_V6.openChromeWebmail({
+            to: to,
+            subject: "Industrial Supply Inquiry - " + cname,
+            body: "Hi " + (cname || "Team") + ",\n\nWe noticed your industrial equipment requirements and would be glad to share technical datasheets and a competitive CIF/FOB quotation.\n\nBest regards",
+          });
+        } else {
+          copyTextQuick(to);
+          toast("📋 已复制邮箱：" + to);
+        }
+      });
+    });
     container.querySelectorAll("[data-v6-triage]").forEach(function (b) {
       b.addEventListener("click", function () {
         var cid = b.getAttribute("data-v6-triage");
@@ -999,11 +1097,11 @@
     });
   }
 
-  // S05 + D09: Full Cloud Company Detail (edit, add contact, workflow jumps, quotes, compliance logs, merge/unmerge)
+  // S05 + D09: Full Cloud Company Detail (Right-side slide-over drawer)
   function openCloudCompanyDetail(companyId) {
     var box = document.getElementById("cloudPoolDetailBox");
     if (!box) return;
-    box.hidden = false;
+    openDetailDrawer(companyId);
     box.innerHTML = '<div style="padding:14px;color:var(--muted)">🔄 正在加载企业详情与团队联系历史…</div>';
     global.FG_CLOUD.getCompany(companyId).then(function (r) {
       if (!r.ok) {
@@ -1021,6 +1119,9 @@
       var quotes = r.data.quotes || [];
       var compLogs = r.data.complianceLogs || [];
       var sources = r.data.sources || [];
+      var detailOriginHref = safeHref(c.origin_url || (r.data.origin && r.data.origin.origin_url) || (r.data.pool_meta && r.data.pool_meta.evidence_url) || "");
+      var detailOriginLbl = c.origin_label || (r.data.origin && r.data.origin.origin_label) || "查看来源原文";
+      var firstEmail = (contacts.find(function (ct) { return ct && ct.email; }) || {}).email || "";
       var stInfo = STATUS_LABELS[c.derived_contact_status] || STATUS_LABELS.uncontacted;
       var compLbl = COMP_STATUS_LABELS[c.compliance_status] || c.compliance_status;
       var isBlocked = c.opt_out_status !== "none" || c.compliance_status === "blocked";
@@ -1038,6 +1139,8 @@
         + '  </div>'
         + '  <div class="pills" style="margin:0">'
         + (isBlocked ? '' : '<button type="button" class="pill primary" id="btnDetailAcquireLock" style="min-height:28px;padding:2px 10px;font-size:12px">⚡ 开始联系（锁客）</button>')
+        + (detailOriginHref ? ('    <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(detailOriginHref) + '" style="min-height:28px;padding:2px 9px;font-size:12px;color:var(--orange);font-weight:700">🔗 ' + esc(detailOriginLbl) + ' ↗</a>') : '')
+        + (firstEmail ? ('    <button type="button" class="pill" id="btnDetailCopyEmail" data-email="' + esc(firstEmail) + '" style="min-height:28px;padding:2px 9px;font-size:12px">📋 复制邮箱</button>') : '')
         + '    <button type="button" class="pill" id="btnDetailToggleEdit" style="min-height:28px;padding:2px 9px;font-size:12px">✏️ 编辑资料</button>'
         + '    <button type="button" class="pill" id="btnDetailToggleContact" style="min-height:28px;padding:2px 9px;font-size:12px">＋ 新增联系人</button>'
         + (!isBlocked ? '<button type="button" class="pill danger" id="btnDetailOptOut" style="min-height:28px;padding:2px 10px;font-size:12px">⛔ 登记拒绝/退订</button>' : '')
@@ -1064,7 +1167,13 @@
         + '  <div style="margin-top:3px"><b>适配我司产品：</b>' + esc(ddProf.products_zh || c.product_summary || "待补充") + (ddProf.fit_reason_zh ? (' — ' + esc(ddProf.fit_reason_zh)) : '') + '</div>'
         + (ddProf.pitch_angle_zh ? ('<div style="margin-top:3px;color:var(--brown)"><b>🎯 建议跟进抓手：</b>' + esc(ddProf.pitch_angle_zh) + '</div>') : '')
         + (Array.isArray(ddProf.source_urls) && ddProf.source_urls.length
-            ? ('<div class="src-ok" style="margin-top:4px;white-space:normal">🔎 背调依据：' + ddProf.source_urls.slice(0, 3).map(function (u) { return '<a target="_blank" rel="noopener noreferrer" href="' + esc(u) + '">' + esc(u.slice(0, 60)) + '</a>'; }).join(" · ") + '</div>')
+            ? (function () {
+                var safeSrcLinks = ddProf.source_urls.slice(0, 3).map(function (u) {
+                  var su = safeHref(u);
+                  return su ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(su) + '">' + esc(su.slice(0, 60)) + '</a>' : '';
+                }).filter(Boolean);
+                return safeSrcLinks.length ? ('<div class="src-ok" style="margin-top:4px;white-space:normal">🔎 背调依据：' + safeSrcLinks.join(" · ") + '</div>') : '';
+              }())
             : '')
         + '</div>'
 
@@ -1155,10 +1264,32 @@
               }).join("") + '</div>'
             : '<div class="src-ok">暂无逐单合规台账（点击上方「📦 逐单合规」可直接存档）</div>')
         + '  </div>'
-        + '  <div class="src-ok" style="white-space:normal"><b>独立来源记录：</b>' + (sources.length ? sources.map(function (s) { return esc(s.source_type + "(" + s.license_class + ")"); }).join("、") : "手工建档") + '</div>'
+        + (function () {
+            var originHref = safeHref(c.origin_url || (r.data.origin && r.data.origin.origin_url) || (r.data.pool_meta && r.data.pool_meta.evidence_url) || "");
+            var originLbl = c.origin_label || (r.data.origin && r.data.origin.origin_label) || "查看来源原文";
+            var evItems = sources.map(function (s) {
+              var sHref = safeHref(s && s.source_url);
+              var sTag = esc(String((s && s.source_type) || "manual") + "(" + String((s && s.license_class) || "independent") + ")");
+              return sHref ? (sTag + ': <a target="_blank" rel="noopener noreferrer" href="' + esc(sHref) + '">' + esc(sHref.slice(0, 72)) + '</a>') : sTag;
+            });
+            return (originHref
+              ? ('  <div style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);font-size:12.5px"><b>🔗 线索原文溯源：</b><a target="_blank" rel="noopener noreferrer" href="' + esc(originHref) + '" style="color:var(--orange);font-weight:800">' + esc(originLbl) + ' ↗</a> <span class="src-ok" style="margin-left:6px">' + esc(originHref.slice(0, 88)) + '</span></div>')
+              : '  <div class="src-ok"><b>🔗 线索原文溯源：</b>暂无外部原文链接</div>')
+              + '  <div class="src-ok" style="white-space:normal"><b>独立来源记录：</b>' + (evItems.length ? evItems.join(" · ") : "手工建档") + '</div>';
+          }())
         + '</div>';
 
-      document.getElementById("btnDetailClose").addEventListener("click", function () { box.hidden = true; });
+      document.getElementById("btnDetailClose").addEventListener("click", closeDetailDrawer);
+      var bCopyEm = document.getElementById("btnDetailCopyEmail");
+      if (bCopyEm) {
+        bCopyEm.addEventListener("click", function () {
+          var em = bCopyEm.getAttribute("data-email") || "";
+          if (em) {
+            copyTextQuick(em);
+            toast("📋 已复制客户邮箱：" + em);
+          }
+        });
+      }
       var bLock = document.getElementById("btnDetailAcquireLock");
       if (bLock) bLock.addEventListener("click", function () { startContactWithLock(c.id, c.canonical_name); });
 
@@ -2146,9 +2277,66 @@
       });
     }
 
+    var drawerBackdrop = document.getElementById("cloudDetailBackdrop");
+    if (drawerBackdrop) drawerBackdrop.addEventListener("click", closeDetailDrawer);
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {
+        var box = document.getElementById("cloudPoolDetailBox");
+        if (box && !box.hidden) closeDetailDrawer();
+      }
+    });
+
+    function updateMoreFiltersBadge() {
+      var btn = document.getElementById("btnPoolMoreFilters");
+      if (!btn) return;
+      var cnt = 0;
+      ["cloudPoolStatus", "v6CloudTierFilter", "v6CloudSourceFilter", "v6CloudBuyerTypeFilter"].forEach(function (fid) {
+        var sel = document.getElementById(fid);
+        if (sel && sel.value && sel.value !== "all") cnt++;
+      });
+      btn.textContent = cnt > 0 ? ("⚙️ 更多筛选 (" + cnt + ")") : "⚙️ 更多筛选";
+      btn.style.borderColor = cnt > 0 ? "var(--orange)" : "";
+      btn.style.color = cnt > 0 ? "var(--brown)" : "";
+    }
+    global._fgUpdateMoreFiltersBadge = updateMoreFiltersBadge;
+
+    var btnMoreFilters = document.getElementById("btnPoolMoreFilters");
+    var advFiltersWrap = document.getElementById("v6AdvancedFiltersWrap");
+    if (btnMoreFilters && advFiltersWrap) {
+      btnMoreFilters.addEventListener("click", function () {
+        var nextHidden = !advFiltersWrap.hidden;
+        advFiltersWrap.hidden = nextHidden;
+        btnMoreFilters.setAttribute("aria-expanded", nextHidden ? "false" : "true");
+      });
+    }
+    var btnResetAdv = document.getElementById("btnPoolResetAdvFilters");
+    if (btnResetAdv) {
+      btnResetAdv.addEventListener("click", function () {
+        ["cloudPoolStatus", "v6CloudTierFilter", "v6CloudSourceFilter", "v6CloudBuyerTypeFilter"].forEach(function (fid) {
+          var sel = document.getElementById(fid);
+          if (sel) sel.value = "all";
+        });
+        if (global._fgV6CloudFilter) {
+          global._fgV6CloudFilter.tier_grade = "all";
+          global._fgV6CloudFilter.source_channel = "all";
+          global._fgV6CloudFilter.buyer_type = "all";
+        }
+        updateMoreFiltersBadge();
+        uiState.pageOffset = 0;
+        loadCloudActiveTab();
+      });
+    }
+
     ["cloudPoolCountry", "cloudPoolStage", "cloudPoolStatus"].forEach(function (id) {
       var el = document.getElementById(id);
-      if (el) el.addEventListener("change", function () { uiState.pageOffset = 0; loadCloudActiveTab(); });
+      if (el) el.addEventListener("change", function () {
+        if (id === "cloudPoolStage" && typeof global._fgV6SyncStageFromSelect === "function") {
+          global._fgV6SyncStageFromSelect(el.value);
+        }
+        if (id === "cloudPoolStatus") updateMoreFiltersBadge();
+        uiState.pageOffset = 0;
+        loadCloudActiveTab();
+      });
     });
     var searchInp = document.getElementById("cloudPoolSearch");
     if (searchInp) {

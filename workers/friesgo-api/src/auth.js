@@ -911,19 +911,20 @@ export async function runIdempotentOperation(
   }
 }
 
-async function checkRateLimit(db, bucketKey) {
+export async function checkRateLimit(db, bucketKey) {
   const row = await db
     .prepare("SELECT fail_count, locked_until FROM login_rate_limits WHERE bucket_key = ?")
     .bind(bucketKey)
     .first();
-  if (!row) return { blocked: false, failCount: 0 };
+  if (!row) return { blocked: false, failCount: 0, retryAfterSec: 0 };
   if (row.locked_until && row.locked_until > nowIso()) {
-    return { blocked: true, lockedUntil: row.locked_until, failCount: row.fail_count };
+    const retryAfterSec = Math.max(1, Math.ceil((Date.parse(row.locked_until) - Date.now()) / 1000));
+    return { blocked: true, lockedUntil: row.locked_until, retryAfterSec, failCount: row.fail_count };
   }
-  return { blocked: false, failCount: Number(row.fail_count || 0) };
+  return { blocked: false, failCount: Number(row.fail_count || 0), retryAfterSec: 0 };
 }
 
-async function recordLoginFailure(db, bucketKey) {
+export async function recordLoginFailure(db, bucketKey, maxFails = MAX_LOGIN_FAILS, lockSeconds = LOCKOUT_SECONDS) {
   const now = nowIso();
   const row = await db
     .prepare("SELECT fail_count, locked_until FROM login_rate_limits WHERE bucket_key = ?")
@@ -931,7 +932,7 @@ async function recordLoginFailure(db, bucketKey) {
     .first();
   const prev = row && (!row.locked_until || row.locked_until <= now) ? Number(row.fail_count || 0) : 0;
   const next = prev + 1;
-  const lockUntil = next >= MAX_LOGIN_FAILS ? addSecondsIso(LOCKOUT_SECONDS) : null;
+  const lockUntil = next >= maxFails ? addSecondsIso(lockSeconds) : null;
   await db
     .prepare(
       `INSERT INTO login_rate_limits (bucket_key, fail_count, locked_until, updated_at)
@@ -946,7 +947,7 @@ async function recordLoginFailure(db, bucketKey) {
   return { failCount: next, lockedUntil: lockUntil };
 }
 
-async function clearRateLimit(db, bucketKey) {
+export async function clearRateLimit(db, bucketKey) {
   await db.prepare("DELETE FROM login_rate_limits WHERE bucket_key = ?").bind(bucketKey).run();
 }
 
@@ -965,19 +966,26 @@ export async function verifyEmployeeTotpOrRecovery(db, employeeRow, code, env, o
         return {
           ok: false,
           code: "TOTP_REPLAY_REJECTED",
-          error: "该 6 位动态验证码已用于登录，请等待手机验证器刷新下一组动态码后重试",
+          error: "该 6 位动态验证码已使用过，请等待手机验证器刷新下一组动态码后重试",
         };
       }
       try {
-        await db
-          .prepare("UPDATE employees SET last_totp_step = ?, updated_at = ? WHERE id = ?")
-          .bind(totpRes.step, nowIso(), employeeRow.id)
+        const upd = await db
+          .prepare("UPDATE employees SET last_totp_step = ?, updated_at = ? WHERE id = ? AND COALESCE(last_totp_step, 0) < ?")
+          .bind(totpRes.step, nowIso(), employeeRow.id, totpRes.step)
           .run();
+        if (Number((upd && upd.meta && upd.meta.changes) || 0) !== 1) {
+          return {
+            ok: false,
+            code: "TOTP_REPLAY_REJECTED",
+            error: "该 6 位动态验证码已使用过，请等待手机验证器刷新下一组动态码后重试",
+          };
+        }
       } catch {
         // Safe fallback if migration 0002 not yet applied on an older DB
       }
     }
-    return { ok: true, usedRecovery: false, step: totpRes.step };
+    return { ok: true, method: "totp", usedRecovery: false, step: totpRes.step };
   }
 
   // Try single-use recovery code
@@ -988,7 +996,7 @@ export async function verifyEmployeeTotpOrRecovery(db, employeeRow, code, env, o
       .prepare("UPDATE employees SET recovery_codes_hash_json = ?, updated_at = ? WHERE id = ?")
       .bind(JSON.stringify(rec.remaining), nowIso(), employeeRow.id)
       .run();
-    return { ok: true, usedRecovery: true, remainingRecoveryCount: rec.remaining.length };
+    return { ok: true, method: "recovery", usedRecovery: true, remainingRecoveryCount: rec.remaining.length };
   }
   return { ok: false, error: "动态验证码或应急恢复码无效" };
 }
@@ -1040,7 +1048,7 @@ export async function requireAuth(request, env, cors, opts = {}) {
       `SELECT
          s.session_id, s.expires_at, s.revoked_at, s.last_seen_at, s.device_label,
          e.id, e.login_id, e.display_name, e.role, e.status, e.totp_enabled, e.totp_secret_enc,
-         e.recovery_codes_hash_json, e.must_reset_pwd, e.gmaps_monthly_cap, e.created_at, e.updated_at, e.disabled_at
+         e.recovery_codes_hash_json, e.last_totp_step, e.must_reset_pwd, e.gmaps_monthly_cap, e.created_at, e.updated_at, e.disabled_at
        FROM sessions s
        JOIN employees e ON e.id = s.employee_id
        WHERE s.token_hash = ?`
@@ -1283,10 +1291,13 @@ export async function handleAuthRoutes(request, env, cors, url) {
     );
   }
 
-  // 4. Super-Admin Mandatory TOTP 2FA Confirm (Step 2: verify first 6-digit code -> activate)
+  // 4. Super-Admin Mandatory TOTP 2FA Confirm (Step 2: verify first 6-digit code -> activate once)
   if (path === "/api/auth/totp/confirm" && method === "POST") {
     const auth = await requireAuth(request, env, cors, { roles: ["super_admin"], allowPendingTotpSetup: true });
     if (!auth.ok) return auth.response;
+    if (auth.actor.totp_enabled) {
+      return json({ error: "2FA 已启用，请勿重复确认", code: "TOTP_ALREADY_ENABLED" }, 409, cors);
+    }
     const body = await parseJsonBody(request, 8192);
     const code = String(body.totp_code || "").trim();
     if (!auth.actor.totp_secret_enc) {

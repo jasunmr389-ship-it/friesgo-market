@@ -57,7 +57,16 @@ function canonicalStringify(obj) {
 
 async function verifyTurnstileIfConfigured(request, env, token) {
   const secret = String((env && env.TURNSTILE_SECRET_KEY) || "").trim();
+  const isProd = String((env && env.ENVIRONMENT) || "").trim().toLowerCase() === "production";
   if (!secret) {
+    if (isProd) {
+      return {
+        ok: false,
+        status: 503,
+        code: "TURNSTILE_NOT_CONFIGURED",
+        error: "人机安全验证服务未配置，暂不可接收外部公开提交",
+      };
+    }
     return { ok: true, mode: "not_configured" };
   }
   const cleanToken = String(token || "").trim();
@@ -85,6 +94,46 @@ async function verifyTurnstileIfConfigured(request, env, token) {
   } catch {
     return { ok: false, code: "TURNSTILE_UNAVAILABLE", error: "人机验证服务暂不可达，请稍后重试（已保留表单内容）" };
   }
+}
+
+async function checkPublicIpRateLimit(db, request, bucketPrefix, defaultMax, windowSec = 600, envMaxRaw = undefined) {
+  const ip = getClientIp(request) || "unknown";
+  const maxAllowed = Math.max(1, parseInt(envMaxRaw != null ? envMaxRaw : defaultMax, 10) || defaultMax);
+  const key = `${bucketPrefix}|${ip}`;
+  const now = nowIso();
+  try {
+    const row = await db
+      .prepare("SELECT fail_count, locked_until FROM login_rate_limits WHERE bucket_key = ?")
+      .bind(key)
+      .first();
+    if (row && row.locked_until && row.locked_until > now) {
+      const nextCount = Number(row.fail_count || 0) + 1;
+      if (nextCount > maxAllowed) {
+        const retryAfterSec = Math.max(1, Math.ceil((Date.parse(row.locked_until) - Date.now()) / 1000));
+        return { ok: false, retryAfterSec };
+      }
+      await db
+        .prepare("UPDATE login_rate_limits SET fail_count = ?, updated_at = ? WHERE bucket_key = ?")
+        .bind(nextCount, now, key)
+        .run();
+      return { ok: true };
+    }
+    const nextWindowEnd = addSecondsIso(windowSec);
+    await db
+      .prepare(
+        `INSERT INTO login_rate_limits (bucket_key, fail_count, locked_until, updated_at)
+         VALUES (?, 1, ?, ?)
+         ON CONFLICT(bucket_key) DO UPDATE SET
+           fail_count = excluded.fail_count,
+           locked_until = excluded.locked_until,
+           updated_at = excluded.updated_at`
+      )
+      .bind(key, nextWindowEnd, now)
+      .run();
+  } catch {
+    // Allow if rate-limit ledger temporarily unavailable
+  }
+  return { ok: true };
 }
 
 async function checkPublicIdemBeforeTurnstile(db, scope, idemKey, reqHash) {
@@ -291,6 +340,8 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
       }
     }
 
+    const tsSiteKey = String((env && env.TURNSTILE_SITE_KEY) || "").trim();
+    const tsSecretKey = String((env && env.TURNSTILE_SECRET_KEY) || "").trim();
     return json(
       {
         ok: true,
@@ -300,6 +351,10 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
         },
         categories,
         referral,
+        turnstile: {
+          enabled: Boolean(tsSiteKey && tsSecretKey),
+          siteKey: tsSiteKey,
+        },
       },
       200,
       cors
@@ -308,6 +363,14 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
 
   // 2. POST /api/public/applications (3-way intake: partner / tool_trial / team_career)
   if (path === "/api/public/applications" && method === "POST") {
+    const rl = await checkPublicIpRateLimit(env.DB, request, "pub_app", 25, 600, env && env.PUBLIC_RL_APP_MAX);
+    if (!rl.ok) {
+      return json(
+        { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: "请求过于频繁，请稍后再试" },
+        429,
+        { ...cors, "Retry-After": String(rl.retryAfterSec) }
+      );
+    }
     const body = await parseJsonBody(request, 65536);
     const appType = String(body.app_type || "").trim();
     const partnerMode = String(body.partner_mode || "").trim();
@@ -369,7 +432,7 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
     // ENG04 Step 2: Verify Turnstile only for genuinely new submissions
     const tsCheck = await verifyTurnstileIfConfigured(request, env, body.turnstile_token);
     if (!tsCheck.ok) {
-      return json({ ok: false, code: tsCheck.code, error: tsCheck.error }, 403, cors);
+      return json({ ok: false, code: tsCheck.code, error: tsCheck.error }, tsCheck.status || 403, cors);
     }
 
     const lease = await acquirePublicIdemLease(env.DB, "public_application", idemKey, reqHash, Boolean(preCheck.expiredInProgress));
@@ -455,6 +518,14 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
 
   // 3. POST /api/public/applications/status (ENG04 constant-time non-enumerable lookup)
   if (path === "/api/public/applications/status" && method === "POST") {
+    const rl = await checkPublicIpRateLimit(env.DB, request, "pub_app_status", 20, 600, env && env.PUBLIC_RL_STATUS_MAX);
+    if (!rl.ok) {
+      return json(
+        { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: "查询过于频繁，请稍后再试" },
+        429,
+        { ...cors, "Retry-After": String(rl.retryAfterSec) }
+      );
+    }
     const body = await parseJsonBody(request, 8192);
     const applicationNo = String(body.application_no || "").trim();
     const lookupSecret = String(body.lookup_secret || "").trim();
@@ -496,6 +567,14 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
 
   // 4. POST /api/public/rfq (UX01 minimal buyer RFQ + REV06 pending ref touchpoint)
   if (path === "/api/public/rfq" && method === "POST") {
+    const rl = await checkPublicIpRateLimit(env.DB, request, "pub_rfq", 20, 600, env && env.PUBLIC_RL_RFQ_MAX);
+    if (!rl.ok) {
+      return json(
+        { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: "询盘提交过于频繁，请稍后再试" },
+        429,
+        { ...cors, "Retry-After": String(rl.retryAfterSec) }
+      );
+    }
     const body = await parseJsonBody(request, 65536);
     const demandSummary = String(body.demandSummary || body.demand_summary || "").trim();
     const countryEn = String(body.country_en || body.country || "").trim();
@@ -560,7 +639,7 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
 
     const tsCheck = await verifyTurnstileIfConfigured(request, env, body.turnstile_token);
     if (!tsCheck.ok) {
-      return json({ ok: false, code: tsCheck.code, error: tsCheck.error }, 403, cors);
+      return json({ ok: false, code: tsCheck.code, error: tsCheck.error }, tsCheck.status || 403, cors);
     }
 
     const lease = await acquirePublicIdemLease(env.DB, "public_rfq", idemKey, reqHash, Boolean(preCheck.expiredInProgress));
@@ -778,6 +857,14 @@ export async function handlePublicIntakeRoutes(request, env, cors, url) {
     const BOT_SCANNER_RE = /(?:Proofpoint|Mimecast|Barracuda|SafeLinks|Microsoft\s+Office|Outlook-iOS-Android|MailScanner|SpamAssassin|Googlebot|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|curl\/|Wget\/|python-requests|Scrapy|Go-http-client|Java\/|AHC\/|Apache-HttpClient)/i;
     if (BOT_SCANNER_RE.test(ua)) {
       return json({ ok: true, ignored: true, reason: "bot_or_mail_scanner" }, 202, cors);
+    }
+    const rl = await checkPublicIpRateLimit(env.DB, request, "pub_visit", 60, 600, env && env.PUBLIC_RL_VISIT_MAX);
+    if (!rl.ok) {
+      return json(
+        { ok: false, code: "RATE_LIMITED", retryAfterSec: rl.retryAfterSec, error: "访问打点过于频繁，请稍后再试" },
+        429,
+        { ...cors, "Retry-After": String(rl.retryAfterSec) }
+      );
     }
 
     const body = await parseJsonBody(request, 8192);

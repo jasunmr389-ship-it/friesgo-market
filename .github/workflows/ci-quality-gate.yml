@@ -24,6 +24,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: ci-quality-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   quality-gate:
     name: Unit, API Security, R01-R07, E2E Chrome & Policy Freshness Gate

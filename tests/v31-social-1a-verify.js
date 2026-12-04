@@ -895,7 +895,13 @@ async function main() {
     assert.equal(bak.status, 200, `Export backup failed: ${JSON.stringify(bak.data)}`);
     assert.equal(bak.data.schemaVersion, 5);
     assert.equal(bak.data.backupVersion, "v3.1-social-1a-backup-5");
-    assert.ok(Array.isArray(bak.data.tables.competitor_watchlists) && bak.data.tables.competitor_watchlists.length >= 2);
+    assert.ok(
+      Array.isArray(bak.data.tables.competitor_watchlists) &&
+        bak.data.tables.competitor_watchlists.length >= 1 &&
+        bak.data.tables.competitor_watchlists.some((w) => w.id === mainWlId) &&
+        !bak.data.tables.competitor_watchlists.some((w) => w.id === orgBWlId),
+      "Main-org backup must include main watchlist and exclude other org watchlists"
+    );
     assert.ok(Array.isArray(bak.data.tables.signal_import_batches) && bak.data.tables.signal_import_batches.length >= 2);
     const bakSig = bak.data.tables.demand_signals.find((s) => s.id === sigValvesId);
     assert.equal(bakSig.watchlist_id, mainWlId);

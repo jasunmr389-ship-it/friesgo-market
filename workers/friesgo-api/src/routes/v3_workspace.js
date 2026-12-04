@@ -1066,6 +1066,12 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
   const compOptOutMatch = path.match(/^\/api\/v3\/companies\/([^/]+)\/opt-out$/);
   if (compOptOutMatch && method === "POST") {
     const companyId = decodeURIComponent(compOptOutMatch[1]);
+    if (isPartnerRole(ctx)) {
+      const canOpt = await canPartnerAccessEntity(env.DB, ctx, auth.actor.id, "company", companyId);
+      if (!canOpt) {
+        return json({ ok: false, code: "FORBIDDEN_COMPANY_OPT_OUT", error: "无权对非本人归属或未分派客户执行退订阻断" }, 403, cors);
+      }
+    }
     const body = await parseJsonBody(request, 8192);
     const reqLevel = body.level === "marketing_blocked" ? "marketing_blocked" : "all_blocked";
     const row = await env.DB
@@ -1582,6 +1588,9 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
   // 6. Social Demand Discovery Tasks & Timestamped Effort/Spend Ledger (ACQ01-03 / N02 / N03)
   // =========================================================================
   if (path === "/api/v3/acq/tasks" && method === "GET") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_DISCOVERY_TASK", error: "合作方角色无权查看内部拓客任务与投放花费账本" }, 403, cors);
+    }
     const [res, effRes] = await Promise.all([
       env.DB.prepare("SELECT * FROM discovery_tasks WHERE org_id = ? ORDER BY updated_at DESC LIMIT 100").bind(ctx.orgId).all(),
       env.DB.prepare("SELECT * FROM discovery_task_efforts WHERE org_id = ? ORDER BY occurred_at ASC, created_at ASC").bind(ctx.orgId).all(),
@@ -1747,6 +1756,9 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
   // N03 / I01: Dedicated timestamped effort/spend ledger routes per discovery task (CAS concurrency protected)
   const taskEffortsMatch = path.match(/^\/api\/v3\/acq\/tasks\/([^/]+)\/efforts$/);
   if (taskEffortsMatch && method === "GET") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_DISCOVERY_TASK", error: "合作方角色无权查看内部任务投入明细" }, 403, cors);
+    }
     const taskId = decodeURIComponent(taskEffortsMatch[1]);
     const task = await env.DB.prepare("SELECT * FROM discovery_tasks WHERE id = ? AND org_id = ?").bind(taskId, ctx.orgId).first();
     if (!task) return json({ ok: false, code: "TASK_NOT_FOUND", error: "发现任务不存在" }, 404, cors);
@@ -2495,18 +2507,29 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
     });
 
     // Advisory read-only duplicate & opt-out preview strictly scoped to ctx.orgId (ZERO writes!)
+    // Security: Partner roles must NOT query org-wide demand_signals or company_contacts (prevents email/phone opt-out oracle).
+    const partnerMaskedPaste = isPartnerRole(ctx);
     const hasV5 = await hasV5SocialSchema(env.DB);
     const existingFpSet = new Set();
     const optOutContactSet = new Set();
     if (parsed.candidates.length) {
-      const sigRowsRes = await env.DB
-        .prepare(
-          hasV5
-            ? "SELECT id, content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND (source_platform = ? OR opt_out_locked = 1) LIMIT 2000"
-            : "SELECT id, '' AS content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND opt_out_locked = 1 LIMIT 2000"
-        )
-        .bind(...(hasV5 ? [ctx.orgId, sourcePlatform] : [ctx.orgId]))
-        .all();
+      const sigRowsRes = partnerMaskedPaste
+        ? await env.DB
+            .prepare(
+              hasV5
+                ? "SELECT id, content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND created_by = ? AND (source_platform = ? OR opt_out_locked = 1) LIMIT 500"
+                : "SELECT id, '' AS content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND created_by = ? AND opt_out_locked = 1 LIMIT 500"
+            )
+            .bind(...(hasV5 ? [ctx.orgId, auth.actor.id, sourcePlatform] : [ctx.orgId, auth.actor.id]))
+            .all()
+        : await env.DB
+            .prepare(
+              hasV5
+                ? "SELECT id, content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND (source_platform = ? OR opt_out_locked = 1) LIMIT 2000"
+                : "SELECT id, '' AS content_fingerprint, contact_channel, opt_out_locked FROM demand_signals WHERE org_id = ? AND opt_out_locked = 1 LIMIT 2000"
+            )
+            .bind(...(hasV5 ? [ctx.orgId, sourcePlatform] : [ctx.orgId]))
+            .all();
       for (const r of sigRowsRes.results || []) {
         if (r.content_fingerprint) existingFpSet.add(r.content_fingerprint);
         if (Number(r.opt_out_locked || 0) === 1 && r.contact_channel) {
@@ -2514,19 +2537,21 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
           if (ck) optOutContactSet.add(ck);
         }
       }
-      const blkContacts = await env.DB
-        .prepare(
-          `SELECT cc.email, cc.phone_e164
-           FROM company_contacts cc
-           JOIN companies c ON c.id = cc.company_id
-           WHERE c.org_id = ? AND (c.opt_out_status != 'none' OR c.compliance_status = 'blocked' OR cc.opt_out_flag = 1)
-           LIMIT 2000`
-        )
-        .bind(ctx.orgId)
-        .all();
-      for (const c of blkContacts.results || []) {
-        if (c.email) optOutContactSet.add(normalizeContactKey(c.email));
-        if (c.phone_e164) optOutContactSet.add(normalizeContactKey(c.phone_e164));
+      if (!partnerMaskedPaste) {
+        const blkContacts = await env.DB
+          .prepare(
+            `SELECT cc.email, cc.phone_e164
+             FROM company_contacts cc
+             JOIN companies c ON c.id = cc.company_id
+             WHERE c.org_id = ? AND (c.opt_out_status != 'none' OR c.compliance_status = 'blocked' OR cc.opt_out_flag = 1)
+             LIMIT 2000`
+          )
+          .bind(ctx.orgId)
+          .all();
+        for (const c of blkContacts.results || []) {
+          if (c.email) optOutContactSet.add(normalizeContactKey(c.email));
+          if (c.phone_e164) optOutContactSet.add(normalizeContactKey(c.phone_e164));
+        }
       }
     }
 
@@ -4659,10 +4684,24 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
   // 10. Lightweight Projects & Multi-Company Buyer Roles (UX03 + REV01 cross-org guard)
   // =========================================================================
   if (path === "/api/v3/projects" && method === "GET") {
-    const res = await env.DB
-      .prepare("SELECT * FROM projects WHERE org_id = ? ORDER BY updated_at DESC LIMIT 100")
-      .bind(ctx.orgId)
-      .all();
+    const res = isPartnerRole(ctx)
+      ? await env.DB
+          .prepare(
+            `SELECT * FROM projects
+             WHERE org_id = ?
+               AND (created_by = ? OR primary_owner_id = ? OR id IN (
+                 SELECT project_id FROM lead_assignments
+                 WHERE org_id = ? AND primary_assignee_id = ? AND assignment_status IN ('pending_accept','accepted') AND project_id != ''
+               ))
+             ORDER BY updated_at DESC LIMIT 100`
+          )
+          .bind(ctx.orgId, auth.actor.id, auth.actor.id, ctx.orgId, auth.actor.id)
+          .all()
+      : await env.DB
+          .prepare("SELECT * FROM projects WHERE org_id = ? ORDER BY updated_at DESC LIMIT 100")
+          .bind(ctx.orgId)
+          .all();
+    const projIds = new Set((res.results || []).map((pr) => pr.id));
     const partsRes = await env.DB
       .prepare(
         `SELECT pp.*, c.canonical_name AS company_name
@@ -4674,6 +4713,7 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
       .all();
     const partsByProj = new Map();
     for (const p of partsRes.results || []) {
+      if (!projIds.has(p.project_id)) continue;
       if (!partsByProj.has(p.project_id)) partsByProj.set(p.project_id, []);
       partsByProj.get(p.project_id).push(p);
     }
@@ -4688,6 +4728,9 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
   }
 
   if (path === "/api/v3/projects" && method === "POST") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_PARTNER_PROJECT", error: "合作方角色无权创建内部项目空间" }, 403, cors);
+    }
     const body = await parseJsonBody(request, 16384);
     const title = String(body.title || "").trim();
     if (!title) return json({ ok: false, code: "PROJECT_TITLE_REQUIRED", error: "请填写项目名称" }, 400, cors);
@@ -4720,6 +4763,9 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
 
   const projPartMatch = path.match(/^\/api\/v3\/projects\/([^/]+)\/participants$/);
   if (projPartMatch && method === "POST") {
+    if (isPartnerRole(ctx)) {
+      return json({ ok: false, code: "FORBIDDEN_PARTNER_PROJECT", error: "合作方角色无权关联或查看项目其他企业角色" }, 403, cors);
+    }
     const projectId = decodeURIComponent(projPartMatch[1]);
     const body = await parseJsonBody(request, 8192);
     const companyId = String(body.company_id || "").trim();
@@ -5577,6 +5623,12 @@ export async function handleV3WorkspaceRoutes(request, env, cors, url) {
       }
       if (!companyId && inq.company_id) companyId = inq.company_id;
       if (!projectId && inq.project_id) projectId = inq.project_id;
+    }
+    if (partnerMasked && companyId && !(await canPartnerAccessEntity(env.DB, ctx, auth.actor.id, "company", companyId))) {
+      return json({ ok: false, code: "COMPANY_NOT_FOUND", error: "关联企业不存在或无权访问" }, 404, cors);
+    }
+    if (partnerMasked && projectId && !(await canPartnerAccessEntity(env.DB, ctx, auth.actor.id, "project", projectId))) {
+      return json({ ok: false, code: "PROJECT_NOT_FOUND", error: "关联项目不存在或无权访问" }, 404, cors);
     }
 
     const assigneeId = String(body.assignee_id || "").trim();

@@ -280,13 +280,17 @@
       + '    <input id="v6CardCompany" type="text" placeholder="公司英文署名（如 FriesGo Global）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
       + '    <input id="v6CardWa" type="text" placeholder="你的 WhatsApp（如 +86 138 xxxx xxxx）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
       + '    <select id="v6CardWebmail" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '      <option value="gmail">🌐 Gmail 网页版（推荐）</option>'
+      + '      <option value="copy_only">📋 仅一键复制（默认 · 不跳转网页邮箱）</option>'
+      + '      <option value="qqmail">🇨🇳 QQ 邮箱 (mail.qq.com · 自动复制正文)</option>'
+      + '      <option value="qqexmail">🇨🇳 腾讯企业邮 (自动复制正文)</option>'
+      + '      <option value="netease163">🇨🇳 网易 163 邮箱 (mail.163.com · 自动复制)</option>'
+      + '      <option value="netease">🇨🇳 网易企业邮 (自动复制正文)</option>'
+      + '      <option value="alimail">🇨🇳 阿里企业邮 (自动复制正文)</option>'
+      + '      <option value="gmail">🌐 Gmail 网页版</option>'
       + '      <option value="outlook">🌐 Outlook 网页版</option>'
       + '      <option value="office365">🌐 Office 365 企业邮</option>'
       + '      <option value="zoho">🌐 Zoho Mail 网页版</option>'
       + '      <option value="yahoo">🌐 Yahoo Mail 网页版</option>'
-      + '      <option value="qqexmail">🌐 腾讯企业邮（自动复制正文）</option>'
-      + '      <option value="netease">🌐 网易企业邮（自动复制正文）</option>'
       + '    </select>'
       + '  </div>'
       + '  <div class="pills" style="margin-top:8px;align-items:center">'
@@ -390,7 +394,7 @@
     if (cName) cName.value = initCard.name || "";
     if (cCo) cCo.value = initCard.company || "";
     if (cWa) cWa.value = initCard.whatsapp || "";
-    if (cWm) cWm.value = initCard.webmailProvider || "gmail";
+    if (cWm) cWm.value = initCard.webmailProvider || "copy_only";
 
     var btnSaveCard = document.getElementById("btnV6SaveSenderCard");
     if (btnSaveCard) {
