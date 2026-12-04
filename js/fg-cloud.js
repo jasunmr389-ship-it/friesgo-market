@@ -559,6 +559,7 @@
     if (p.pool_stage && p.pool_stage !== "all") qs.set("pool_stage", p.pool_stage);
     if (p.bucket) qs.set("bucket", p.bucket);
     if (p.contact_status && p.contact_status !== "all") qs.set("contact_status", p.contact_status);
+    if (p.buyer_type && p.buyer_type !== "all") qs.set("buyer_type", p.buyer_type);
     if (p.tier_grade && p.tier_grade !== "all") qs.set("tier_grade", p.tier_grade);
     if (p.peer_class && p.peer_class !== "all") qs.set("peer_class", p.peer_class);
     if (p.source_channel && p.source_channel !== "all") qs.set("source_channel", p.source_channel);
@@ -572,6 +573,10 @@
 
   function triageCompany(companyId, payload) {
     return apiFetch("/api/companies/" + encodeURIComponent(companyId) + "/triage", { method: "POST", body: payload || {} });
+  }
+
+  function requestCompanyProfile(companyId) {
+    return apiFetch("/api/companies/" + encodeURIComponent(companyId) + "/request-profile", { method: "POST", body: {} });
   }
 
   function syncUnifiedSources(payload) {
@@ -1212,6 +1217,7 @@
     createCompany: createCompany,
     updateCompany: updateCompany,
     triageCompany: triageCompany,
+    requestCompanyProfile: requestCompanyProfile,
     syncUnifiedSources: syncUnifiedSources,
     addCompanyContact: addCompanyContact,
     dedupeBatch: dedupeBatch,

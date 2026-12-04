@@ -367,7 +367,7 @@ print("PY_V6_GATES_OK")
   const cronToml = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/wrangler.example.toml"), "utf8");
   assert.ok(Buffer.byteLength(indexHtml, "utf8") < 320 * 1024, "index.html must stay < 320 KB");
   assert.ok(!/href=["']mailto:/i.test(indexHtml), "index.html must contain zero mailto: hrefs");
-  assert.ok(swJs.includes("friesgo-shell-v6.1.0") && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6.x modules");
+  assert.ok(swJs.includes("friesgo-shell-v6.") && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6.x modules");
   assert.ok(swJs.includes("isLiveData") && swJs.includes("Network-First"), "sw.js must use Network-First for /data/* live feeds");
   assert.ok(fgAutoSocialJs.includes("telegram") && fgAutoSocialJs.includes("linkedin"), "fg-auto-social.js must expose Telegram & LinkedIn filters");
   assert.ok(fgV6HubJs.includes("social_telegram") && fgV6HubJs.includes("social_linkedin") && fgV6HubJs.includes("social_kept_hot_inbox"), "fg-v6-crm-hub.js must expose Telegram/LinkedIn filters & hot-inbox feedback");
@@ -765,7 +765,178 @@ finally:
   assert.equal(blockedCompany, undefined, "Leads flagged noise_peer must NOT sync into companies");
   console.log("  PASS V6.4-1..2: HR/COVNA/self-promo/URL precision filters & CRM noise_% sync guard verified");
 
-  console.log("\n✅ ALL V6.0 + V6.1 + V6.2 + V6.3 + V6.4 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
+  // V6.5-1: Chinese company meta mapping & non-industrial intel skip on sync-sources
+  const kzComp = raw.prepare("SELECT id, industry_type, buyer_type, product_summary FROM companies WHERE id = ?").get(kzRow.id);
+  assert.notEqual(kzComp.industry_type, "中亚", "sync-sources must map real Chinese industry instead of region");
+  assert.ok(/[\u4e00-\u9fff]/.test(kzComp.buyer_type) && /[\u4e00-\u9fff]/.test(kzComp.product_summary), "sync-sources must populate Chinese buyer_type and product_summary");
+
+  raw.prepare(
+    `INSERT INTO intel_buyers (buyer_key, buyer_name, buyer_role, country_en, country_cn, region, has_contact, product_tags, project_count, award_count, design_count, latest_project_uid, latest_project_date, latest_project_title, latest_amount, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, 0, 0, ?, ?, ?, '', ?, ?)`
+  ).run("bk_media_v65", "BeIN Media", "epc_news", "Turkey (Türkiye)", "土耳其", "欧亚", "infra", "it_m1", "2026-12-03", "土耳其超级联赛转播权招标项目", now, now);
+  raw.prepare(
+    `INSERT INTO intel_buyers (buyer_key, buyer_name, buyer_role, country_en, country_cn, region, has_contact, product_tags, project_count, award_count, design_count, latest_project_uid, latest_project_date, latest_project_title, latest_amount, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, 0, 0, ?, ?, ?, '', ?, ?)`
+  ).run("bk_bank_v65", "Banobras", "epc_news", "Mexico", "墨西哥", "拉美", "infra", "it_b1", "2026-12-03", "Mexico Development Bank Corridor Schedule", now, now);
+
+  const syncV65 = await callApi(worker, env, "POST", "/api/companies/sync-sources", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+    body: { include_intel: true, include_social: false },
+  });
+  assert.equal(syncV65.data.synced.intel_inserted, 0, "Non-industrial BeIN Media / Banobras must be skipped during sync-sources");
+
+  // V6.5-2: Profile queue -> safe dd_json merge -> buyer_type filter -> request-profile -> soft_delete_non_target
+  const nonTargetCreate = await callApi(worker, env, "POST", "/api/companies", {
+    token: adminTok,
+    body: { canonical_name: "Dummy Football TV Ltd", country_en: "Turkey (Türkiye)", pool_stage: "raw_pending", source_channel: "manual" },
+  });
+  assert.equal(nonTargetCreate.status, 201);
+  const nonTargetId = nonTargetCreate.data.company.id;
+
+  const qRes = await callApi(worker, env, "GET", "/api/internal/companies/profile-queue?limit=20", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+  });
+  assert.equal(qRes.status, 200);
+  assert.ok(qRes.data.items.some((x) => x.id === kzRow.id) && qRes.data.items.some((x) => x.id === nonTargetId));
+
+  raw.prepare("UPDATE companies SET dd_json = ? WHERE id = ?").run(JSON.stringify({ verdict: "approved", manualFlag: true }), kzRow.id);
+
+  const apRes = await callApi(worker, env, "POST", "/api/internal/companies/profile-apply", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+    body: {
+      soft_delete_non_target: true,
+      updates: [
+        {
+          id: kzRow.id,
+          industry_type: "暖通与区域供冷",
+          buyer_type: "EPC总包商",
+          product_summary: "工业阀门 · 平衡阀 · BTP换热站",
+          city: "Astana",
+          website: "https://kazteplo.kz",
+          is_target_buyer: true,
+          contacts: [{ email: "sales@kazteplo.kz", email_verify_level: "mx_ok", role: "官网公开联系", whatsapp_ok: false }],
+          profile: {
+            profile_v: 1,
+            summary_zh: "TOO KazTeploSkid 位于哈萨克斯坦阿斯塔纳，专注区域供热与BTP换热站EPC总包。",
+            buyer_type_code: "epc_contractor",
+            buyer_type_zh: "EPC总包商",
+            industry_zh: "暖通与区域供冷",
+            products_zh: "工业阀门 · 平衡阀 · BTP换热站",
+            fit_reason_zh: "近期中标420万美元供热改造项目，急需DN150/PN16平衡阀与闸阀。",
+            pitch_angle_zh: "围绕阿斯塔纳BTP项目切入，提供DN50-DN300现货规格书与FOB报价。",
+            scale_hint_zh: "哈国大型供热总包",
+            source_urls: ["https://kazteplo.kz/about"],
+          },
+        },
+        {
+          id: nonTargetId,
+          industry_type: "体育媒体转播",
+          buyer_type: "非目标主体",
+          product_summary: "非工业主体",
+          is_target_buyer: false,
+          profile: {
+            profile_v: 1,
+            summary_zh: "纯体育赛事转播媒体公司，无工业阀门/管道采购需求。",
+            buyer_type_code: "non_target",
+            buyer_type_zh: "非目标主体",
+            industry_zh: "体育媒体转播",
+            is_target_buyer: false,
+            reject_reason_zh: "纯媒体转播公司",
+          },
+        },
+      ],
+    },
+  });
+  assert.equal(apRes.status, 200);
+  assert.equal(apRes.data.updated, 2);
+  assert.equal(apRes.data.contacts_added, 1);
+  assert.equal(apRes.data.soft_deleted, 1);
+
+  const filteredList = await callApi(worker, env, "GET", "/api/companies?buyer_type=epc_contractor", { token: adminTok });
+  assert.equal(filteredList.status, 200);
+  const kzListed = filteredList.data.items.find((x) => x.id === kzRow.id);
+  assert.ok(kzListed && kzListed.dd_profile && kzListed.dd_profile.verdict === "approved", "profile-apply must preserve existing DD verdict");
+  assert.equal(kzListed.dd_profile.summary_zh.includes("阿斯塔纳"), true);
+  assert.equal(kzListed.website_domain, "kazteplo.kz");
+
+  const reqProf = await callApi(worker, env, "POST", `/api/companies/${kzRow.id}/request-profile`, { token: adminTok, body: {} });
+  assert.equal(reqProf.status, 200);
+  assert.equal(reqProf.data.queued, true);
+  const qAfterReq = await callApi(worker, env, "GET", "/api/internal/companies/profile-queue?limit=5", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+  });
+  assert.equal(qAfterReq.data.items[0].id, kzRow.id, "Requested refresh company must jump to head of queue");
+
+  // V6.5-3: Python scripts/enrich_company_profiles.py unit test (mocked Serper + Gemini + API apply)
+  const pyV65 = execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import os, json, sys
+import scripts.enrich_company_profiles as ep
+
+os.environ["OPS_SERVICE_TOKEN"] = "ops_test"
+os.environ["SERPER_API_KEY"] = "sp_test"
+os.environ["GEMINI_API_KEY"] = "gm_test"
+
+posted_payloads = []
+def fake_http(url, method="GET", headers=None, payload=None, timeout=25):
+    if "/profile-queue" in url:
+        return 200, {"total_pending": 1, "items": [{
+            "id": "cmp_py_1",
+            "canonical_name": "TAAMIR SARL",
+            "country_en": "Mauritania",
+            "city": "",
+            "website": "",
+            "website_domain": "",
+            "industry_type": "农业灌溉与水利",
+            "buyer_type": "EPC总包商",
+            "product_summary": "工业阀门 · 工业泵",
+            "note": "[商机总库自动汇入] 最新项目：毛里塔尼亚11处滴灌系统建设",
+            "existing_contacts": [],
+        }]}
+    if "google.serper.dev" in url:
+        return 200, {"organic": [{"title": "TAAMIR SARL Official", "link": "https://taamir-sarl.mr/about", "snippet": "Hydraulic & drip irrigation EPC contractor in Nouakchott"}]}
+    if "generativelanguage.googleapis.com" in url:
+        return 200, {"candidates": [{"content": {"parts": [{"text": json.dumps([{
+            "idx": 0,
+            "summary_zh": "TAAMIR SARL 总部位于毛里塔尼亚努瓦克肖特，是当地水利与农业滴灌工程EPC总包商。",
+            "buyer_type_code": "epc_contractor",
+            "buyer_type_zh": "EPC总包商",
+            "industry_zh": "农业灌溉与水利",
+            "products_zh": "HDPE管道 · 工业阀门 · 灌溉水泵",
+            "fit_reason_zh": "承建11处滴灌系统，急需PE100管材与阀门。",
+            "pitch_angle_zh": "围绕滴灌管网工程切入，推荐PE100管与蝶阀套件。",
+            "scale_hint_zh": "世行中标工程商",
+            "city": "Nouakchott",
+            "official_website": "https://taamir-sarl.mr/",
+            "is_target_buyer": True,
+            "reject_reason_zh": ""
+        }])}]}}]}
+    if "/profile-apply" in url:
+        posted_payloads.append(payload)
+        return 200, {"ok": True, "updated": 1, "contacts_added": 0, "soft_deleted": 0}
+    return 200, {}
+
+ep.http_json = fake_http
+ep.crawl_domain_contacts = lambda url, timeout=6: {"ok": False}
+sys.argv = ["enrich_company_profiles.py", "--limit", "5", "--soft-delete-non-target"]
+assert ep.main() == 0
+assert len(posted_payloads) == 1
+up = posted_payloads[0]["updates"][0]
+assert up["website"] == "https://taamir-sarl.mr/"
+assert up["profile"]["buyer_type_code"] == "epc_contractor"
+assert "努瓦克肖特" in up["profile"]["summary_zh"]
+print("PY_V65_OK")
+      `,
+    ],
+    { cwd: ROOT, encoding: "utf8" }
+  );
+  assert.ok(pyV65.includes("PY_V65_OK"));
+  console.log("  PASS V6.5-1..3: Chinese company profiling, Serper+Gemini enricher, non-target cleanup & buyer_type filter verified");
+
+  console.log("\n✅ ALL V6.0 + V6.1 + V6.2 + V6.3 + V6.4 + V6.5 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
 })().catch((err) => {
   console.error("FAIL:", err);
   process.exit(1);

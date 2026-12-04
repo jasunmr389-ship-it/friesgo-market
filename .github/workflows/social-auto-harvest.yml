@@ -73,6 +73,17 @@ jobs:
               -d '{"include_intel":true,"include_social":true}' && echo "" || echo "::warning::Unified pool sync skipped"
           fi
 
+      - name: Auto-enrich Chinese profiles for new CRM pool companies (V6.5)
+        if: success() && inputs.dry_run != true
+        env:
+          FRIESGO_API_BASE: ${{ secrets.FRIESGO_API_BASE || secrets.OPS_API_URL }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 scripts/enrich_company_profiles.py --limit 15 --soft-delete-non-target || echo "::warning::Profile enrich skipped"
+
       - name: Notify admin if social harvest failed
         if: failure()
         env:

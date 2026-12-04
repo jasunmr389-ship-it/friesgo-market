@@ -10,6 +10,7 @@
   global._fgV6CloudFilter = {
     bucket: "",
     tier_grade: "all",
+    buyer_type: "all",
     peer_class: "all",
     source_channel: "all",
     viewMode: "list",
@@ -63,6 +64,9 @@
       + '  <select id="v6CloudSourceFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">'
       + '    <option value="all">全部来源渠道</option><option value="intel_buyer">🏛️ 商机总库买家</option><option value="social_youtube">▶️ YouTube 社媒</option><option value="social_tiktok">🎵 TikTok 社媒</option><option value="social_facebook">📘 Facebook 社媒</option><option value="social_instagram">📸 Instagram 社媒</option><option value="social_reddit">💬 Reddit 社区</option><option value="social_telegram">✈️ Telegram 采购</option><option value="social_linkedin">👔 LinkedIn 动态</option><option value="manual">✍️ 手工建档</option><option value="osm">🗺️ OSM 核实转入</option>'
       + '  </select>'
+      + '  <select id="v6CloudBuyerTypeFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">'
+      + '    <option value="all">全部客户类型</option><option value="epc_contractor">🏗️ EPC总包商</option><option value="mep_subcontractor">🔧 机电/管道分包商</option><option value="utility_owner">🏛️ 市政水务/能源业主</option><option value="distributor_importer">📦 工程分销商/进口商</option><option value="industrial_end_user">🏭 工业终端工厂</option>'
+      + '  </select>'
       + '  <span id="v6SyncSummaryMsg" class="src-ok" style="font-size:11.5px">所有渠道线索经「域名+手机号后9位+公司名」自动去重汇入同一客户主库。</span>'
       + '</div>';
 
@@ -95,6 +99,13 @@
     if (srcSel) {
       srcSel.addEventListener("change", function () {
         global._fgV6CloudFilter.source_channel = srcSel.value;
+        if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
+      });
+    }
+    var btSel = document.getElementById("v6CloudBuyerTypeFilter");
+    if (btSel) {
+      btSel.addEventListener("change", function () {
+        global._fgV6CloudFilter.buyer_type = btSel.value;
         if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
       });
     }

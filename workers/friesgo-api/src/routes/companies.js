@@ -28,6 +28,76 @@ const INVALID_SYNC_NAMES = new Set([
   "global", "world", "unknown", "n/a", "none", "null", "ifc", "adb", "afdb", "idb", "ebrd", "world bank",
   "china", "中企", "中国", "我国", "外媒", "快讯", "要闻", "政府", "国家", "业主", "采购方", "未提及",
 ]);
+const NON_INDUSTRIAL_INTEL_RE =
+  /(?:\bbein\s*media\b|broadcast(?:ing)?|转播权|超级联赛|football\s+league|\bbanobras\b|\bdevelopment\s+bank\b|\bcentral\s+bank\b|\bministry\s+of\s+finance\b|financial\s+inclusion|digitalization\s+kit|运输设备|passenger\s+vehicle|car\s+production|\bcfao\s+mobility\b)/i;
+const INDUSTRIAL_OVERRIDE_RE =
+  /\b(?:valve|pipe|hdpe|pe100|flange|pump|slurry|solar|photovoltaic|pv|chiller|hvac|district\s+cooling|boiler|xps|switchgear|substation|cable|irrigation)\b|阀门|管道|泵|光伏|暖通|供水|灌溉|电缆/i;
+const BUYER_ROLE_ZH_MAP = {
+  awarded_contractor: "EPC总包商",
+  epc_contractor: "EPC总包商",
+  epc_news: "EPC工程商",
+  project_owner: "市政/能源业主",
+  social_buyer: "社媒询价买家",
+  mep_subcontractor: "机电/管道分包商",
+  distributor_importer: "工程分销商/进口商",
+  industrial_end_user: "工业终端工厂",
+};
+const PROD_TAG_ZH_MAP = {
+  valve: "工业阀门",
+  valve_pipe: "工业阀门 · HDPE管道",
+  pump: "工业泵",
+  pump_hydraulic: "工业泵 · 液压设备",
+  pipe: "HDPE/工业管道",
+  cable: "电力电缆",
+  cable_power: "电力电缆 · 配电开关",
+  power: "光伏/电力设备",
+  solar_gen: "光伏与发电机组",
+  steel: "钢结构/紧固件",
+  steel_fastener: "钢结构 · 高强紧固件",
+  infra: "市政基建工程",
+  agri: "农业灌溉水利",
+  heating: "供热换热/暖通设备",
+  heating_boiler: "工业锅炉与换热",
+  water_cold: "水处理与制冷",
+  building_materials: "XPS保温/工程建材",
+  mining_wear: "矿山耐磨浆体设备",
+  machinery_agri: "工程及农用机械",
+  automation_air: "空压与自动化设备",
+  construction_hardware: "建筑五金与起重",
+};
+
+function isOpsServiceAuthorized(request, env) {
+  const opsHeader = String(request.headers.get("X-OPS-Service-Token") || "").trim();
+  const expectedOps = String((env && env.OPS_SERVICE_TOKEN) || "").trim();
+  return Boolean(opsHeader && expectedOps && timingSafeEqualStr(opsHeader, expectedOps));
+}
+
+function inferChineseCompanyMeta(name, buyerRole, productTags, projectTitle) {
+  const text = `${name || ""} ${productTags || ""} ${projectTitle || ""}`;
+  const rawRole = String(buyerRole || "").trim();
+  const buyerTypeZh = BUYER_ROLE_ZH_MAP[rawRole] || (/[\u4e00-\u9fff]/.test(rawRole) ? rawRole : "工业采购商");
+  let industryZh = "综合工业工程";
+  if (/irrigation|滴灌|灌溉|农业|agri/i.test(text)) industryZh = "农业灌溉与水利";
+  else if (/water|supply|sewer|drainage|desalination|供水|排水|水务|水厂/i.test(text)) industryZh = "市政供水与排水工程";
+  else if (/solar|pv|photovoltaic|power|substation|光伏|电站|电力|电网/i.test(text)) industryZh = "光伏与电力能源";
+  else if (/hvac|district\s*cooling|heating|btp|itp|boiler|供冷|供热|暖通|制冷/i.test(text)) industryZh = "暖通与区域供冷供热";
+  else if (/mining|slurry|smelter|oil|gas|lng|refiner|矿山|矿业|石化|油气/i.test(text)) industryZh = "工业流体与矿业";
+  else if (/rail|metro|highway|bridge|port|building|铁路|公路|基建|建筑/i.test(text)) industryZh = "市政交通与基建";
+
+  const tags = String(productTags || "")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  const zhProds = [];
+  for (const t of tags) {
+    const mapped = PROD_TAG_ZH_MAP[t] || t;
+    for (const part of mapped.split(" · ")) {
+      if (part && !zhProds.includes(part)) zhProds.push(part);
+    }
+  }
+  const productSummaryZh = zhProds.slice(0, 5).join(" · ") || "工业流体与工程设备";
+  return { buyerTypeZh, industryZh, productSummaryZh };
+}
 
 export function extractPhoneLast9(raw) {
   const d = normalizePhoneDigits(raw || "");
@@ -507,6 +577,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     const country = String(url.searchParams.get("country") || "").trim();
     const poolStage = String(url.searchParams.get("pool_stage") || "").trim();
     const contactStatus = String(url.searchParams.get("contact_status") || "").trim();
+    const buyerTypeFilter = String(url.searchParams.get("buyer_type") || "").trim().toLowerCase();
     const tierGrade = String(url.searchParams.get("tier_grade") || "").trim().toUpperCase();
     const peerClass = String(url.searchParams.get("peer_class") || "").trim().toLowerCase();
     const sourceChannel = String(url.searchParams.get("source_channel") || "").trim().toLowerCase();
@@ -535,6 +606,16 @@ export async function handleCompanyRoutes(request, env, cors, url) {
     if (contactStatus && contactStatus !== "all") {
       where.push("c.derived_contact_status = ?");
       binds.push(contactStatus);
+    }
+    if (buyerTypeFilter && buyerTypeFilter !== "all") {
+      if (buyerTypeFilter === "non_target") {
+        where.push("c.dd_json LIKE ?");
+        binds.push('%"is_target_buyer":false%');
+      } else {
+        const mappedLabel = BUYER_ROLE_ZH_MAP[buyerTypeFilter] || buyerTypeFilter;
+        where.push("(lower(c.buyer_type) = ? OR c.buyer_type = ? OR c.dd_json LIKE ?)");
+        binds.push(buyerTypeFilter, mappedLabel, `%"buyer_type_code":"${buyerTypeFilter}"%`);
+      }
     }
     if (hasMeta) {
       if (["S", "A", "B", "C"].includes(tierGrade)) {
@@ -574,9 +655,11 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       binds.push(auth.actor.id, auth.actor.id, auth.actor.id);
     }
     if (q) {
-      where.push("(lower(c.canonical_name) LIKE ? OR lower(c.city) LIKE ? OR lower(c.website_domain) LIKE ? OR lower(c.product_summary) LIKE ?)");
+      where.push(
+        "(lower(c.canonical_name) LIKE ? OR lower(c.city) LIKE ? OR lower(c.website_domain) LIKE ? OR lower(c.product_summary) LIKE ? OR lower(c.industry_type) LIKE ? OR lower(c.buyer_type) LIKE ? OR lower(c.note) LIKE ? OR lower(c.dd_json) LIKE ?)"
+      );
       const like = `%${q}%`;
-      binds.push(like, like, like, like);
+      binds.push(like, like, like, like, like, like, like, like);
     }
 
     const metaJoinSql = hasMeta ? "LEFT JOIN company_pool_meta pm ON pm.company_id = c.id" : "";
@@ -694,6 +777,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         cadence_step: r.cadence_step,
         cadence_label: r.cadence_label,
         note: r.note,
+        dd_profile: safeJsonParse(r.dd_json, {}),
         derived_contact_status: effectiveStatus,
         last_event_summary: safeJsonParse(r.last_event_summary_json, {}),
         primary_contact: ct
@@ -1027,6 +1111,12 @@ export async function handleCompanyRoutes(request, env, cors, url) {
           intelSkipped++;
           continue;
         }
+        const rawIntelText = `${name} ${b.latest_project_title || ""} ${b.product_tags || ""}`;
+        if (NON_INDUSTRIAL_INTEL_RE.test(rawIntelText) && !INDUSTRIAL_OVERRIDE_RE.test(rawIntelText)) {
+          intelSkipped++;
+          continue;
+        }
+        const metaZh = inferChineseCompanyMeta(name, b.buyer_role, b.product_tags, b.latest_project_title);
         const country = String(b.country_en || "Global").trim() || "Global";
         const normName = normalizeCompanyName(name);
         const email = String(b.contact_email || "").trim().toLowerCase();
@@ -1084,9 +1174,9 @@ export async function handleCompanyRoutes(request, env, cors, url) {
             country,
             corpDom ? `https://${corpDom}` : "",
             corpDom,
-            String(b.region || "").slice(0, 60),
-            String(b.buyer_role || "project_owner").slice(0, 60),
-            String(b.product_tags || "").slice(0, 160),
+            metaZh.industryZh.slice(0, 60),
+            metaZh.buyerTypeZh.slice(0, 60),
+            metaZh.productSummaryZh.slice(0, 160),
             poolStage,
             compCheck.compliance,
             noteParts.join(" · ").slice(0, 480),
@@ -1198,6 +1288,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         const compId = randomId("cmp");
         const hasCt = Boolean(email || phone || s.has_contact);
         const compCheck = assessV6Compliance(country, `${name} ${email} ${phone} ${s.comment_text || ""}`, `${website} ${s.post_url || ""}`);
+        const socialMetaZh = inferChineseCompanyMeta(name, "social_buyer", s.product_tags || s.product_category || "", s.comment_zh || s.comment_text || "");
         const grade = ["S", "A", "B", "C"].includes(String(s.intent_grade || "").toUpperCase()) ? String(s.intent_grade).toUpperCase() : "B";
         const poolStage = grade === "S" || grade === "A" || hasCt ? "verified_pool" : "raw_pending";
         const noteParts = [
@@ -1215,7 +1306,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
                compliance_status, dd_json, opt_out_status, opt_out_meta_json, stage, next_follow_date,
                cadence_step, cadence_label, note, last_event_summary_json, derived_contact_status,
                version, merged_into_id, deleted_at, created_by, updated_by, schema_version, created_at, updated_at
-             ) VALUES (?, ?, ?, '[]', ?, '', '', ?, ?, ?, 'social_buyer', ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
+             ) VALUES (?, ?, ?, '[]', ?, '', '', ?, ?, ?, ?, ?, ?, NULL, NULL, ?, '{}', 'none', '{}', '待开发', '', 0, '', ?, '{}', ?, 1, NULL, NULL, ?, ?, 1, ?, ?)`
           )
           .bind(
             compId,
@@ -1224,8 +1315,9 @@ export async function handleCompanyRoutes(request, env, cors, url) {
             country,
             website || String(s.author_profile_url || s.post_url || "").slice(0, 260),
             corpDom,
-            String(s.product_category || "industrial").slice(0, 60),
-            String(s.product_tags || s.product_category || "").slice(0, 160),
+            socialMetaZh.industryZh.slice(0, 60),
+            socialMetaZh.buyerTypeZh.slice(0, 60),
+            socialMetaZh.productSummaryZh.slice(0, 160),
             poolStage,
             compCheck.compliance,
             noteParts.join(" · ").slice(0, 480),
@@ -1327,6 +1419,252 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       200,
       cors
     );
+  }
+
+  // 3b-2. V6.5 Internal Company Chinese Profile Queue & Enrichment Apply (X-OPS-Service-Token)
+  if (path === "/api/internal/companies/profile-queue" && method === "GET") {
+    if (!isOpsServiceAuthorized(request, env)) {
+      return json({ error: "Forbidden: invalid X-OPS-Service-Token" }, 403, cors);
+    }
+    const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "30", 10) || 30));
+    const force = url.searchParams.get("force") === "1";
+    const whereSql = force
+      ? "deleted_at IS NULL AND merged_into_id IS NULL"
+      : `deleted_at IS NULL AND merged_into_id IS NULL
+         AND (COALESCE(dd_json, '') IN ('', '{}') OR dd_json NOT LIKE '%"profile_v":%' OR dd_json LIKE '%"profile_refresh_requested":true%')`;
+    const cntRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM companies WHERE ${whereSql}`).first();
+    const listRes = await env.DB
+      .prepare(
+        `SELECT id, canonical_name, country_en, city, website, website_domain, industry_type, buyer_type, product_summary, note, pool_stage, dd_json
+         FROM companies
+         WHERE ${whereSql}
+         ORDER BY CASE WHEN dd_json LIKE '%"profile_refresh_requested":true%' THEN 0 ELSE 1 END, updated_at DESC
+         LIMIT ?`
+      )
+      .bind(limit)
+      .all();
+    const rows = listRes.results || [];
+    const ctMap = new Map();
+    if (rows.length) {
+      const ids = rows.map((r) => r.id);
+      const ph = ids.map(() => "?").join(",");
+      const ctRes = await env.DB
+        .prepare(`SELECT company_id, name, role, email, email_verify_level, phone_e164, whatsapp_ok FROM company_contacts WHERE deleted_at IS NULL AND company_id IN (${ph})`)
+        .bind(...ids)
+        .all();
+      for (const ct of ctRes.results || []) {
+        if (!ctMap.has(ct.company_id)) ctMap.set(ct.company_id, []);
+        ctMap.get(ct.company_id).push(ct);
+      }
+    }
+    return json(
+      {
+        ok: true,
+        total_pending: Number((cntRow && cntRow.cnt) || 0),
+        items: rows.map((r) => ({
+          id: r.id,
+          canonical_name: r.canonical_name,
+          country_en: r.country_en,
+          city: r.city || "",
+          website: r.website || "",
+          website_domain: r.website_domain || "",
+          industry_type: r.industry_type || "",
+          buyer_type: r.buyer_type || "",
+          product_summary: r.product_summary || "",
+          note: r.note || "",
+          pool_stage: r.pool_stage || "raw_pending",
+          existing_contacts: ctMap.get(r.id) || [],
+        })),
+      },
+      200,
+      cors
+    );
+  }
+
+  if (path === "/api/internal/companies/profile-apply" && method === "POST") {
+    if (!isOpsServiceAuthorized(request, env)) {
+      return json({ error: "Forbidden: invalid X-OPS-Service-Token" }, 403, cors);
+    }
+    const body = await parseJsonBody(request, 512 * 1024);
+    const updates = Array.isArray(body.updates) ? body.updates.slice(0, 60) : [];
+    const softDeleteNonTarget = body.soft_delete_non_target === true;
+    const now = nowIso();
+    let updated = 0;
+    let contactsAdded = 0;
+    let softDeleted = 0;
+    let skipped = 0;
+
+    for (const item of updates) {
+      if (!item || typeof item !== "object" || !item.id) {
+        skipped++;
+        continue;
+      }
+      const cid = String(item.id).trim();
+      const cur = await env.DB
+        .prepare("SELECT * FROM companies WHERE id = ? AND deleted_at IS NULL AND merged_into_id IS NULL")
+        .bind(cid)
+        .first();
+      if (!cur) {
+        skipped++;
+        continue;
+      }
+
+      const prof = item.profile && typeof item.profile === "object" ? item.profile : {};
+      const existingDd = safeJsonParse(cur.dd_json, {});
+      const mergedDd = {
+        ...(existingDd && typeof existingDd === "object" ? existingDd : {}),
+        profile_v: Number(prof.profile_v || 1),
+        summary_zh: String(prof.summary_zh || "").trim().slice(0, 500),
+        buyer_type_code: String(prof.buyer_type_code || "").trim().slice(0, 48),
+        buyer_type_zh: String(prof.buyer_type_zh || item.buyer_type || "").trim().slice(0, 60),
+        industry_zh: String(prof.industry_zh || item.industry_type || "").trim().slice(0, 60),
+        products_zh: String(prof.products_zh || item.product_summary || "").trim().slice(0, 180),
+        fit_reason_zh: String(prof.fit_reason_zh || "").trim().slice(0, 260),
+        pitch_angle_zh: String(prof.pitch_angle_zh || "").trim().slice(0, 260),
+        scale_hint_zh: String(prof.scale_hint_zh || "").trim().slice(0, 80),
+        is_target_buyer: item.is_target_buyer !== false && prof.is_target_buyer !== false,
+        reject_reason_zh: String(prof.reject_reason_zh || "").trim().slice(0, 180),
+        source_urls: Array.isArray(prof.source_urls) ? prof.source_urls.slice(0, 5) : [],
+        enriched_at: String(prof.enriched_at || now),
+        profile_refresh_requested: false,
+      };
+
+      const isTarget = mergedDd.is_target_buyer !== false;
+      let shouldSoftDelete = false;
+      if (!isTarget && softDeleteNonTarget) {
+        const [evCnt, qtCnt] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS cnt FROM contact_events WHERE company_id = ?").bind(cid).first(),
+          env.DB.prepare("SELECT COUNT(*) AS cnt FROM quote_records WHERE company_id = ?").bind(cid).first(),
+        ]);
+        if (Number((evCnt && evCnt.cnt) || 0) === 0 && Number((qtCnt && qtCnt.cnt) || 0) === 0) {
+          shouldSoftDelete = true;
+        }
+      }
+
+      const nextIndustry = String(item.industry_type || mergedDd.industry_zh || cur.industry_type || "").trim().slice(0, 60);
+      const nextBuyerType = String(item.buyer_type || mergedDd.buyer_type_zh || cur.buyer_type || "").trim().slice(0, 60);
+      const nextProdSummary = String(item.product_summary || mergedDd.products_zh || cur.product_summary || "").trim().slice(0, 160);
+      const nextCity = cur.city ? cur.city : String(item.city || "").trim().slice(0, 80);
+
+      let nextWebsite = String(cur.website || "").trim();
+      let nextDom = String(cur.website_domain || "").trim();
+      const candWeb = String(item.website || "").trim();
+      if (candWeb && (!nextWebsite || !nextDom || isPublicOrPlatformDomain(nextDom))) {
+        const candDom = extractCleanDomain(candWeb);
+        if (candDom && !isPublicOrPlatformDomain(candDom)) {
+          nextWebsite = candWeb.startsWith("http") ? candWeb.slice(0, 260) : `https://${candDom}`;
+          nextDom = candDom.slice(0, 120);
+        }
+      }
+
+      if (shouldSoftDelete) {
+        await env.DB
+          .prepare(
+            `UPDATE companies
+             SET industry_type = ?, buyer_type = ?, product_summary = ?, dd_json = ?,
+                 deleted_at = ?, updated_by = 'v65_profile_enricher', updated_at = ?, version = version + 1
+             WHERE id = ?`
+          )
+          .bind(nextIndustry, nextBuyerType, nextProdSummary, JSON.stringify(mergedDd), now, now, cid)
+          .run();
+        softDeleted++;
+        updated++;
+        continue;
+      }
+
+      await env.DB
+        .prepare(
+          `UPDATE companies
+           SET industry_type = ?, buyer_type = ?, product_summary = ?, city = ?, website = ?, website_domain = ?,
+               dd_json = ?, updated_by = 'v65_profile_enricher', updated_at = ?, version = version + 1
+           WHERE id = ?`
+        )
+        .bind(nextIndustry, nextBuyerType, nextProdSummary, nextCity, nextWebsite, nextDom, JSON.stringify(mergedDd), now, cid)
+        .run();
+
+      const newContacts = Array.isArray(item.contacts) ? item.contacts.slice(0, 5) : [];
+      if (newContacts.length) {
+        const curCts = (
+          await env.DB.prepare("SELECT email, phone_e164 FROM company_contacts WHERE company_id = ? AND deleted_at IS NULL").bind(cid).all()
+        ).results || [];
+        const seenEmails = new Set(curCts.map((x) => String(x.email || "").toLowerCase()).filter(Boolean));
+        const seenPhones = new Set(curCts.map((x) => normalizePhoneDigits(x.phone_e164 || "")).filter(Boolean));
+        for (const nc of newContacts) {
+          if (!nc || typeof nc !== "object") continue;
+          const em = String(nc.email || "").trim().toLowerCase();
+          const ph = normalizePhoneDigits(nc.phone || nc.phone_e164 || "");
+          if (!em && ph.length < 7) continue;
+          if ((em && seenEmails.has(em)) || (!em && ph && seenPhones.has(ph))) continue;
+          const vLevel = ["verified", "mx_ok", "guessed"].includes(nc.email_verify_level) ? nc.email_verify_level : "guessed";
+          await env.DB
+            .prepare(
+              `INSERT INTO company_contacts (id, company_id, name, role, email, email_verify_level, phone_e164, whatsapp_ok, source_type, verified_at, opt_out_flag, deleted_at, schema_version, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'website', ?, 0, NULL, 1, ?, ?)`
+            )
+            .bind(
+              randomId("ct"),
+              cid,
+              String(nc.name || "").trim().slice(0, 80),
+              String(nc.role || "website_public").trim().slice(0, 60),
+              em,
+              vLevel,
+              ph,
+              nc.whatsapp_ok ? 1 : 0,
+              vLevel === "mx_ok" || vLevel === "verified" ? now : null,
+              now,
+              now
+            )
+            .run();
+          if (em) seenEmails.add(em);
+          if (ph) seenPhones.add(ph);
+          contactsAdded++;
+        }
+      }
+
+      if (mergedDd.source_urls.length) {
+        await env.DB
+          .prepare(
+            `INSERT INTO source_evidences (id, company_id, field_scope, source_type, source_url, license_class, verified_by, verified_at, schema_version, created_at)
+             VALUES (?, ?, 'dd_profile', 'website', ?, 'independent', 'v65_profile_enricher', ?, 1, ?)`
+          )
+          .bind(randomId("src"), cid, String(mergedDd.source_urls[0] || nextWebsite || "").slice(0, 300), now, now)
+          .run();
+      }
+      updated++;
+    }
+
+    await writeAuditLog(
+      env.DB,
+      { id: "v65_profile_enricher", display_name: "V6.5 中文企业画像引擎", role: "super_admin" },
+      "APPLY_COMPANY_PROFILES",
+      "database",
+      "org_friesgo_main",
+      `updated=${updated}; contactsAdded=${contactsAdded}; softDeleted=${softDeleted}; skipped=${skipped}`
+    );
+    return json({ ok: true, updated, contacts_added: contactsAdded, soft_deleted: softDeleted, skipped }, 200, cors);
+  }
+
+  // User-facing: mark company for prioritized Chinese profile refresh
+  const reqProfileMatch = path.match(/^\/api\/companies\/([^/]+)\/request-profile$/);
+  if (reqProfileMatch && method === "POST") {
+    const auth = await requireLegacyMainInternal(request, env, cors);
+    if (!auth.ok) return auth.response;
+    const compId = decodeURIComponent(reqProfileMatch[1]);
+    const cur = auth.v4
+      ? await env.DB.prepare("SELECT id, dd_json FROM companies WHERE id = ? AND org_id = ? AND deleted_at IS NULL").bind(compId, auth.orgId).first()
+      : await env.DB.prepare("SELECT id, dd_json FROM companies WHERE id = ? AND deleted_at IS NULL").bind(compId).first();
+    if (!cur) return json({ error: "企业档案不存在" }, 404, cors);
+    const existingDd = safeJsonParse(cur.dd_json, {});
+    const nextDd = {
+      ...(existingDd && typeof existingDd === "object" ? existingDd : {}),
+      profile_refresh_requested: true,
+      profile_refresh_requested_at: nowIso(),
+    };
+    await env.DB
+      .prepare("UPDATE companies SET dd_json = ?, updated_by = ?, updated_at = ? WHERE id = ?")
+      .bind(JSON.stringify(nextDd), auth.actor.id, nowIso(), compId)
+      .run();
+    return json({ ok: true, id: compId, queued: true }, 200, cors);
   }
 
   // 3c. V6.0 Inline 1-Click Status / Funnel / Plan-B / Peer Triage
@@ -2051,8 +2389,9 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         ok: true,
         company: {
           ...comp,
-          aliases: safeJsonParse(comp.aliases_json, []),
+          aliases: safeJsonParse(r.aliases_json, []),
           dd: safeJsonParse(comp.dd_json, {}),
+          dd_profile: safeJsonParse(comp.dd_json, {}),
           opt_out_meta: safeJsonParse(comp.opt_out_meta_json, {}),
           last_event_summary: safeJsonParse(comp.last_event_summary_json, {}),
         },

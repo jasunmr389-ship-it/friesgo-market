@@ -1,0 +1,62 @@
+name: FriesGo Global V6.5 Enrich Company Profiles
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Max companies to profile in this run (1-100)"
+        required: false
+        default: "65"
+      force:
+        description: "Re-profile even if dd_json already has profile_v"
+        required: false
+        type: boolean
+        default: false
+      soft_delete_non_target:
+        description: "Auto soft-delete clearly non-industrial entities (zero events/quotes)"
+        required: false
+        type: boolean
+        default: true
+      dry_run:
+        description: "Dry run without writing D1"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  enrich-profiles:
+    name: Enrich Global Pool Chinese Company Profiles (Serper/Tavily + Gemini)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run V6.5 Chinese Company Profile Enricher
+        env:
+          FRIESGO_API_BASE: ${{ secrets.FRIESGO_API_BASE || secrets.OPS_API_URL }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          ARGS="--limit ${{ inputs.limit || '65' }}"
+          if [ "${{ inputs.force }}" = "true" ]; then
+            ARGS="$ARGS --force"
+          fi
+          if [ "${{ inputs.soft_delete_non_target }}" = "true" ]; then
+            ARGS="$ARGS --soft-delete-non-target"
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python3 scripts/enrich_company_profiles.py $ARGS

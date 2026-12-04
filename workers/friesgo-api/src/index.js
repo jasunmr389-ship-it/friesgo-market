@@ -65,6 +65,11 @@ export default {
       return handleEvolutionRoutes(request, env, cors, url);
     }
 
+    // Internal V6.5 Company Chinese Profiling & Enrichment routes (protected by X-OPS-Service-Token)
+    if (url.pathname.startsWith("/api/internal/companies/")) {
+      return handleCompanyRoutes(request, env, cors, url);
+    }
+
     // Public health endpoint (exposes zero secrets/private data; actively verifies DB schema & maintenance gate)
     if (url.pathname === "/api/health" && request.method === "GET") {
       const hasDb = Boolean(env && env.DB);

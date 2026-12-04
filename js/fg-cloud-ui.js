@@ -774,6 +774,7 @@
       country: (document.getElementById("cloudPoolCountry") || {}).value || "ALL",
       pool_stage: (document.getElementById("cloudPoolStage") || {}).value || "all",
       contact_status: (document.getElementById("cloudPoolStatus") || {}).value || "all",
+      buyer_type: v6Filter.buyer_type || "all",
       tier_grade: v6Filter.tier_grade || "all",
       peer_class: v6Filter.peer_class || "all",
       source_channel: v6Filter.source_channel || "all",
@@ -872,9 +873,17 @@
       var ct = c.primary_contact || {};
       var tier = pm.tier_grade || "B";
       var tierColor = tier === "S" ? "var(--danger)" : (tier === "A" ? "var(--orange)" : "var(--muted)");
-      var srcMap = { intel_buyer: "商机库", social_youtube: "YouTube", social_tiktok: "TikTok", social_facebook: "Facebook", social_instagram: "Instagram", social_reddit: "Reddit", manual: "手工", osm: "OSM" };
+      var prof = c.dd_profile || {};
+      var buyerTypeZh = prof.buyer_type_zh || c.buyer_type || "待分类客户";
+      var industryZh = prof.industry_zh || c.industry_type || "";
+      var productsZh = prof.products_zh || c.product_summary || "";
+      var summaryZh = prof.summary_zh || c.note || "暂无中文详细简介（下次自动背调周期将联网补全）。";
+      var srcMap = { intel_buyer: "商机库", social_youtube: "YouTube", social_tiktok: "TikTok", social_facebook: "Facebook", social_instagram: "Instagram", social_reddit: "Reddit", social_telegram: "Telegram", social_linkedin: "LinkedIn", manual: "手工", osm: "OSM" };
       var srcTag = pm.source_channel ? ('<span class="meta-pill" style="padding:1px 6px;font-size:11px">来源:' + esc(srcMap[pm.source_channel] || pm.source_channel) + '</span>') : '';
       var extraBadges = '<span class="meta-pill" style="padding:1px 6px;font-size:11px;font-weight:800;color:' + tierColor + '">' + esc(tier) + '级</span> '
+        + '<span class="meta-pill" style="padding:1px 6px;font-size:11px;font-weight:700;color:var(--brown)">🏷️ ' + esc(buyerTypeZh) + '</span> '
+        + (industryZh ? ('<span class="meta-pill" style="padding:1px 6px;font-size:11px">🏭 ' + esc(industryZh) + '</span> ') : '')
+        + (prof.scale_hint_zh ? ('<span class="meta-pill" style="padding:1px 6px;font-size:11px">📏 ' + esc(prof.scale_hint_zh) + '</span> ') : '')
         + '<span class="meta-pill" style="padding:1px 6px;font-size:11px">阶段:' + esc(c.stage || "待开发") + '</span> '
         + srcTag;
       if (pm.plan_b_wake_at) extraBadges += ' <span class="meta-pill" style="padding:1px 6px;font-size:11px;color:var(--med)">📌 Plan B 唤醒:' + esc(pm.plan_b_wake_at) + '</span>';
@@ -903,14 +912,23 @@
         }
       }
 
+      var webHref = c.website || (c.website_domain ? ("https://" + c.website_domain) : "");
+      var webLinkHtml = c.website_domain
+        ? ('🌐 <a target="_blank" rel="noopener noreferrer" href="' + esc(webHref) + '" style="color:var(--orange);font-weight:700">' + esc(c.website_domain) + '</a> ｜ ')
+        : '';
+
       return '<div class="ms-card" style="box-shadow:none">'
         + '<div class="ms-card-head">'
         + '  <div class="ms-card-title">' + esc(c.canonical_name) + ' <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + esc(c.country_en) + (c.city ? (' · ' + esc(c.city)) : '') + '</span> <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + esc(poolLbl) + '</span></div>'
         + '  <span class="' + stInfo.cls + '" style="font-size:11.5px">' + esc(stInfo.txt) + '</span>'
         + '</div>'
         + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0">' + extraBadges + '</div>'
+        + '<div style="margin:5px 0;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);font-size:12px;line-height:1.5;color:var(--ink)">'
+        + '  <div><b>🇨🇳 企业画像：</b>' + esc(summaryZh) + (!prof.profile_v ? ' <span class="meta-pill" style="padding:0 5px;font-size:10.5px">待自动背调</span>' : '') + '</div>'
+        + (prof.pitch_angle_zh ? ('<div style="margin-top:3px;color:var(--brown)"><b>🎯 开发抓手：</b>' + esc(prof.pitch_angle_zh) + '</div>') : '')
+        + '</div>'
         + '<div class="ms-card-meta">'
-        + '  <div>' + (c.website_domain ? ('🌐 ' + esc(c.website_domain) + ' ｜ ') : '') + (c.product_summary ? ('📦 ' + esc(c.product_summary) + ' ｜ ') : '') + (ct.email ? ('✉️ ' + esc(ct.email) + ' ｜ ') : '') + (ct.phone_e164 ? ('📱 +' + esc(ct.phone_e164) + ' ｜ ') : '') + '合规：' + esc(compLbl) + '</div>'
+        + '  <div>' + webLinkHtml + (productsZh ? ('📦 ' + esc(productsZh) + ' ｜ ') : '') + (ct.email ? ('✉️ ' + esc(ct.email) + ' ｜ ') : '') + (ct.phone_e164 ? ('📱 +' + esc(ct.phone_e164) + ' ｜ ') : '') + '合规：' + esc(compLbl) + '</div>'
         + '  <div>' + lastEv + '</div>'
         + lockLine
         + '</div>'
@@ -1006,6 +1024,7 @@
       var stInfo = STATUS_LABELS[c.derived_contact_status] || STATUS_LABELS.uncontacted;
       var compLbl = COMP_STATUS_LABELS[c.compliance_status] || c.compliance_status;
       var isBlocked = c.opt_out_status !== "none" || c.compliance_status === "blocked";
+      var ddProf = c.dd_profile || c.dd || {};
 
       var mergeTargets = (uiState.bindingCache.length ? uiState.bindingCache : uiState.items).filter(function (x) {
         return x && x.id !== c.id;
@@ -1035,6 +1054,18 @@
         + '  <button type="button" class="pill" id="btnDetailJumpPrecheck" style="min-height:26px;padding:2px 9px;font-size:11.5px">📦 逐单合规</button>'
         + (isMgrOrSuper ? '<button type="button" class="pill" id="btnDetailToggleMerge" style="min-height:26px;padding:2px 9px;font-size:11.5px">🔀 合并重复</button>' : '')
         + (isSuper && uiState.lastMergeAuditId ? '<button type="button" class="pill" id="btnDetailUndoMerge" style="min-height:26px;padding:2px 9px;font-size:11.5px">↩️ 撤销上次合并</button>' : '')
+        + '<button type="button" class="pill" id="btnDetailReqProfile" style="min-height:26px;padding:2px 9px;font-size:11.5px">✨ 标记优先刷新背调</button>'
+        + '</div>'
+
+        // V6.5 Structured Chinese Business Intelligence Panel
+        + '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);font-size:12.5px;line-height:1.55">'
+        + '  <div style="font-weight:800;color:var(--brown);margin-bottom:4px">🇨🇳 企业中文背调画像 · 客户类型：' + esc(ddProf.buyer_type_zh || c.buyer_type || "待分类") + ' ｜ 细分行业：' + esc(ddProf.industry_zh || c.industry_type || "综合工业工程") + (ddProf.scale_hint_zh ? (' ｜ 规模定位：' + esc(ddProf.scale_hint_zh)) : '') + '</div>'
+        + '  <div><b>主营与背景：</b>' + esc(ddProf.summary_zh || c.note || "暂无详细中文背调，点击右上角「✨ 标记优先刷新背调」后将在下次自动周期联网补全。") + '</div>'
+        + '  <div style="margin-top:3px"><b>适配我司产品：</b>' + esc(ddProf.products_zh || c.product_summary || "待补充") + (ddProf.fit_reason_zh ? (' — ' + esc(ddProf.fit_reason_zh)) : '') + '</div>'
+        + (ddProf.pitch_angle_zh ? ('<div style="margin-top:3px;color:var(--brown)"><b>🎯 建议跟进抓手：</b>' + esc(ddProf.pitch_angle_zh) + '</div>') : '')
+        + (Array.isArray(ddProf.source_urls) && ddProf.source_urls.length
+            ? ('<div class="src-ok" style="margin-top:4px;white-space:normal">🔎 背调依据：' + ddProf.source_urls.slice(0, 3).map(function (u) { return '<a target="_blank" rel="noopener noreferrer" href="' + esc(u) + '">' + esc(u.slice(0, 60)) + '</a>'; }).join(" · ") + '</div>')
+            : '')
         + '</div>'
 
         // Inline Edit Company Form (optimistic locking with expected_version)
@@ -1202,6 +1233,18 @@
       var bMergeTog = document.getElementById("btnDetailToggleMerge");
       var mergeWrap = document.getElementById("detailMergeWrap");
       if (bMergeTog && mergeWrap) bMergeTog.addEventListener("click", function () { mergeWrap.hidden = !mergeWrap.hidden; });
+
+      var bReqProf = document.getElementById("btnDetailReqProfile");
+      if (bReqProf && global.FG_CLOUD && typeof global.FG_CLOUD.requestCompanyProfile === "function") {
+        bReqProf.addEventListener("click", function () {
+          bReqProf.disabled = true;
+          global.FG_CLOUD.requestCompanyProfile(c.id).then(function (res) {
+            bReqProf.disabled = false;
+            if (!res.ok) { toast((res.data && res.data.error) || "标记失败"); return; }
+            toast("✨ 已加入优先联网背调队列，下次自动周期或手动运行后即更新中文画像！");
+          });
+        });
+      }
 
       var bDoMerge = document.getElementById("btnDetailDoMerge");
       if (bDoMerge) {

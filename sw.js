@@ -4,7 +4,7 @@
  *   - Network-First with Cache Fallback: HTML documents & data/*.json (always fresh when online, works offline on flights/expos)
  *   - Stale-While-Revalidate: same-origin JS bundles, static datasets, icons & manifest (instant repeat opens)
  */
-const CACHE_NAME = "friesgo-shell-v6.1.0";
+const CACHE_NAME = "friesgo-shell-v6.5.0";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
