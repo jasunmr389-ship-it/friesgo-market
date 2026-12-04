@@ -179,7 +179,7 @@ jobs:
           RESEND_REASON: ${{ inputs.resend_reason }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.error, urllib.request
           url = "https://friesgo-cron-dispatcher.ntigravity-project.workers.dev/internal/ops/run-morning-send"
           reason = (os.environ.get("RESEND_REASON") or "manual_resend").strip()
           body = json.dumps({"ignoreCutoff": True, "resendReason": reason}, ensure_ascii=False).encode("utf-8")
@@ -189,13 +189,18 @@ jobs:
               method="POST",
               headers={
                   "Content-Type": "application/json",
+                  "User-Agent": "FriesGo-Radar-Notify/6.2",
                   "X-OPS-Service-Token": os.environ["OPS_SERVICE_TOKEN"].strip(),
                   "X-OPS-Env": os.environ.get("OPS_ENV", "production").strip(),
                   "X-Request-Id": f"gha-resend-{os.environ.get('GITHUB_RUN_ID', '0')}",
               },
           )
-          with urllib.request.urlopen(req, timeout=30) as resp:
-              out = json.loads(resp.read().decode("utf-8"))
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  out = json.loads(resp.read().decode("utf-8"))
+          except urllib.error.HTTPError as e:
+              err_body = e.read().decode("utf-8", errors="replace")
+              raise SystemExit(f"Worker HTTP {e.code}: {err_body}")
           print(json.dumps(out, ensure_ascii=False, indent=2))
           send_res = out.get("send") or {}
           if not out.get("ok") or not send_res.get("ok"):
