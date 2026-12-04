@@ -1399,15 +1399,35 @@
       emailProd: "industrial valves & water pumps",
       quoteProd: "Industrial Valves & Water Pumps"
     },
+    valve_balance: {
+      key: "valve_balance",
+      labelCn: "重型平衡阀 · 压差/流量阀（HBBV标杆）",
+      lfPreset: "industrial valve",
+      lfCustom: "\"MSV-F2\" OR \"STAF-SG\" OR \"balancing valve\" OR \"БТП\" OR \"ИТП\" OR \"differential pressure control valve\"",
+      mapKw: "heat exchanger boiler plant БТП ИТП district cooling HVAC contractor",
+      csvWaProd: "flanged HVAC balancing valves, DPCVs & flow regulators (DN15-DN700, PN16/25)",
+      emailProd: "heavy-duty flanged HVAC balancing valves & DPCVs",
+      quoteProd: "Heavy-Duty Flanged Balancing Valves & DPCVs (PN16/25)"
+    },
     valve_pump: {
       key: "valve_pump",
-      labelCn: "阀门 · 水泵 · 管道法兰",
+      labelCn: "阀门 · PE100管道 · 水泵法兰（主推）",
       lfPreset: "industrial valve",
-      lfCustom: "industrial valve OR centrifugal water pump OR pipe flange",
-      mapKw: "industrial valve water pump piping distributor",
-      csvWaProd: "industrial valves, water pumps & pipe flanges",
-      emailProd: "industrial valves & water pumps",
-      quoteProd: "Industrial Gate/Ball Valves & Centrifugal Pumps"
+      lfCustom: "industrial valve OR PE100 HDPE pipe OR centrifugal water pump OR pipe flange",
+      mapKw: "industrial valve HDPE piping water pump contractor distributor",
+      csvWaProd: "industrial valves, PE100 HDPE pipes, water pumps & pipe flanges",
+      emailProd: "industrial valves, PE100 HDPE pipes & water pumps",
+      quoteProd: "Industrial Gate/Ball Valves, PE100 Pipes & Centrifugal Pumps"
+    },
+    xps_board: {
+      key: "xps_board",
+      labelCn: "XPS保温板 · 地暖/背衬板（建材线）",
+      lfPreset: "steel structure OR prefabricated steel warehouse",
+      lfCustom: "XPS insulation board OR tile backer board Wedi OR underfloor heating board OR sandwich panel manufacturer",
+      mapKw: "insulation material wholesale tile backer underfloor heating sandwich panel factory",
+      csvWaProd: "XPS thermal insulation boards, tile backer boards & dry underfloor heating panels",
+      emailProd: "XPS insulation & underfloor heating boards",
+      quoteProd: "XPS Thermal Insulation, Tile Backer & Underfloor Heating Boards"
     },
     steel_fastener: {
       key: "steel_fastener",
@@ -1775,8 +1795,11 @@
     "Poland": { tz: "Europe/Warsaw", hubCn: "华沙/卡托维兹", workWeek: "mon_fri", lunch: [12.5, 13.5], groups: ["xmas_ny"], voltage: "400V · 50Hz", is60Hz: false, pipeStd: "EN / DIN 欧标", cert: "CE + CBAM(涉钢)" },
     "United Kingdom": { tz: "Europe/London", hubCn: "伯明翰/曼彻斯特", workWeek: "mon_fri", lunch: [12.5, 13.5], groups: ["xmas_ny"], voltage: "400V/415V · 50Hz", is60Hz: false, pipeStd: "BS / EN / ANSI", cert: "UKCA / CE" },
     "Russia": { tz: "Europe/Moscow", hubCn: "莫斯科(UTC+3)", workWeek: "mon_fri", lunch: [13, 14], groups: ["ru_ny_may"], voltage: "380V/400V · 50Hz", is60Hz: false, pipeStd: "GOST 俄标 / DIN", cert: "EAC 海关联盟认证 · 核查收汇通道与两用物项" },
-    "Kazakhstan": { tz: "Asia/Almaty", hubCn: "阿拉木图/阿斯塔纳", workWeek: "mon_fri", lunch: [13, 14], groups: ["ru_ny_may"], voltage: "380V/400V · 50Hz", is60Hz: false, pipeStd: "GOST / DIN", cert: "EAC 海关联盟认证" },
-    "Uzbekistan": { tz: "Asia/Tashkent", hubCn: "塔什干", workWeek: "mon_fri", lunch: [13, 14], groups: ["ru_ny_may", "islamic"], voltage: "380V · 50Hz", is60Hz: false, pipeStd: "GOST", cert: "GOST-UZ 符合性认证" },
+    "Belarus": { tz: "Europe/Minsk", hubCn: "明斯克(慢北京5h)", workWeek: "mon_fri", lunch: [13, 14], groups: ["ru_ny_may"], voltage: "380V/400V · 50Hz", is60Hz: false, pipeStd: "GOST 33259 / EN", cert: "EAC 海关联盟认证 · 须先核实合规本币/收款路径" },
+    "Kazakhstan": { tz: "Asia/Almaty", hubCn: "阿拉木图/阿斯塔纳(慢北京3h)", workWeek: "mon_fri", lunch: [13, 14], groups: ["ru_ny_may", "nowruz"], voltage: "380V/400V · 50Hz", is60Hz: false, pipeStd: "GOST 33259 / DIN / EN", cert: "EAC 海关联盟认证 · 严查转口俄罗斯风险" },
+    "Uzbekistan": { tz: "Asia/Tashkent", hubCn: "塔什干(慢北京3h)", workWeek: "mon_fri", lunch: [13, 14], groups: ["ru_ny_may", "nowruz", "islamic"], voltage: "380V · 50Hz", is60Hz: false, pipeStd: "GOST 33259 / DIN", cert: "GOST-UZ 符合性认证 · 严查转口俄罗斯风险" },
+    "Kyrgyz Republic": { tz: "Asia/Bishkek", hubCn: "比什凯克(慢北京2h)", workWeek: "mon_fri", lunch: [13, 14], groups: ["ru_ny_may", "nowruz"], voltage: "380V · 50Hz", is60Hz: false, pipeStd: "GOST 33259 / DIN", cert: "EAC 海关联盟认证 · 严查转口俄罗斯风险" },
+    "Mongolia": { tz: "Asia/Ulaanbaatar", hubCn: "乌兰巴托(与北京同区)", workWeek: "mon_fri", lunch: [12.5, 13.5], groups: ["mn_holidays"], voltage: "380V · 50Hz", is60Hz: false, pipeStd: "GOST / DIN / 国标", cert: "MNS 标准 · 常规报 DAP 乌兰巴托" },
     "South Africa": { tz: "Africa/Johannesburg", hubCn: "约翰内斯堡", workWeek: "mon_fri", lunch: [12.5, 13.5], groups: ["xmas_ny", "sa_builders"], voltage: "400V/525V(矿山常见525V!) · 50Hz", is60Hz: false, pipeStd: "BS / SANS / EN", cert: "SABS / NRCS LOA" },
     "Nigeria": { tz: "Africa/Lagos", hubCn: "拉各斯", workWeek: "mon_fri", lunch: [13, 14], groups: ["xmas_ny", "islamic"], voltage: "400V/415V · 50Hz", is60Hz: false, pipeStd: "BS / ANSI", cert: "SONCAP (PC+SC) + Form M" },
     "Kenya": { tz: "Africa/Nairobi", hubCn: "内罗毕/蒙巴萨", workWeek: "mon_fri", lunch: [13, 14], groups: ["xmas_ny"], voltage: "415V · 50Hz", is60Hz: false, pipeStd: "BS / EN", cert: "PVoC (COC 装船前验货)" },
@@ -1843,7 +1866,11 @@
     // 10b. India Diwali
     { group: "diwali", mode: "shutdown", nameCn: "印度排灯节大假 (Diwali)", regionCn: "印度", ranges: [["2026-11-07","2026-11-11"],["2027-10-28","2027-11-01"],["2028-10-16","2028-10-20"],["2029-11-04","2029-11-08"],["2030-10-25","2030-10-29"]], tipCn: "印度工业界最大节日，工厂停工发奖金，节前备货集中" },
     // 10c. Russia & CIS New Year / May Holidays
-    { group: "ru_ny_may", mode: "shutdown", nameCn: "俄语区新年/五月连休", regionCn: "俄罗斯/哈萨克/乌兹别克等", ranges: [["2026-01-01","2026-01-08"],["2026-05-01","2026-05-09"],["2027-01-01","2027-01-08"],["2027-05-01","2027-05-09"],["2028-01-01","2028-01-08"],["2028-05-01","2028-05-09"],["2029-01-01","2029-01-08"],["2029-05-01","2029-05-09"],["2030-01-01","2030-01-08"],["2030-05-01","2030-05-09"]], tipCn: "俄语区1月首周与5月首周官方连休，银行结算暂停" },
+    { group: "ru_ny_may", mode: "shutdown", nameCn: "俄语区新年/五月连休", regionCn: "俄罗斯/哈萨克/乌兹别克/白俄等", ranges: [["2026-01-01","2026-01-08"],["2026-05-01","2026-05-09"],["2027-01-01","2027-01-08"],["2027-05-01","2027-05-09"],["2028-01-01","2028-01-08"],["2028-05-01","2028-05-09"],["2029-01-01","2029-01-08"],["2029-05-01","2029-05-09"],["2030-01-01","2030-01-08"],["2030-05-01","2030-05-09"]], tipCn: "俄语区1月首周与5月首周官方连休，银行结算暂停" },
+    // 10d. Central Asia Nowruz (Spring Equinox Holiday)
+    { group: "nowruz", mode: "shutdown", nameCn: "中亚纳吾肉孜节 (Nowruz)", regionCn: "哈萨克斯坦/乌兹别克斯坦/吉尔吉斯", ranges: [["2026-03-21","2026-03-25"],["2027-03-21","2027-03-25"],["2028-03-21","2028-03-25"],["2029-03-21","2029-03-25"],["2030-03-21","2030-03-25"]], tipCn: "中亚传统春分新年连休 4–5 天，暂停推销，仅发节日祝福并顺延跟进" },
+    // 10e. Mongolia Tsagaan Sar & Naadam
+    { group: "mn_holidays", mode: "shutdown", nameCn: "蒙古白月节 / 那达慕长假", regionCn: "蒙古", ranges: [["2026-02-18","2026-02-21"],["2026-07-11","2026-07-15"],["2027-02-07","2027-02-10"],["2027-07-11","2027-07-15"],["2028-01-27","2028-01-30"],["2028-07-11","2028-07-15"],["2029-02-14","2029-02-17"],["2029-07-11","2029-07-15"],["2030-02-03","2030-02-06"],["2030-07-11","2030-07-15"]], tipCn: "蒙古白月节与7月中旬那达慕全国连休，清关与银行暂停；1–3月为春季施工备货黄金期" },
     // Supply-side global alert: China Spring Festival Factory & Shipping Cutoff
     { group: "cn_factory", mode: "supply_cutoff", nameCn: "中国春节工厂截单与海运爆舱期", regionCn: "全球买家催单通用", ranges: [["2026-02-15","2026-02-24"],["2027-02-04","2027-02-14"],["2028-01-24","2028-02-03"],["2029-02-11","2029-02-20"],["2030-02-01","2030-02-10"]], tipCn: "提前35–50天通知所有在谈客户锁定年前最后排产与海运舱位（2027春节与斋月几乎重合，务必提前！）" }
   ];
@@ -1885,11 +1912,12 @@
   var WD_MAP = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
   var WD_CN = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
-  function extractZonedParts(dateObj, tz) {
-    var yr = "2026", mo = "01", dy = "01", hh = 9, mm = 0, wd = 1;
-    try {
-      var parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: tz,
+  var _dtfCache = Object.create(null);
+  function getCachedDtf(tz) {
+    var key = String(tz || "UTC");
+    if (!_dtfCache[key]) {
+      _dtfCache[key] = new Intl.DateTimeFormat("en-US", {
+        timeZone: key,
         hour12: false,
         year: "numeric",
         month: "2-digit",
@@ -1897,7 +1925,15 @@
         weekday: "short",
         hour: "2-digit",
         minute: "2-digit"
-      }).formatToParts(dateObj);
+      });
+    }
+    return _dtfCache[key];
+  }
+
+  function extractZonedParts(dateObj, tz) {
+    var yr = "2026", mo = "01", dy = "01", hh = 9, mm = 0, wd = 1;
+    try {
+      var parts = getCachedDtf(tz).formatToParts(dateObj);
       parts.forEach(function (p) {
         if (p.type === "year") yr = p.value;
         else if (p.type === "month") mo = p.value;

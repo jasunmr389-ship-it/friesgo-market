@@ -557,11 +557,25 @@
     if (p.view) qs.set("view", p.view);
     if (p.country && p.country !== "ALL") qs.set("country", p.country);
     if (p.pool_stage && p.pool_stage !== "all") qs.set("pool_stage", p.pool_stage);
+    if (p.bucket) qs.set("bucket", p.bucket);
     if (p.contact_status && p.contact_status !== "all") qs.set("contact_status", p.contact_status);
+    if (p.tier_grade && p.tier_grade !== "all") qs.set("tier_grade", p.tier_grade);
+    if (p.peer_class && p.peer_class !== "all") qs.set("peer_class", p.peer_class);
+    if (p.source_channel && p.source_channel !== "all") qs.set("source_channel", p.source_channel);
+    if (p.plan_b) qs.set("plan_b", "1");
+    if (p.include_counts) qs.set("include_counts", "1");
     if (p.q) qs.set("q", p.q);
     qs.set("limit", String(Math.min(50, Math.max(1, p.limit || 30))));
     qs.set("offset", String(Math.max(0, p.offset || 0)));
     return apiFetch("/api/companies?" + qs.toString(), { method: "GET" });
+  }
+
+  function triageCompany(companyId, payload) {
+    return apiFetch("/api/companies/" + encodeURIComponent(companyId) + "/triage", { method: "POST", body: payload || {} });
+  }
+
+  function syncUnifiedSources(payload) {
+    return apiFetch("/api/companies/sync-sources", { method: "POST", body: payload || {} });
   }
 
   function getCompany(id) {
@@ -1197,6 +1211,8 @@
     getCompany: getCompany,
     createCompany: createCompany,
     updateCompany: updateCompany,
+    triageCompany: triageCompany,
+    syncUnifiedSources: syncUnifiedSources,
     addCompanyContact: addCompanyContact,
     dedupeBatch: dedupeBatch,
     mergeCompanies: mergeCompanies,

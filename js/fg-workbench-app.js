@@ -610,7 +610,7 @@ function applyStoreStateToMemory(st, opts){
   if(typeof renderTrashPanel === "function") renderTrashPanel();
   if(typeof renderSnapshotPanel === "function") renderSnapshotPanel();
   if(typeof render === "function") render();
-  if(typeof renderHomeWorkspace === "function") renderHomeWorkspace();
+  if(currentToolId !== "home-workspace" && typeof renderHomeWorkspace === "function") renderHomeWorkspace();
 }
 
 function reloadCrmFromStore(){
@@ -1646,16 +1646,23 @@ function renderHomeWorkspace(){
   }
 
   var onlyWorking = !!((document.getElementById("homeOnlyWorkingCb") || {}).checked);
+  var _timingCache = Object.create(null);
+  var hasEvalTiming = !!(window.FG_CORE && typeof window.FG_CORE.evaluateCountryContactTiming === "function");
   dueItems.forEach(function(x){
-    x.timing = (window.FG_CORE && typeof window.FG_CORE.evaluateCountryContactTiming === "function")
-      ? window.FG_CORE.evaluateCountryContactTiming(x.lead.country)
-      : { level: "green", dot: "🟢", localTimeStr: "" };
+    var ck = (x.lead && x.lead.country) || "";
+    if(!_timingCache[ck]){
+      _timingCache[ck] = hasEvalTiming
+        ? window.FG_CORE.evaluateCountryContactTiming(ck)
+        : { level: "green", dot: "🟢", localTimeStr: "" };
+    }
+    x.timing = _timingCache[ck];
   });
   var filteredDue = onlyWorking ? dueItems.filter(function(x){ return x.timing.level !== "red"; }) : dueItems;
   filteredDue.sort(function(a,b){
     if(onlyWorking && a.timing.level !== b.timing.level) return a.timing.level === "green" ? -1 : 1;
     if(a.info.prio !== b.info.prio) return a.info.prio - b.info.prio;
-    return (a.lead.nextDate||"").localeCompare(b.lead.nextDate||"");
+    var da = (a.lead && a.lead.nextDate) || "", db = (b.lead && b.lead.nextDate) || "";
+    return da === db ? 0 : (da < db ? -1 : 1);
   });
   var dueBox = document.getElementById("homeDueList");
   if(dueBox){
@@ -1715,17 +1722,25 @@ function renderHomeWorkspace(){
     if(!feedItems.length){
       hrGrid.innerHTML = '<div style="color:var(--muted);font-size:13px">' + (radarState === "loading" ? "正在加载实时商机…" : (radarState === "error" ? "商机接口拉取异常，请点击「查看全部」进入商机情报重试。" : "暂无有效商机缓存，点击「查看全部」进入商机情报刷新。")) + '</div>';
     } else {
-      /* 黄金配比：2 条非制裁国刚中标总包商 + 1 条剩 ≥3 天的优质招标 + 1 条商业建厂/融资线索（全面制裁国不进首页精选） */
+      /* 黄金配比：2 条非制裁国近期中标总包商 + 1 条剩 ≥3 天的优质招标 + 1 条商业建厂/融资线索（全面制裁国与超 35 天旧单不进首页精选） */
+      var todayHomeMs = Date.parse(localDateStr() + "T00:00:00Z");
       var nonRedFeed = feedItems.filter(function(x){
         var cp = x && x.country && COMP[x.country];
         return !(cp && cp.cls === "comp-red");
       });
-      var safeAwards = nonRedFeed.filter(function(x){ return x.cat === "award"; });
-      var actionableLoans = nonRedFeed.filter(function(x){ return x.cat === "loan" && (x._daysLeft == null || x._daysLeft >= 3); });
-      var news = nonRedFeed.filter(function(x){ return x.cat === "news"; });
+      var freshNonRed = nonRedFeed.filter(function(x){
+        var dt = String((x && (x.date || x.awardDate)) || "").slice(0, 10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return true;
+        var ageD = Math.round((todayHomeMs - Date.parse(dt + "T00:00:00Z")) / 86400000);
+        return ageD <= 35;
+      });
+      var pickPool = freshNonRed.length >= 4 ? freshNonRed : nonRedFeed;
+      var safeAwards = pickPool.filter(function(x){ return x.cat === "award"; });
+      var actionableLoans = pickPool.filter(function(x){ return x.cat === "loan" && (x._daysLeft == null || x._daysLeft >= 3); });
+      var news = pickPool.filter(function(x){ return x.cat === "news"; });
       var picked = [].concat(safeAwards.slice(0, 2), actionableLoans.slice(0, 1), news.slice(0, 1));
       if(picked.length < 4){
-        nonRedFeed.forEach(function(x){
+        pickPool.forEach(function(x){
           if(picked.length >= 4 || picked.indexOf(x) >= 0) return;
           if(x.cat === "loan" && x._daysLeft != null && x._daysLeft < 3) return;
           picked.push(x);
@@ -2601,7 +2616,7 @@ document.getElementById("tbody").addEventListener("input", function(e){
     var c = e.target.getAttribute("data-c");
     var links = buildLeadUrls(c, e.target.value);
     var wrap = e.target.parentNode.querySelector(".inline-lead-links");
-    if(wrap) wrap.innerHTML = [links[0], links[1], links[4]].map(function(l){ return '<a class="pill" style="min-height:30px;padding:4px 10px;font-size:12px" target="_blank" rel="noopener" href="'+l.url+'">'+l.label+'</a>'; }).join("");
+    if(wrap) wrap.innerHTML = [links[0], links[1], links[4]].map(function(l){ return '<a class="pill" style="min-height:30px;padding:4px 10px;font-size:12px" target="_blank" rel="noopener" href="'+esc(l.url)+'">'+esc(l.label)+'</a>'; }).join("");
   }
 });
 
@@ -2808,11 +2823,13 @@ window.getRepSignature = function(){
     ["ZAR","🇿🇦 南非兰特 ZAR","R"],["INR","🇮🇳 印度卢比 INR","₹"],["RUB","🇷🇺 俄罗斯卢布 RUB","₽"],
     ["GBP","🇬🇧 英镑 GBP","£"],["JPY","🇯🇵 日元 JPY","¥"]
   ];
-  // Built-in 2026-11 benchmark fallback (USD base) in case offline
+  // Built-in 2026-12-04 benchmark fallback (USD base) — overridden immediately by same-origin daily radar_feed.fxRates when present
   var ratesUsd = {
-    USD:1, CNY:7.22, EUR:0.925, VND:25400, IDR:15900, THB:34.2, SAR:3.75, AED:3.6725,
-    MXN:19.8, BRL:5.75, CLP:960, NGN:1620, ZAR:18.0, INR:84.4, RUB:97.5, GBP:0.785, JPY:153.5
+    USD:1, CNY:6.6735, EUR:0.9241, VND:26231, IDR:18438, THB:33.84, SAR:3.75, AED:3.6725,
+    MXN:19.68, BRL:5.62, CLP:1022, NGN:1366, ZAR:17.37, INR:93.09, RUB:82.72, GBP:0.7709, JPY:160.74
   };
+  var sameOriginFxApplied = false;
+  var sameOriginFxLabel = "";
   var fxFrom = document.getElementById("fxFrom"), fxTo = document.getElementById("fxTo");
   if(!fxFrom || !fxTo) return;
   FX_LIST.forEach(function(item){
@@ -2849,9 +2866,9 @@ window.getRepSignature = function(){
     var cross = rt / rf;
     var out = amt * cross;
     var buf = readClampedFxBuf(Boolean(ev && ev.type === "change"));
-    var usdCny = ratesUsd.CNY || 7.22;
+    var usdCny = ratesUsd.CNY || 6.6735;
     var safeUsdCny = Math.max(1, usdCny - buf);
-    var eurCny = (ratesUsd.CNY || 7.22) / (ratesUsd.EUR || 0.925);
+    var eurCny = (ratesUsd.CNY || 6.6735) / (ratesUsd.EUR || 0.9241);
 
     document.getElementById("fxResLabel").textContent = amt.toLocaleString("en-US") + " " + f + " 换算结果";
     document.getElementById("fxResMain").textContent = fmtCur(out, t);
@@ -2873,7 +2890,7 @@ window.getRepSignature = function(){
     }).join("");
   }
 
-  var curFxSourceLabel = "静态默认 7.15";
+  var curFxSourceLabel = "2026-12 基准 6.67";
   var curFxSourceLevel = "warn";
   function setQcFxSourceTag(label, level){
     curFxSourceLabel = label;
@@ -2883,15 +2900,36 @@ window.getRepSignature = function(){
     tag.textContent = label;
     tag.className = "fx-src-pill" + (level === "live" ? " live" : (level === "warn" ? " warn" : ""));
   }
+  function applySameOriginFx(fxObj, fxDate){
+    if(!fxObj || typeof fxObj !== "object" || !fxObj.CNY) return false;
+    var cnt = 0;
+    Object.keys(ratesUsd).forEach(function(k){
+      var v = Number(fxObj[k]);
+      if(isFinite(v) && v > 0){ ratesUsd[k] = v; cnt++; }
+    });
+    if(!cnt) return false;
+    sameOriginFxApplied = true;
+    sameOriginFxLabel = String(fxDate || "今日同源");
+    var badge = document.getElementById("fxStatusBadge");
+    if(badge && curFxSourceLevel !== "live"){
+      badge.innerHTML = '<i class="sd-g"></i>每日同源参考汇率（免外网直连 · ' + esc(sameOriginFxLabel) + '）';
+    }
+    renderFx();
+    autoSyncQuoteFx("每日同源安全价 · " + sameOriginFxLabel, "live");
+    return true;
+  }
+  window.friesgoApplySameOriginFx = applySameOriginFx;
 
   var fxReqSeq = 0;
   function fetchLiveRates(notify){
     var myFxSeq = ++fxReqSeq;
     var badge = document.getElementById("fxStatusBadge");
-    badge.innerHTML = '<i class="sd-n"></i>正在拉取最新国际实时汇率…';
+    if(!sameOriginFxApplied) badge.innerHTML = '<i class="sd-n"></i>正在拉取最新国际实时汇率…';
     if(typeof fetch !== "function"){
-      badge.innerHTML = '<i class="sd-y"></i>2026-11 内置离线参考基准（非实时牌价，正式报价请联网刷新或按银行牌价手填）';
-      if(!qcFxTouched) setQcFxSourceTag("2026-11 离线基准 · 请联网或手填", "warn");
+      if(!sameOriginFxApplied){
+        badge.innerHTML = '<i class="sd-y"></i>2026-12 内置离线参考基准（非实时牌价，正式报价请联网刷新或按银行牌价手填）';
+        if(!qcFxTouched) setQcFxSourceTag("2026-12 离线基准 · 请联网或手填", "warn");
+      }
       renderFx();
       return;
     }
@@ -2918,7 +2956,7 @@ window.getRepSignature = function(){
             if(j2 && j2.rates && j2.rates.CNY){
               Object.keys(j2.rates).forEach(function(k){ if(ratesUsd[k]!=null) ratesUsd[k] = j2.rates[k]; });
               var d2 = j2.date || "最新";
-              badge.innerHTML = '<i class="sd-g"></i>欧洲央行参考汇率（' + esc(d2) + '，其余用 2026-11 内置基准）';
+              badge.innerHTML = '<i class="sd-g"></i>欧洲央行参考汇率（' + esc(d2) + '，其余用 2026-12 基准）';
               renderFx();
               autoSyncQuoteFx("欧央行安全价 · " + d2, "live");
               if(notify) showToast("已刷新主流币种参考汇率");
@@ -2926,6 +2964,12 @@ window.getRepSignature = function(){
           })
           .catch(function(){
             if(myFxSeq !== fxReqSeq) return;
+            if(sameOriginFxApplied){
+              badge.innerHTML = '<i class="sd-g"></i>每日同源参考汇率（免外网直连 · ' + esc(sameOriginFxLabel) + '）';
+              renderFx();
+              if(notify) showToast("外网汇率源暂不可达，已使用今日同源汇率（USD/CNY = " + ratesUsd.CNY.toFixed(4) + "）");
+              return;
+            }
             try {
               var cached = JSON.parse(localStorage.getItem("friesgo_fx_cache") || "null");
               if(cached && cached.rates){
@@ -2937,8 +2981,8 @@ window.getRepSignature = function(){
                 return;
               }
             } catch(e){}
-            badge.innerHTML = '<i class="sd-y"></i>2026-11 内置离线参考基准（非实时牌价，正式报价请联网刷新或按银行牌价手填）';
-            if(!qcFxTouched) setQcFxSourceTag("静态默认 7.15（未联网）", "warn");
+            badge.innerHTML = '<i class="sd-y"></i>2026-12 内置离线参考基准（非实时牌价，正式报价请联网刷新或按银行牌价手填）';
+            if(!qcFxTouched) setQcFxSourceTag("2026-12 基准 6.67（未联网）", "warn");
             renderFx();
           });
       });
@@ -2984,7 +3028,7 @@ window.getRepSignature = function(){
   window.friesgoAutoSyncQuoteFx = autoSyncQuoteFx;
   document.getElementById("btnSyncFxToQuote").addEventListener("click", function(){
     var buf = readClampedFxBuf(true);
-    var safeRate = Math.max(1, (ratesUsd.CNY || 7.22) - buf);
+    var safeRate = Math.max(1, (ratesUsd.CNY || 6.6735) - buf);
     var qcFxEl = document.getElementById("qcFx");
     if(qcFxEl){
       qcFxEl.value = safeRate.toFixed(2);
@@ -2998,13 +3042,18 @@ window.getRepSignature = function(){
     var card = e.target.closest("[data-fxpick]"); if(!card) return;
     fxFrom.value = "USD"; fxTo.value = card.getAttribute("data-fxpick"); renderFx();
   });
-  try {
-    var bootCache = JSON.parse(localStorage.getItem("friesgo_fx_cache") || "null");
-    if(bootCache && bootCache.rates && bootCache.rates.CNY){
-      ratesUsd = Object.assign(ratesUsd, bootCache.rates);
-      setQcFxSourceTag("缓存安全价 · " + (bootCache.ts || "上次在线"), "warn");
-    }
-  } catch(e){}
+  var inlineFx = window.RADAR_FEED_INLINE && window.RADAR_FEED_INLINE.fxRates;
+  if(inlineFx && inlineFx.CNY){
+    applySameOriginFx(inlineFx, window.RADAR_FEED_INLINE.fxDate || window.RADAR_FEED_INLINE.updatedDate || "今日同源");
+  } else {
+    try {
+      var bootCache = JSON.parse(localStorage.getItem("friesgo_fx_cache") || "null");
+      if(bootCache && bootCache.rates && bootCache.rates.CNY){
+        ratesUsd = Object.assign(ratesUsd, bootCache.rates);
+        setQcFxSourceTag("缓存安全价 · " + (bootCache.ts || "上次在线"), "warn");
+      }
+    } catch(e){}
+  }
   renderFx();
   fetchLiveRates(false);
 })();
@@ -4054,7 +4103,14 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
       return;
     }
     if(out) out.textContent = "Subject: " + r.sub + "\n\n" + r.body;
-    if(ml) ml.href = "mailto:?subject="+encodeURIComponent(r.sub)+"&body="+encodeURIComponent(r.body);
+    if(ml){
+      var rfqUrl = window.FG_PLAYBOOKS_V6
+        ? window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: "", subject: r.sub, body: r.body })
+        : ("https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent(r.sub) + "&body=" + encodeURIComponent(r.body));
+      ml.href = rfqUrl;
+      ml.target = "_blank";
+      ml.rel = "noopener noreferrer";
+    }
   }
   window.refreshFormalRfq = updateFormalRfq;
   qcSel.addEventListener("change", syncCountryDuty);
@@ -5102,7 +5158,14 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
       : sub;
     document.getElementById("emBodyOut").textContent = body;
     var toEmail = (document.getElementById("emToEmail") ? document.getElementById("emToEmail").value.trim() : "");
-    document.getElementById("btnMailto").href = "mailto:" + (toEmail ? encodeURIComponent(toEmail) : "") + "?subject=" + encodeURIComponent(sub) + "&body=" + encodeURIComponent(body);
+    var btnMl = document.getElementById("btnMailto");
+    if(btnMl){
+      btnMl.href = window.FG_PLAYBOOKS_V6
+        ? window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: toEmail, subject: sub, body: body })
+        : ("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(toEmail) + "&su=" + encodeURIComponent(sub) + "&body=" + encodeURIComponent(body));
+      btnMl.target = "_blank";
+      btnMl.rel = "noopener noreferrer";
+    }
   }
   ["emCountry","emLang","emType","emCompany","emContact","emToEmail","emProduct","emSignal","emSignalNote","emEdge","emSender","emPhone"].forEach(function(id){
     var el = document.getElementById(id);
@@ -7024,32 +7087,40 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
   }
   window.renderWeatherBoard();
 
-  /* 4. 10 Global Trade Show Exhibitor Directory Wall + Pre-Show Countdown */
+  /* 4. 10 Global Trade Show Exhibitor Directory Wall + Pre-Show Countdown (with accurate biennial odd/even parity) */
   var EXPOS = [
-    ["Big 5 Global（迪拜五大行业展）","🇦🇪 阿联酋 · 迪拜","钢结构、建材五金、水暖泵阀、施工机械","https://www.big5global.com/","Big 5 Global","11-23",4,"每年 11 月下旬"],
-    ["Manufacturing Indonesia（印尼工业制造展）","🇮🇩 印尼 · 雅加达","机床机械、空压机、泵阀、自动化、五金工具","https://www.manufacturingindonesia.com/","Manufacturing Indonesia","12-02",4,"每年 12 月初"],
-    ["Middle East Energy（中东电力展）","🇦🇪 阿联酋 · 迪拜","电力电缆、变压器、开关柜、柴油发电机、光伏","https://www.middleeast-energy.com/","Middle East Energy","04-07",3,"每年 4 月上旬"],
-    ["EXPOMIN（智利拉美第一矿业展）","🇨🇱 智利 · 圣地亚哥","矿用渣浆泵、高压阀门、矿用电缆、选矿机械","https://www.expomin.cl/en/","EXPOMIN","04-20",4,"两年一届 · 4 月"],
-    ["Agrishow（巴西拉美最大农机展）","🇧🇷 巴西 · 圣保罗州","拖拉机、农机具、灌溉水泵、农场钢构粮仓","https://www.agrishow.com.br/en/home.html","Agrishow","04-26",5,"每年 4 月底"],
-    ["FEIMEC（巴西国际工业机械展）","🇧🇷 巴西 · 圣保罗","工业机械、阀门、水泵、电机、自动化设备","https://www.feimec.com.br/en/home.html","FEIMEC","05-05",5,"两年一届 · 5 月"],
-    ["FABTECH Mexico（墨西哥金属制造展）","🇲🇽 墨西哥 · 蒙特雷","钢结构焊接、机床配件、空压机、工业工具","https://mexico.fabtechexpo.com/","FABTECH Mexico","05-12",3,"每年 5 月中旬"],
-    ["Electra Mining Africa（南非矿业电力展）","🇿🇦 南非 · 约翰内斯堡","矿业机械、泵阀、电力设备、工业五金与钢构","https://www.electramining.co.za/","Electra Mining Africa","09-07",5,"两年一届 · 9 月"],
-    ["ADIPEC（阿布扎比油气展）","🇦🇪 阿联酋 · 阿布扎比","油气高压阀门、工业泵、钢管法兰、防爆电气","https://www.adipec.com/","ADIPEC","11-02",4,"每年 11 月初"],
-    ["METALEX（泰国/越南机床金属展）","🇹🇭 曼谷 / 🇻🇳 胡志明","金属加工机械、钢构加工、工业电机、紧固件","https://www.metalex.co.th/","METALEX","11-18",4,"每年 11 月中下旬"]
+    ["Big 5 Global（迪拜五大行业展）","🇦🇪 阿联酋 · 迪拜","钢结构、建材五金、水暖泵阀、施工机械","https://www.big5global.com/","Big 5 Global","11-23",4,"每年 11 月下旬","annual"],
+    ["Manufacturing Indonesia（印尼工业制造展）","🇮🇩 印尼 · 雅加达","机床机械、空压机、泵阀、自动化、五金工具","https://www.manufacturingindonesia.com/","Manufacturing Indonesia","12-02",4,"每年 12 月初","annual"],
+    ["Middle East Energy（中东电力展）","🇦🇪 阿联酋 · 迪拜","电力电缆、变压器、开关柜、柴油发电机、光伏","https://www.middleeast-energy.com/","Middle East Energy","04-07",3,"每年 4 月上旬","annual"],
+    ["EXPOMIN（智利拉美第一矿业展）","🇨🇱 智利 · 圣地亚哥","矿用渣浆泵、高压阀门、矿用电缆、选矿机械","https://www.expomin.cl/en/","EXPOMIN","04-20",4,"两年一届 · 奇数年 4 月","odd"],
+    ["Agrishow（巴西拉美最大农机展）","🇧🇷 巴西 · 圣保罗州","拖拉机、农机具、灌溉水泵、农场钢构粮仓","https://www.agrishow.com.br/en/home.html","Agrishow","04-26",5,"每年 4 月底","annual"],
+    ["FEIMEC（巴西国际工业机械展）","🇧🇷 巴西 · 圣保罗","工业机械、阀门、水泵、电机、自动化设备","https://www.feimec.com.br/en/home.html","FEIMEC","05-05",5,"两年一届 · 偶数年 5 月","even"],
+    ["FABTECH Mexico（墨西哥金属制造展）","🇲🇽 墨西哥 · 蒙特雷","钢结构焊接、机床配件、空压机、工业工具","https://mexico.fabtechexpo.com/","FABTECH Mexico","05-12",3,"每年 5 月中旬","annual"],
+    ["Electra Mining Africa（南非矿业电力展）","🇿🇦 南非 · 约翰内斯堡","矿业机械、泵阀、电力设备、工业五金与钢构","https://www.electramining.co.za/","Electra Mining Africa","09-07",5,"两年一届 · 偶数年 9 月","even"],
+    ["ADIPEC（阿布扎比油气展）","🇦🇪 阿联酋 · 阿布扎比","油气高压阀门、工业泵、钢管法兰、防爆电气","https://www.adipec.com/","ADIPEC","11-02",4,"每年 11 月初","annual"],
+    ["METALEX（泰国/越南机床金属展）","🇹🇭 曼谷 / 🇻🇳 胡志明","金属加工机械、钢构加工、工业电机、紧固件","https://www.metalex.co.th/","METALEX","11-18",4,"每年 11 月中下旬","annual"]
   ];
   (function renderExposWithCountdown(){
     var nowD = new Date(Date.now() + 8 * 3600e3);
     var curYr = nowD.getUTCFullYear();
     var todayStr = nowD.toISOString().slice(0, 10);
     var todayMs = Date.parse(todayStr + "T00:00:00Z");
+    function matchesParity(yr, parity){
+      if(parity === "even") return yr % 2 === 0;
+      if(parity === "odd") return yr % 2 === 1;
+      return true;
+    }
     var enriched = EXPOS.map(function(e){
       var mmdd = e[5] || "06-01";
       var dur = e[6] || 4;
+      var parity = e[8] || "annual";
       var startYr = curYr;
+      while(!matchesParity(startYr, parity)) startYr++;
       var startMs = Date.parse(startYr + "-" + mmdd + "T00:00:00Z");
       var endMs = startMs + (dur - 1) * 86400000;
       if(endMs < todayMs){
-        startYr = curYr + 1;
+        startYr++;
+        while(!matchesParity(startYr, parity)) startYr++;
         startMs = Date.parse(startYr + "-" + mmdd + "T00:00:00Z");
         endMs = startMs + (dur - 1) * 86400000;
       }
@@ -7755,7 +7826,7 @@ function renderClientDetailPanel(){
       ? ('<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">' + ctArr.map(function(cItem, cIdx){
           return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:12.5px">'
             + '<div><b>'+esc(cItem.name||"联系人")+'</b> <span class="meta-pill" style="padding:1px 7px">'+esc(cItem.role||"采购/技术")+'</span>'
-            + (cItem.email ? (' · <a href="mailto:'+esc(cItem.email)+'">'+esc(cItem.email)+'</a>') : '')
+            + (cItem.email ? (' · <a target="_blank" rel="noopener noreferrer" href="'+esc(window.FG_PLAYBOOKS_V6 ? window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: cItem.email }) : ("https://mail.google.com/mail/?view=cm&fs=1&to="+encodeURIComponent(cItem.email)))+'">'+esc(cItem.email)+' ↗</a>') : '')
             + (cItem.phone ? (' · '+esc(cItem.phone)) : '')
             + '</div>'
             + '<div style="display:flex;gap:6px">'
@@ -8055,13 +8126,16 @@ function renderTools(){
     return;
   }
 
-  list.sort(function(a, b){
-    var da = followDueInfo(a.nextDate), db = followDueInfo(b.nextDate);
-    if(da.prio !== db.prio) return da.prio - db.prio;
-    var na = a.nextDate || "9999-99-99", nb = b.nextDate || "9999-99-99";
-    if(na !== nb) return na.localeCompare(nb);
-    return (b.updated || "").localeCompare(a.updated || "");
+  var keyedList = list.map(function(l){
+    var d = followDueInfo(l.nextDate);
+    return { l: l, p: d.prio, nd: l.nextDate || "9999-99-99", upd: l.updated || "" };
   });
+  keyedList.sort(function(a, b){
+    if(a.p !== b.p) return a.p - b.p;
+    if(a.nd !== b.nd) return a.nd < b.nd ? -1 : 1;
+    return a.upd === b.upd ? 0 : (b.upd < a.upd ? -1 : 1);
+  });
+  list = keyedList.map(function(x){ return x.l; });
   window._lastCrmFilteredIds = list.map(function(x){ return x.id; });
 
   var lim = window._crmShowLimit || 200;
@@ -8095,7 +8169,56 @@ function renderTools(){
     + '<thead><tr><th>公司名称</th><th>国家</th><th>阶段</th><th>下次跟进</th><th>负责人</th><th>操作</th></tr></thead>'
     + '<tbody>'+rowsHtml+'</tbody></table></div>';
   renderClientDetailPanel();
+  if(typeof window._fgV6OnToolsRendered === "function"){
+    try { window._fgV6OnToolsRendered(crmLeads); } catch(_v6e){}
+  }
 }
+
+window._fgV6GetLocalLeads = function(){ return crmLeads || []; };
+window._fgV6QuickTriageLocal = function(leadId, action, reason){
+  var l = findLeadById(leadId);
+  if(!l) return false;
+  var map = {
+    follow_up: { stage: "待开发", days: 2 },
+    contacted: { stage: "已建联", days: 3 },
+    interested: { stage: "有意向", days: 2 },
+    in_progress: { stage: "推进中", days: 3 },
+    quoted: { stage: "已报价", days: 4 },
+    won: { stage: "已成交", days: 14 },
+    no_intent: { stage: "无意向", days: 0 },
+    plan_b: { stage: "Plan B 备选", days: 90, planB: true },
+    direct_peer: { stage: "同行过滤", days: 0, peerClass: "direct_peer" },
+    potential_partner: { stage: "潜在合作方", days: 14, peerClass: "potential_partner" }
+  };
+  var sp = map[action];
+  if(!sp) return false;
+  l.stage = sp.stage;
+  l._v6Meta = Object.assign({}, l._v6Meta || {});
+  if(sp.peerClass) l._v6Meta.peer_class = sp.peerClass;
+  if(sp.planB){
+    var wake = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+    l._v6Meta.plan_b_wake_at = wake;
+    l.nextDate = wake;
+  } else if(sp.days > 0){
+    l.nextDate = new Date(Date.now() + sp.days * 86400000).toISOString().slice(0, 10);
+    if(action === "interested" || action === "in_progress" || action === "quoted" || action === "won") l._v6Meta.plan_b_wake_at = "";
+  } else {
+    l.nextDate = "";
+  }
+  if(reason){
+    l._v6Meta.triage_reason = reason;
+    l.note = [l.note || "", "[" + new Date().toISOString().slice(0, 10) + " · " + sp.stage + "] " + reason].filter(Boolean).join("\n").slice(-1500);
+  }
+  if(typeof appendTimelineEntry === "function"){
+    appendTimelineEntry(l, { channel: "一键分流", owner: l.owner || "业务员", result: "标记为「" + sp.stage + "」" + (reason ? (" — " + reason) : "") });
+  }
+  if(typeof saveSingleLead === "function"){
+    saveSingleLead(l).then(function(){ renderTools(); if(typeof renderHomeWorkspace === "function") renderHomeWorkspace(); });
+  } else {
+    renderTools();
+  }
+  return true;
+};
 
 function findLeadById(id){
   for(var i=0; i<crmLeads.length; i++){ if(crmLeads[i].id === id) return crmLeads[i]; }
@@ -8932,7 +9055,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       var winLine = (x.cat === "weather" && x.windowLabel) ? ('<div style="color:var(--brown);font-weight:700">'+esc(x.windowLabel)+'</div>') : '';
       var contactLine = (x.contactEmail || x.deadline)
         ? ('<div style="display:flex;gap:10px;flex-wrap:wrap">'
-          + (x.contactEmail ? ('<span><b>官方邮箱：</b><a href="mailto:'+esc(x.contactEmail)+'">'+esc(x.contactEmail)+'</a></span>') : '')
+          + (x.contactEmail ? ('<span><b>官方邮箱：</b><a target="_blank" rel="noopener noreferrer" href="'+esc(window.FG_PLAYBOOKS_V6 ? window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: x.contactEmail, subject: x.title || "Supply Inquiry" }) : ("https://mail.google.com/mail/?view=cm&fs=1&to="+encodeURIComponent(x.contactEmail)))+'">'+esc(x.contactEmail)+' ↗</a></span>') : '')
           + (x.deadline ? ('<span><b>截标日：</b><span class="mx-warn">'+esc(x.deadline)+'</span></span>') : '')
           + '</div>')
         : '';
@@ -9119,6 +9242,9 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       .then(function(j){
         if(j && Array.isArray(j.items)){
           feedData = j;
+          if(j.fxRates && typeof window.friesgoApplySameOriginFx === "function"){
+            window.friesgoApplySameOriginFx(j.fxRates, j.fxDate || j.updatedDate || "今日同源");
+          }
           window._radarLoadState = j.items.length ? "ok" : "empty";
           renderFeed();
           if(pendingDeepLinkId && typeof window.openRadarDeepLink === "function"){

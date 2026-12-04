@@ -362,9 +362,47 @@ APIFY_ACTORS = {
     "facebook": "apify~facebook-comments-scraper",
     "facebook_posts": "apify~facebook-posts-scraper",
     "facebook_ads": "apify~facebook-ads-scraper",
-    "instagram": "apify~instagram-comment-scraper",
+    "instagram": "apify~instagram-scraper",
     "instagram_posts": "apify~instagram-scraper",
+    "instagram_hashtag": "apify~instagram-hashtag-scraper",
 }
+
+# V6.0 Universal Multi-Product Physical-Grade Gate & Short-Video Inquiry Booster
+V6_INDUSTRIAL_SPEC_RE = re.compile(
+    r"(?:\b(?:pn\s*1[06]|pn\s*25|pn\s*40|dn\s*[5-9]\d|dn\s*[1-9]\d{2,3}|pe\s*100|sdr\s*1[17]|hdpe|flang(?:e|ed)|"
+    r"msv-?f2|staf-?sg|afp|vfg2|da\s*516|dpcv|balancing\s+valve|district\s+cooling|chiller\s+plant|tab\s+hvac|"
+    r"xps\s+(?:board|insulation)|wedi|tile\s+backer|sandwich\s+panel|underfloor\s+heating|"
+    r"11\s*kv|33\s*kv|xlpe|swa\s+cable|switchgear|transformer|rotary\s+screw|\d{2,3}\s*kw|"
+    r"slurry\s+pump|cr27|tailings|warman|peb\s+steel|h-?beam|astm\s+a325|center\s+pivot|solar\s+borehole)\b|"
+    r"бтп|итп|цтп|бмк|пто|ру\s*16|ру\s*25|ду\s*\d{2,3}|гост\s*33259|теплосет|сэндвич-?панел|пеноплэкс)",
+    re.I,
+)
+V6_RETAIL_HARDWARE_RE = re.compile(
+    r"(?:\b(?:(?:home|kitchen|bathroom)\s+(?:faucet|sink|tap|shower|plumbing)|shower\s+head|garden\s+hose|aquarium\s+pump|fish\s+tank|car\s+wash\s+pump|"
+    r"household\s+wire|diy\s+home|valtec|stout|itap|wall-?hung\s+boiler)\b|"
+    r"сантехник[аи]|для\s+дома\s+и\s+дачи|радиатор(?:ы|ов)\s+в\s+квартиру|электрический\s+тёплый\s+пол)",
+    re.I,
+)
+V6_SHORT_VIDEO_INQUIRY_RE = re.compile(
+    r"(?:\b(?:price|prices|cost|how\s+much|quote|quotation|catalog|catalogue|brochure|whatsapp|wa\b|dm\b|pm\b|inbox|"
+    r"contact|supplier|factory|manufacturer|distributor|wholesale|order|buy|shipping|export|"
+    r"harga|berapa|kirim|pesan|beli|grosir|pabrik|precio|cuanto|cuánto|cotización|proveedor|fábrica|"
+    r"bao\s+nhiêu|giá|liên\s+hệ|nhà\s+máy|báo\s+giá|цена|прайс|сколько\s+стоит|оптом|поставщик)\b|"
+    r"كم\s*السعر|بكام|السعر|كتالوج|واتساب|مورد|مصنع)",
+    re.I,
+)
+IG_INDUSTRIAL_HASHTAGS = [
+    ("монтажитп", "ru", "valve_pipe", "Kazakhstan"),
+    ("бтпастана", "ru", "valve_pipe", "Kazakhstan"),
+    ("котельнаяалматы", "ru", "valve_pipe", "Kazakhstan"),
+    ("districtcooling", "en", "valve_pipe", "United Arab Emirates"),
+    ("tabhvac", "en", "valve_pipe", "United Arab Emirates"),
+    ("hdpepipe", "en", "valve_pipe", "Indonesia"),
+    ("industrialvalve", "en", "valve_pipe", "Saudi Arabia"),
+    ("xpsinsulation", "en", "building_materials", "Kazakhstan"),
+    ("steelstructure", "en", "steel_fastener", "Saudi Arabia"),
+    ("slurrypump", "en", "mining", "Chile"),
+]
 
 COUNTRY_TO_ISO2 = {v: k for k, v in ISO2_TO_COUNTRY.items()}
 
@@ -967,10 +1005,12 @@ def enrich_youtube_author_bios(candidates):
 
 
 def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=None, reply_variant_stats=None, idx_seed=0):
-    """Deterministic L0 pre-filter & B2B/pain-point/retail scorer with V5.0 dynamic noise shield & A/B reply variant."""
+    """Deterministic L0 pre-filter & B2B/pain-point/retail scorer with V6.0 physical-grade gate & short-video booster."""
     text = str(raw_item.get("commentText") or "").strip()
+    plat_lower = str(raw_item.get("platform") or "youtube").lower()
     meaningful_chars = re.sub(r"[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF\u0600-\u06FF\u0900-\u09FF\u0E00-\u0E7F\u1000-\u109F\u1780-\u17FF\u4E00-\u9FFF]+", "", text)
-    if len(text) < 4 or len(meaningful_chars) < 4:
+    min_len = 2 if plat_lower in ("tiktok", "instagram", "facebook") else 4
+    if len(text) < min_len or len(meaningful_chars) < min_len:
         return None
     pub_raw = str(raw_item.get("publishedAt") or "").strip()
     if max_age_days and max_age_days > 0 and pub_raw and not is_within_max_age(pub_raw, max_age_days):
@@ -982,6 +1022,7 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
             "commentZh": f"[疑似同行/广告] {text[:160]}",
         }
     post_title_s = str(raw_item.get("postTitle") or "")
+    combined_ctx = f"{text} {post_title_s}"
     if negative_rules:
         if match_dynamic_negative_rules(post_title_s, negative_rules, scope="video_title", hit_counter=rule_hits) or match_dynamic_negative_rules(
             text, negative_rules, scope="comment", hit_counter=rule_hits
@@ -991,18 +1032,27 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
                 "intentScore": 5,
                 "commentZh": f"[动态黑名单拦截] {text[:160]}",
             }
-    c_en, c_cn = detect_country(text + " " + post_title_s, raw_item.get("countryHint") or "")
+    has_ind_spec = bool(V6_INDUSTRIAL_SPEC_RE.search(combined_ctx))
+    # V6.0 Physical-Grade Gate: drop consumer/DIY home hardware noise unless heavy industrial specs are present
+    if V6_RETAIL_HARDWARE_RE.search(combined_ctx) and not has_ind_spec:
+        return {
+            "intentGrade": "C",
+            "intentScore": 8,
+            "commentZh": f"[物理分级剔除·民用五金/家装] {text[:160]}",
+        }
+    c_en, c_cn = detect_country(combined_ctx, raw_item.get("countryHint") or "")
     contacts = extract_contacts(text, c_en)
     has_ct = bool(contacts["contactEmail"] or contacts["contactPhone"] or contacts["contactWhatsapp"])
     has_hi = bool(HIGH_INTENT_RE.search(text))
     has_med = bool(MEDIUM_INTENT_RE.search(text))
     has_pain = bool(PAIN_POINT_RE.search(text))
-    has_b2b = bool(B2B_BULK_RE.search(text))
+    has_b2b = bool(B2B_BULK_RE.search(text)) or has_ind_spec
+    has_short_inq = bool(V6_SHORT_VIDEO_INQUIRY_RE.search(text))
     is_retail = bool(RETAIL_NOISE_RE.search(text)) and not has_b2b
     reply_count = raw_item.get("replyCount")
     unreplied = reply_count == 0
     lang = detect_script_lang(text, raw_item.get("langHint") or (COUNTRY_META.get(c_en) or ("", "en", ""))[1])
-    prod_cat = detect_product_category(text + " " + post_title_s, raw_item.get("productCategory") or "chemical_env")
+    prod_cat = detect_product_category(combined_ctx, raw_item.get("productCategory") or "chemical_env")
 
     signal_kind = "direct_inquiry"
     if has_pain:
@@ -1016,8 +1066,12 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
         grade, score = "A", 90
     elif has_hi:
         grade, score = "A", 84
-    elif has_ct and has_med:
+    elif has_ct and (has_med or has_short_inq):
         grade, score = "A", 82
+    elif plat_lower in ("tiktok", "instagram", "facebook") and has_short_inq and not is_retail:
+        # V6.0: TikTok/IG/FB buyers routinely leave short inquiry comments ("price?", "berapa?", "كم السعر", "DM") under industrial videos
+        grade, score = ("A", 82) if has_b2b else ("B", 72)
+        signal_kind = "short_video_inquiry"
     elif has_pain or has_ct or has_med:
         grade, score = "B", 65
     else:
@@ -1622,8 +1676,8 @@ def harvest_apify_platforms(
                         method="POST",
                         payload={
                             "startUrls": [{"url": u} for u in fb_pages],
-                            "resultsLimit": 4,
-                            "onlyPostsNewerThan": f"{max(max_age_days, 14)} days",
+                            "resultsLimit": 6,
+                            "onlyPostsNewerThan": f"{max(max_age_days, 30)} days",
                         },
                         timeout=75,
                     )
@@ -1711,7 +1765,7 @@ def harvest_apify_platforms(
         elif plat == "facebook":
             actor_input = {"startUrls": [{"url": u} for u in direct_post_urls[:4]], "resultsLimit": cap_comments}
         else:
-            actor_input = {"directUrls": direct_post_urls[:4], "resultsLimit": cap_comments}
+            actor_input = {"directUrls": direct_post_urls[:4], "resultsType": "comments", "resultsLimit": cap_comments}
 
         try:
             endpoint = f"https://api.apify.com/v2/acts/{actor}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=90"
@@ -1910,10 +1964,11 @@ def harvest_apify_platforms(
                     f"&q={urllib.parse.quote(fb_q)}&search_type=keyword_unordered"
                 )
                 ep_ads = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['facebook_ads']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+                # apify~facebook-ads-scraper expects `urls` (array of {url}) — sending `startUrls` caused HTTP 400 Bad Request
                 _, ads = http_json(
                     ep_ads,
                     method="POST",
-                    payload={"startUrls": [{"url": ad_lib_url}], "resultsLimit": 6},
+                    payload={"urls": [{"url": ad_lib_url}], "count": 6},
                     timeout=85,
                 )
                 ad_targets = {}
@@ -1938,8 +1993,8 @@ def harvest_apify_platforms(
                         method="POST",
                         payload={
                             "startUrls": [{"url": m["url"]} for m in list(ad_targets.values())[:2]],
-                            "resultsLimit": 3,
-                            "onlyPostsNewerThan": f"{max(max_age_days, 14)} days",
+                            "resultsLimit": 5,
+                            "onlyPostsNewerThan": f"{max(max_age_days, 30)} days",
                         },
                         timeout=75,
                     )
@@ -2015,6 +2070,64 @@ def harvest_apify_platforms(
             except Exception as e:
                 print(f"[WARN] Apify FB Ad Library interception skipped ({fb_q}): {e}")
 
+    # 4. V6.0 Instagram Field-Site Industrial Hashtag Discovery (CIS heating/boiler sites + Gulf District Cooling/TAB + multi-product)
+    should_run_ig_tags = (
+        "instagram" in enabled_platforms
+        and (remaining_usd - est_usd) >= 0.35
+        and (hour_slot in (1, 3) or trigger_source == "workflow_dispatch")
+        and bool(IG_INDUSTRIAL_HASHTAGS)
+    )
+    if should_run_ig_tags:
+        ig_tag, ig_lang, ig_cat, ig_country = IG_INDUSTRIAL_HASHTAGS[day_slot % len(IG_INDUSTRIAL_HASHTAGS)]
+        try:
+            ep_ig_tag = f"https://api.apify.com/v2/acts/{APIFY_ACTORS['instagram_hashtag']}/run-sync-get-dataset-items?token={urllib.parse.quote(token)}&timeout=75"
+            _, ig_posts = http_json(
+                ep_ig_tag,
+                method="POST",
+                payload={"hashtags": [ig_tag], "resultsLimit": 8},
+                timeout=85,
+            )
+            ig_found = 0
+            if isinstance(ig_posts, list):
+                est_usd += (len(ig_posts) / 1000.0) * APIFY_COST_PER_1K["instagram_posts"]
+                for ip in ig_posts:
+                    if not isinstance(ip, dict):
+                        continue
+                    purl = str(ip.get("url") or "").strip()
+                    caption = str(ip.get("caption") or f"#{ig_tag}")[:200]
+                    for lc in (ip.get("latestComments") or []):
+                        if not isinstance(lc, dict):
+                            continue
+                        ctext = str(lc.get("text") or "").strip()
+                        pts = str(lc.get("timestamp") or ip.get("timestamp") or "").strip()
+                        if not ctext or (pts and not is_within_max_age(pts, max_age_days)):
+                            continue
+                        cauth = str(lc.get("ownerUsername") or "IG Buyer").strip()
+                        raw_items.append({
+                            "platform": "instagram",
+                            "sourceMode": "hashtag_discovery",
+                            "watchlistHandle": f"#{ig_tag}",
+                            "watchlistId": "",
+                            "seedArmId": "",
+                            "externalCommentId": str(lc.get("id") or ""),
+                            "replyCount": None,
+                            "countryHint": ig_country,
+                            "langHint": ig_lang,
+                            "tier": "T1",
+                            "productCategory": ig_cat,
+                            "authorName": cauth,
+                            "authorHandle": cauth,
+                            "authorProfileUrl": f"https://www.instagram.com/{cauth}/" if cauth else "",
+                            "commentText": ctext,
+                            "postTitle": caption,
+                            "postUrl": purl,
+                            "publishedAt": pts or now_iso(),
+                        })
+                        ig_found += 1
+            print(f"[INFO] Apify Instagram hashtag '#{ig_tag}' returned {ig_found} fresh comments (<= {max_age_days}d), est=${est_usd:.4f}")
+        except Exception as e_ig:
+            print(f"[WARN] Apify Instagram hashtag '#{ig_tag}' skipped: {e_ig}")
+
     return raw_items, round(est_usd, 4), fused
 
 
@@ -2028,7 +2141,13 @@ REDDIT_INDUSTRIAL_SUB_LIST = [
     "Construction",
     "Manufacturing",
 ]
-REDDIT_VALVE_PIPE_RE = re.compile(CATEGORY_PATTERNS[0][1], re.I)
+REDDIT_VALVE_PIPE_RE = re.compile(
+    CATEGORY_PATTERNS[0][1]
+    + r"|\b(?:xps\s+insulation|underfloor\s+heating|tile\s+backer|sandwich\s+panel|"
+    + r"steel\s+structure|prefab\s+warehouse|xlpe\s+cable|switchgear|transformer|"
+    + r"screw\s+air\s+compressor|slurry\s+pump|solar\s+borehole\s+pump|balancing\s+valve|dpcv|district\s+cooling)\b",
+    re.I,
+)
 REDDIT_GNEWS_QUERIES = [
     ("site:reddit.com (\"HDPE pipe\" OR \"PE100\" OR \"butt fusion\" OR \"electrofusion\")", "valve_pipe"),
     ("site:reddit.com (\"gate valve\" OR \"butterfly valve\" OR \"ball valve\" OR \"industrial flange\")", "valve_pipe"),
@@ -2085,11 +2204,13 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
             "publishedAt": pub_iso or now_iso(),
         })
 
-    # Tier 1: Arctic Shift public Reddit mirror (works cleanly from GitHub Actions cloud IPs, zero API key)
+    # Tier 1: Arctic Shift public Reddit mirror (polite 1.2s spacing prevents 422 timeouts)
     picked_subs = [REDDIT_INDUSTRIAL_SUB_LIST[(day_slot + i) % len(REDDIT_INDUSTRIAL_SUB_LIST)] for i in range(4)]
-    for sub in picked_subs:
+    for sub_idx, sub in enumerate(picked_subs):
         if len(raw_items) >= max_items:
             break
+        if sub_idx > 0:
+            time.sleep(1.2)
         try:
             qs = urllib.parse.urlencode({
                 "subreddit": sub,
@@ -2127,10 +2248,12 @@ def harvest_reddit_public(max_items=60, max_age_days=DEFAULT_MAX_AGE_DAYS, negat
         except Exception as e:
             print(f"[INFO] Reddit Arctic Shift r/{sub} skipped: {e}")
 
-    # Tier 2: Google News RSS site:reddit.com fallback (always 200 OK from cloud IPs, strictly <= age_days)
-    for q_text, prod_cat in REDDIT_GNEWS_QUERIES:
+    # Tier 2: Google News RSS site:reddit.com fallback (polite 1.0s spacing avoids 429 Too Many Requests)
+    for q_idx, (q_text, prod_cat) in enumerate(REDDIT_GNEWS_QUERIES):
         if len(raw_items) >= max_items:
             break
+        if q_idx > 0:
+            time.sleep(1.0)
         try:
             qs = urllib.parse.urlencode({"q": f"{q_text} when:{age_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
             rss_url = f"https://news.google.com/rss/search?{qs}"

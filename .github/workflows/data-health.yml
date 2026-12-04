@@ -9,6 +9,7 @@ on:
 jobs:
   radar-freshness:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Check radar feed freshness (<= 36h)
@@ -27,6 +28,7 @@ jobs:
 
   policy-review:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Check policy provenance & review deadlines (strict on Mondays)

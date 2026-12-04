@@ -55,3 +55,27 @@ jobs:
             ARGS="$ARGS --dry-run"
           fi
           python3 scripts/harvest_social.py $ARGS
+
+      - name: Auto-sync new social leads & intel buyers into unified CRM pool (V6.0)
+        if: success() && inputs.dry_run != true
+        env:
+          API_BASE: ${{ secrets.FRIESGO_API_BASE || secrets.OPS_API_URL }}
+          OPS_SERVICE_TOKEN: ${{ secrets.OPS_SERVICE_TOKEN }}
+        run: |
+          if [ -n "$API_BASE" ] && [ -n "$OPS_SERVICE_TOKEN" ]; then
+            BASE="${API_BASE%/}"
+            curl -fsS -X POST "$BASE/api/companies/sync-sources" \
+              -H "Content-Type: application/json" \
+              -H "X-OPS-Service-Token: $OPS_SERVICE_TOKEN" \
+              -d '{"include_intel":true,"include_social":true}' && echo "" || echo "::warning::Unified pool sync skipped"
+          fi
+
+      - name: Notify admin if social harvest failed
+        if: failure()
+        env:
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
+        run: python3 scripts/notify_alert.py "⚠️ FriesGo 社媒自动获客任务失败" "social-auto-harvest 运行异常中断，请检查 GitHub Actions 运行日志与 API 配额状态。"

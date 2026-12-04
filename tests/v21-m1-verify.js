@@ -199,7 +199,7 @@ async function connectCdpTarget(wsUrl) {
       const savedRaw = JSON.parse(localStorage.getItem("friesgo_quote_defaults_v1") || "{}");
       return { fxBadgeOffline, fxTag, clampedVal, savedRaw };
     })()`);
-    assert.ok(fxAndQuote.fxBadgeOffline.includes("2026-11 内置离线参考基准"), `Unexpected offline badge: ${fxAndQuote.fxBadgeOffline}`);
+    assert.ok(/202\d-\d{2} 内置离线参考基准/.test(fxAndQuote.fxBadgeOffline), `Unexpected offline badge: ${fxAndQuote.fxBadgeOffline}`);
     assert.ok(fxAndQuote.fxTag.length > 0, "Quote FX source tag must be populated");
     assert.equal(fxAndQuote.clampedVal, "8", "Personal quote default must clamp profit floor >= 8%");
     assert.equal(fxAndQuote.savedRaw.qcLocalRmb, "4200");

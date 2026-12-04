@@ -145,7 +145,7 @@
       var inp = document.getElementById(id);
       if (inp) inp.value = "";
     });
-    var addBox = document.getElementById("cloudNewCompBox");
+    var addBox = document.getElementById("cloudAddCompBox");
     if (addBox) addBox.hidden = true;
 
     notifyCrossModuleRefresh();
@@ -767,11 +767,17 @@
     }
 
     // pool | mine
+    var v6Filter = (global._fgV6CloudFilter || {});
     var params = {
       view: mode === "mine" ? "mine" : "pool",
+      bucket: v6Filter.bucket || "",
       country: (document.getElementById("cloudPoolCountry") || {}).value || "ALL",
       pool_stage: (document.getElementById("cloudPoolStage") || {}).value || "all",
       contact_status: (document.getElementById("cloudPoolStatus") || {}).value || "all",
+      tier_grade: v6Filter.tier_grade || "all",
+      peer_class: v6Filter.peer_class || "all",
+      source_channel: v6Filter.source_channel || "all",
+      include_counts: 1,
       q: ((document.getElementById("cloudPoolSearch") || {}).value || "").trim(),
       limit: uiState.pageLimit,
       offset: uiState.pageOffset,
@@ -783,51 +789,148 @@
       }
       uiState.total = Number(r.data.total || 0);
       uiState.items = r.data.items || [];
-      if (mode === "pool" && params.country === "ALL" && params.pool_stage === "all" && params.contact_status === "all" && !params.q && params.offset === 0) {
+      uiState.bucketCounts = r.data.bucketCounts || null;
+      if (mode === "pool" && !params.bucket && params.country === "ALL" && params.pool_stage === "all" && params.contact_status === "all" && !params.q && params.offset === 0) {
         uiState.bindingCache = uiState.items;
         uiState.bindingTotal = uiState.total;
         uiState.bindingLoadedAt = Date.now();
         notifyCrossModuleRefresh();
       }
       renderCloudCompanyList();
+      if (typeof global._fgV6OnCloudPoolRendered === "function") {
+        try { global._fgV6OnCloudPoolRendered(uiState.items, uiState.bucketCounts, uiState.total); } catch (_v6ce) {}
+      }
     });
   }
+
+  global._fgV6CloudBridge = {
+    reload: function (resetOffset) {
+      if (resetOffset) uiState.pageOffset = 0;
+      loadCloudActiveTab();
+    },
+    getItems: function () { return uiState.items || []; },
+    getBucketCounts: function () { return uiState.bucketCounts || null; },
+    openDetail: openCloudCompanyDetail,
+  };
 
   function renderCloudCompanyList() {
     var body = document.getElementById("cloudPoolListBody");
     var pager = document.getElementById("cloudPoolPager");
     if (!body) return;
     if (!uiState.items.length) {
-      body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted)">当前筛选条件下公海库暂无企业记录。可点击「＋ 新增公海企业」或「📤 6 步迁入本机历史客户」。</div>';
+      body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted)">当前筛选条件下公海库暂无企业记录。可点击上方「⚡ 一键汇入商机库+社媒热盘」或「＋ 新增公海企业」。</div>';
       if (pager) pager.innerHTML = "";
       return;
     }
+    var viewMode = (global._fgV6CloudFilter && global._fgV6CloudFilter.viewMode) || "list";
+    if (viewMode === "funnel") {
+      var stages = [
+        { key: "待开发", label: "📥 待跟进/待开发", items: [] },
+        { key: "已建联", label: "📤 已联系/已建联", items: [] },
+        { key: "有意向", label: "🔥 有意向/推进中", items: [] },
+        { key: "已报价", label: "📄 已报价/成交", items: [] },
+        { key: "Plan B 备选", label: "📌 Plan B / 过滤", items: [] },
+      ];
+      uiState.items.forEach(function (c) {
+        var st = String(c.stage || "待开发");
+        var pm = c.pool_meta || {};
+        if (pm.peer_class === "direct_peer" || pm.plan_b_wake_at || st === "Plan B 备选" || st === "无意向" || st === "同行过滤") stages[4].items.push(c);
+        else if (st === "已报价" || st === "已成交" || c.derived_contact_status === "quoted") stages[3].items.push(c);
+        else if (st === "有意向" || st === "推进中" || st === "寄样/核型" || c.derived_contact_status === "inquired" || c.derived_contact_status === "following_up") stages[2].items.push(c);
+        else if (st === "已建联" || st === "已联系" || c.derived_contact_status === "contacted_no_reply") stages[1].items.push(c);
+        else stages[0].items.push(c);
+      });
+      body.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">' + stages.map(function (col) {
+        return '<div style="background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px">'
+          + '<div style="font-size:12.5px;font-weight:800;color:var(--brown);margin-bottom:8px;display:flex;justify-content:space-between"><span>' + esc(col.label) + '</span><span class="meta-pill" style="padding:0 7px">' + col.items.length + '</span></div>'
+          + (col.items.length
+            ? '<div style="display:grid;gap:7px">' + col.items.map(function (c) {
+                var pm = c.pool_meta || {};
+                var tier = pm.tier_grade || "B";
+                return '<div style="background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px">'
+                  + '<div style="font-weight:800;color:var(--ink)">' + esc(c.canonical_name) + '</div>'
+                  + '<div class="src-ok" style="margin:2px 0">' + esc(c.country_en) + ' · <b>' + esc(tier) + '级</b> · ' + esc(c.stage || "待开发") + '</div>'
+                  + '<div class="pills" style="margin-top:6px;gap:4px">'
+                  + '<button type="button" class="pill" data-open-cloud-comp="' + esc(c.id) + '" style="min-height:24px;padding:1px 7px;font-size:11px">详情</button>'
+                  + '<button type="button" class="pill good-btn" data-v6-triage="' + esc(c.id) + '" data-v6-act="interested" style="min-height:24px;padding:1px 7px;font-size:11px">有意向</button>'
+                  + '<button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="quoted" style="min-height:24px;padding:1px 7px;font-size:11px">已报价</button>'
+                  + '</div></div>';
+              }).join("") + '</div>'
+            : '<div class="src-ok" style="text-align:center;padding:14px 4px">暂无</div>')
+          + '</div>';
+      }).join("") + '</div>';
+      bindPoolListActions(body);
+      return;
+    }
+
     body.innerHTML = '<div style="display:grid;gap:8px">' + uiState.items.map(function (c) {
       var stInfo = STATUS_LABELS[c.derived_contact_status] || STATUS_LABELS.uncontacted;
       var poolLbl = POOL_STAGE_LABELS[c.pool_stage] || c.pool_stage;
       var compLbl = COMP_STATUS_LABELS[c.compliance_status] || c.compliance_status;
       var isBlocked = c.derived_contact_status === "stopped" || c.opt_out_status !== "none" || c.compliance_status === "blocked";
+      var pm = c.pool_meta || {};
+      var ct = c.primary_contact || {};
+      var tier = pm.tier_grade || "B";
+      var tierColor = tier === "S" ? "var(--danger)" : (tier === "A" ? "var(--orange)" : "var(--muted)");
+      var srcMap = { intel_buyer: "商机库", social_youtube: "YouTube", social_tiktok: "TikTok", social_facebook: "Facebook", social_instagram: "Instagram", social_reddit: "Reddit", manual: "手工", osm: "OSM" };
+      var srcTag = pm.source_channel ? ('<span class="meta-pill" style="padding:1px 6px;font-size:11px">来源:' + esc(srcMap[pm.source_channel] || pm.source_channel) + '</span>') : '';
+      var extraBadges = '<span class="meta-pill" style="padding:1px 6px;font-size:11px;font-weight:800;color:' + tierColor + '">' + esc(tier) + '级</span> '
+        + '<span class="meta-pill" style="padding:1px 6px;font-size:11px">阶段:' + esc(c.stage || "待开发") + '</span> '
+        + srcTag;
+      if (pm.plan_b_wake_at) extraBadges += ' <span class="meta-pill" style="padding:1px 6px;font-size:11px;color:var(--med)">📌 Plan B 唤醒:' + esc(pm.plan_b_wake_at) + '</span>';
+      if (pm.peer_class === "direct_peer") extraBadges += ' <span class="mx-bad" style="font-size:11px">🚫 直接同行</span>';
+      else if (pm.peer_class === "potential_partner") extraBadges += ' <span class="mx-ok" style="font-size:11px">🤝 潜在合作方</span>';
+      if (String(c.country_en || "").toLowerCase() === "belarus") extraBadges += ' <span class="mx-warn" style="font-size:11px">🟡 需核实合规本币收款路径</span>';
+      if (pm.russia_reexport_risk === "suspect") extraBadges += ' <span class="mx-bad" style="font-size:11px">🔴 疑似涉俄转口</span>';
+
       var lastEv = c.last_event_summary && c.last_event_summary.employee_name
         ? ('最近动态：<b>' + esc(c.last_event_summary.employee_name) + '</b> · ' + esc(c.last_event_summary.channel || "") + ' · ' + esc(c.last_event_summary.action_outcome || "") + '（' + esc(fmtBjt(c.last_event_summary.occurred_at, { dateOnly: true })) + '）' + (c.last_event_summary.summary ? (' — ' + esc(c.last_event_summary.summary.slice(0, 48))) : ''))
         : '尚无团队联系记录（可优先跟进）';
       var lockLine = c.active_lock
         ? '<div style="font-size:12px;color:var(--med);font-weight:800;margin-top:3px">🔒 同事 ' + esc(c.active_lock.employee_name) + ' 正在通过 ' + esc(c.active_lock.channel) + ' 处理本次联系（锁至 ' + esc(fmtBjt(c.active_lock.expires_at, { timeOnly: true })) + '）</div>'
         : '';
+      var ctQuick = '';
+      if (ct.email) {
+        var wmUrl = global.FG_PLAYBOOKS_V6
+          ? global.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: ct.email, subject: "Industrial Supply Inquiry - " + c.canonical_name })
+          : ("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(ct.email));
+        ctQuick += ' <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(wmUrl) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">🌐 网页邮箱写信</a>';
+      }
+      if (ct.phone_e164) {
+        var waNum = String(ct.phone_e164).replace(/\D+/g, "");
+        if (waNum.length >= 8) {
+          ctQuick += ' <a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(waNum) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">💬 WA直连</a>';
+        }
+      }
+
       return '<div class="ms-card" style="box-shadow:none">'
         + '<div class="ms-card-head">'
         + '  <div class="ms-card-title">' + esc(c.canonical_name) + ' <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + esc(c.country_en) + (c.city ? (' · ' + esc(c.city)) : '') + '</span> <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + esc(poolLbl) + '</span></div>'
         + '  <span class="' + stInfo.cls + '" style="font-size:11.5px">' + esc(stInfo.txt) + '</span>'
         + '</div>'
+        + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0">' + extraBadges + '</div>'
         + '<div class="ms-card-meta">'
-        + '  <div>' + (c.website_domain ? ('🌐 ' + esc(c.website_domain) + ' ｜ ') : '') + (c.product_summary ? ('📦 ' + esc(c.product_summary) + ' ｜ ') : '') + '合规：' + esc(compLbl) + ' ｜ 版本 v' + esc(c.version) + '</div>'
+        + '  <div>' + (c.website_domain ? ('🌐 ' + esc(c.website_domain) + ' ｜ ') : '') + (c.product_summary ? ('📦 ' + esc(c.product_summary) + ' ｜ ') : '') + (ct.email ? ('✉️ ' + esc(ct.email) + ' ｜ ') : '') + (ct.phone_e164 ? ('📱 +' + esc(ct.phone_e164) + ' ｜ ') : '') + '合规：' + esc(compLbl) + '</div>'
         + '  <div>' + lastEv + '</div>'
         + lockLine
         + '</div>'
-        + '<div class="pills" style="margin-top:8px">'
+        + '<div class="pills" style="margin-top:8px;gap:5px">'
         + (isBlocked
-            ? '<button type="button" class="pill danger" disabled style="min-height:30px;padding:3px 10px;font-size:12px;opacity:.75">⛔ 已禁发/退订（硬阻断）</button>'
-            : '<button type="button" class="pill primary" data-cloud-lock="' + esc(c.id) + '" data-cloud-cname="' + esc(c.canonical_name) + '" style="min-height:30px;padding:3px 10px;font-size:12px">⚡ 开始联系（防重锁）</button>')
-        + '  <button type="button" class="pill" data-open-cloud-comp="' + esc(c.id) + '" style="min-height:30px;padding:3px 10px;font-size:12px">📂 详情与团队时间线</button>'
+            ? '<button type="button" class="pill danger" disabled style="min-height:28px;padding:2px 9px;font-size:11.5px;opacity:.75">⛔ 已禁发/退订</button>'
+            : '<button type="button" class="pill primary" data-cloud-lock="' + esc(c.id) + '" data-cloud-cname="' + esc(c.canonical_name) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">⚡ 防重锁联系</button>')
+        + '  <button type="button" class="pill" data-open-cloud-comp="' + esc(c.id) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">📂 详情</button>'
+        + ctQuick
+        + '</div>'
+        + '<div class="pills" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);gap:4px;align-items:center">'
+        + '  <span style="font-size:11px;color:var(--muted);font-weight:700">状态快标：</span>'
+        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="follow_up" style="min-height:24px;padding:1px 7px;font-size:11px">待跟进</button>'
+        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="contacted" style="min-height:24px;padding:1px 7px;font-size:11px">已联系</button>'
+        + '  <button type="button" class="pill good-btn" data-v6-triage="' + esc(c.id) + '" data-v6-act="interested" style="min-height:24px;padding:1px 7px;font-size:11px">🔥有意向</button>'
+        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="in_progress" style="min-height:24px;padding:1px 7px;font-size:11px">推进中</button>'
+        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="quoted" style="min-height:24px;padding:1px 7px;font-size:11px">已报价</button>'
+        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="no_intent" style="min-height:24px;padding:1px 7px;font-size:11px">无意向</button>'
+        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="plan_b" style="min-height:24px;padding:1px 7px;font-size:11px">📌Plan B(+90d)</button>'
+        + '  <button type="button" class="pill danger" data-v6-triage="' + esc(c.id) + '" data-v6-act="direct_peer" style="min-height:24px;padding:1px 7px;font-size:11px">🚫同行过滤</button>'
         + '</div>'
         + '</div>';
     }).join("") + '</div>';
@@ -859,6 +962,21 @@
     container.querySelectorAll("[data-open-cloud-comp]").forEach(function (b) {
       b.addEventListener("click", function () {
         openCloudCompanyDetail(b.getAttribute("data-open-cloud-comp"));
+      });
+    });
+    container.querySelectorAll("[data-v6-triage]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var cid = b.getAttribute("data-v6-triage");
+        var act = b.getAttribute("data-v6-act");
+        b.disabled = true;
+        global.FG_CLOUD.triageCompany(cid, { action: act }).then(function (res) {
+          b.disabled = false;
+          if (!res.ok) { toast((res.data && res.data.error) || "状态更新失败"); return; }
+          var extra = res.data && res.data.negative_rule_added ? "（并已自动加入社媒同行黑名单规则！）" : "";
+          toast("✅ 已一键更新状态：" + (res.data.company && res.data.company.stage ? res.data.company.stage : act) + extra);
+          loadCloudActiveTab();
+          fetchCloudCompaniesForBinding(true);
+        });
       });
     });
   }

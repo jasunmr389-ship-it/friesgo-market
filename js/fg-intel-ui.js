@@ -497,7 +497,7 @@
               '  <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">' +
               (it.buyer_name ? "<b>买家/机构：</b>" + esc(it.buyer_name) + " ｜ " : "") +
               (it.amount ? "<b>金额：</b>" + esc(it.amount) + " ｜ " : "") +
-              (it.contact_email ? '<b>邮箱：</b><a href="mailto:' + esc(it.contact_email) + '">' + esc(it.contact_email) + "</a> ｜ " : "") +
+              (it.contact_email ? '<b>邮箱：</b><a target="_blank" rel="noopener noreferrer" href="' + esc(window.FG_PLAYBOOKS_V6 ? window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: it.contact_email, subject: it.title || "Supply Inquiry" }) : ("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(it.contact_email))) + '">' + esc(it.contact_email) + " ↗</a> ｜ " : "") +
               (it.contact_phone ? "<b>电话：</b>" + esc(it.contact_phone) + " ｜ " : "") +
               (it.deadline ? "<b>截标：</b>" + esc(it.deadline) : "") +
               "  </div>" +
@@ -619,7 +619,7 @@
               '  <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">' +
               "<b>最近项目（" + esc(b.latest_project_date) + "）：</b>" + esc(b.latest_project_title) +
               (b.latest_amount ? " · <b>" + esc(b.latest_amount) + "</b>" : "") +
-              (b.contact_email ? ' ｜ <b>邮箱：</b><a href="mailto:' + esc(b.contact_email) + '">' + esc(b.contact_email) + "</a>" : "") +
+              (b.contact_email ? ' ｜ <b>邮箱：</b><a target="_blank" rel="noopener noreferrer" href="' + esc(window.FG_PLAYBOOKS_V6 ? window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: b.contact_email, subject: b.latest_project_title || "Supply Inquiry" }) : ("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(b.contact_email))) + '">' + esc(b.contact_email) + " ↗</a>" : "") +
               (b.contact_phone ? " ｜ <b>电话：</b>" + esc(b.contact_phone) : "") +
               "  </div>" +
               '  <div class="pills" style="gap:6px">' +

@@ -428,7 +428,10 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js/fg-channels.js"), "utf8"), sandbox);
   const ch = sandbox.FG_CHANNELS;
   assert.ok(ch && typeof ch.getCountryChannel === "function");
-  assert.equal(ch.getCountryChannel("Kazakhstan", "中亚").primaryIm, "Telegram");
+  assert.equal(ch.getCountryChannel("Kazakhstan", "中亚").primaryIm, "WhatsApp");
+  assert.ok(ch.getCountryChannel("Kazakhstan", "中亚").secondaryIm.includes("Telegram"));
+  assert.equal(ch.getCountryChannel("Belarus", "东欧").primaryIm, "Telegram / Viber");
+  assert.equal(ch.getCountryChannel("Mongolia", "东亚").primaryIm, "Facebook Messenger / 微信");
   assert.equal(ch.getCountryChannel("Vietnam", "东南亚").primaryIm, "Zalo");
   assert.equal(ch.getCountryChannel("越南", "东南亚").primaryIm, "Zalo", "Chinese country lookup must resolve Vietnam -> Zalo");
   assert.equal(ch.getCountryChannel("乌克兰", "欧洲").primaryIm, "Telegram / Viber");

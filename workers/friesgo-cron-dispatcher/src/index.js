@@ -149,9 +149,9 @@ async function sendOpsAlert(env, { alertKey, stateCode, text, dedupeMinutes = 30
     : { sent: anySent, status: lastStatus };
 }
 
-export async function dispatchDailyRadarWorkflow(env, { reason = "cron_0600_bjt_prepare", fetchImpl = fetch } = {}) {
+export async function dispatchGithubWorkflow(env, { workflowFile, inputs = {}, reason = "cron_dispatch", fetchImpl = fetch } = {}) {
   const repo = String((env && env.GITHUB_REPO) || "jasunmr389-ship-it/friesgo-market").trim();
-  const workflowFile = String((env && env.WORKFLOW_FILE) || "daily-radar.yml").trim();
+  const wf = String(workflowFile || (env && env.WORKFLOW_FILE) || "daily-radar.yml").trim();
   const ref = String((env && env.TARGET_REF) || "main").trim();
   const token = String((env && env.GITHUB_ACTIONS_DISPATCH_TOKEN) || "").trim();
   const triggeredAtUtc = nowIso();
@@ -160,15 +160,15 @@ export async function dispatchDailyRadarWorkflow(env, { reason = "cron_0600_bjt_
     return {
       ok: false,
       code: "DISPATCH_TOKEN_MISSING",
+      workflowFile: wf,
       reason,
       triggeredAtUtc,
       error: "GITHUB_ACTIONS_DISPATCH_TOKEN secret not configured",
     };
   }
 
-  const url = `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`;
+  const url = `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(wf)}/dispatches`;
   try {
-    // Stage 1/2 prepare-only dispatch: Worker owns 07:25 BJT direct send (V21-N01 / V22-Q04)
     const res = await fetchImpl(url, {
       method: "POST",
       headers: {
@@ -176,18 +176,19 @@ export async function dispatchDailyRadarWorkflow(env, { reason = "cron_0600_bjt_
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
-        "User-Agent": "FriesGo-Cron-Dispatcher/3.1",
+        "User-Agent": "FriesGo-Cron-Dispatcher/6.0",
       },
-      body: JSON.stringify({ ref, inputs: { prepare_only: true } }),
+      body: JSON.stringify({ ref, inputs }),
     });
     if (res.status === 204 || (res.status >= 200 && res.status < 300)) {
-      return { ok: true, status: res.status, repo, workflowFile, ref, reason, triggeredAtUtc };
+      return { ok: true, status: res.status, repo, workflowFile: wf, ref, reason, triggeredAtUtc };
     }
     const errText = await res.text().catch(() => "");
     return {
       ok: false,
       code: "GITHUB_DISPATCH_REJECTED",
       status: res.status,
+      workflowFile: wf,
       reason,
       triggeredAtUtc,
       error: errText.slice(0, 240),
@@ -196,11 +197,21 @@ export async function dispatchDailyRadarWorkflow(env, { reason = "cron_0600_bjt_
     return {
       ok: false,
       code: "GITHUB_DISPATCH_NETWORK_ERROR",
+      workflowFile: wf,
       reason,
       triggeredAtUtc,
       error: String((err && err.message) || err || "").slice(0, 240),
     };
   }
+}
+
+export async function dispatchDailyRadarWorkflow(env, { reason = "cron_0600_bjt_prepare", fetchImpl = fetch } = {}) {
+  return dispatchGithubWorkflow(env, {
+    workflowFile: String((env && env.WORKFLOW_FILE) || "daily-radar.yml").trim(),
+    inputs: { prepare_only: true },
+    reason,
+    fetchImpl,
+  });
 }
 
 /**
@@ -1001,6 +1012,29 @@ export default {
       console.log("[PREPARE_DISPATCH]", JSON.stringify(res));
       return res;
     }
+    if (cron === "30 22 * * *") {
+      // V6.0 (06:30 BJT): Early self-heal — if 06:00 prepare failed/lagged, dispatch catchup 65 min early instead of waiting until 07:35!
+      const bjt = toBeijingParts(new Date());
+      const { envName, opsGeneration } = resolveOpsScope(env);
+      let readyEdition = null;
+      if (env && env.OPS_DB) {
+        readyEdition = await env.OPS_DB.prepare(
+          `SELECT edition_id, status FROM ops_radar_editions
+           WHERE env = ? AND ops_generation = ? AND business_date = ? AND slot = 'morning_0725'
+           ORDER BY edition_revision DESC LIMIT 1`
+        )
+          .bind(envName, opsGeneration, bjt.dateStr)
+          .first()
+          .catch(() => null);
+      }
+      if (!readyEdition) {
+        const retry = await dispatchDailyRadarWorkflow(env, { reason: "cron_0630_bjt_early_self_heal" });
+        console.log("[EARLY_SELF_HEAL_0630]", JSON.stringify(retry));
+        return retry;
+      }
+      console.log("[EARLY_SELF_HEAL_0630_OK]", JSON.stringify(readyEdition));
+      return { ok: true, alreadyPrepared: true, edition: readyEdition };
+    }
     if (cron === "25 23 * * *") {
       // 07:25 BJT: Worker direct morning brief send from frozen OPS_DB edition
       const res = await runScheduledMorningSend(env);
@@ -1018,10 +1052,43 @@ export default {
       }
       return sendRes;
     }
+    if (cron === "50 23 * * *") {
+      // V6.0 (07:50 BJT): Dedicated catchup send tick so 07:35-triggered catchup editions (finishing ~07:41) ALWAYS deliver before 08:00!
+      const sendRes = await runScheduledMorningSend(env);
+      console.log("[MORNING_CATCHUP_SEND_0750]", JSON.stringify(sendRes));
+      return sendRes;
+    }
     if (cron === "0 0 * * *") {
-      // 08:00 BJT: 11-state dual-source full-chain watchdog
+      // V6.0 (08:00 BJT): If today's edition is ready (published_verified / frozen_sending) and before cutoff, auto-deliver FIRST before watchdog!
+      let autoSendRes = null;
+      if (env && env.OPS_DB) {
+        const bjt = toBeijingParts(new Date());
+        const { envName, opsGeneration } = resolveOpsScope(env);
+        const ed = await env.OPS_DB.prepare(
+          `SELECT status FROM ops_radar_editions
+           WHERE env = ? AND ops_generation = ? AND business_date = ? AND slot = 'morning_0725'
+           ORDER BY edition_revision DESC LIMIT 1`
+        )
+          .bind(envName, opsGeneration, bjt.dateStr)
+          .first()
+          .catch(() => null);
+        if (ed && (ed.status === "published_verified" || ed.status === "frozen_sending" || ed.status === "partial_failed")) {
+          autoSendRes = await runScheduledMorningSend(env);
+          console.log("[MORNING_AUTO_SEND_0800]", JSON.stringify(autoSendRes));
+        }
+      }
       const res = await runFullChainWatchdog(env);
       console.log("[WATCHDOG_0800]", JSON.stringify(res));
+      return autoSendRes ? { autoSendRes, watchdog: res } : res;
+    }
+    if (cron === "15 */6 * * *") {
+      // V6.0: Cloudflare-scheduled social harvest (02:15 / 08:15 / 14:15 / 20:15 BJT) — never skipped by GitHub schedule queue!
+      const res = await dispatchGithubWorkflow(env, {
+        workflowFile: "social-auto-harvest.yml",
+        inputs: { tier: "T1", max_age_days: "7" },
+        reason: "cron_6h_social_harvest",
+      });
+      console.log("[SOCIAL_HARVEST_DISPATCH]", JSON.stringify(res));
       return res;
     }
     const res = await runFullChainWatchdog(env);

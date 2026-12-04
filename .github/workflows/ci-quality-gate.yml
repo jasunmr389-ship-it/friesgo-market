@@ -79,6 +79,7 @@ jobs:
           node -c js/fg-country-router.js
           node -c js/fg-i18n-catalog.js
           node -c js/fg-channels.js
+          node -c js/fg-playbooks-v6.js
           node -c js/fg-store.js
           node -c js/fg-cloud.js
           node -c js/fg-cloud-ui.js
@@ -90,6 +91,8 @@ jobs:
           node -c js/fg-rfq-i18n.js
           node -c js/fg-enrichment-ui.js
           node -c js/fg-roi-and-outreach-ui.js
+          node -c js/fg-v6-crm-hub.js
+          node -c js/fg-sales-playbooks-ui.js
           node -c js/fg-market-datasets.js
           node -c js/fg-workbench-app.js
           node -c js/fg-win-flags.js
@@ -136,6 +139,9 @@ jobs:
 
       - name: Run V5.3 + V5.4 QA Hardening, Performance, Windows Flags & PWA Gate
         run: node tests/v53-qa-hardening-verify.js
+
+      - name: Run V6.0 Unified Engineering Upgrade, Multi-Product Playbooks, Unified Pool & Full Backup Gate
+        run: node tests/v60-full-upgrade-verify.js
 
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js

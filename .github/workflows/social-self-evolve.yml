@@ -45,3 +45,13 @@ jobs:
             ARGS="$ARGS --dry-run"
           fi
           python3 scripts/evolve_social.py $ARGS
+
+      - name: Notify admin if weekly self-evolution failed
+        if: failure()
+        env:
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
+        run: python3 scripts/notify_alert.py "⚠️ FriesGo 每周 AI 自进化任务失败" "social-self-evolve 运行异常中断，请检查 GitHub Actions 运行日志。"

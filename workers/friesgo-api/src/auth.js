@@ -353,7 +353,15 @@ export async function probeSchemaHealth(db, env = null) {
       }
     }
 
-    const expectedVersion = v11Detected
+    const v12Detected = tableSet.has("company_pool_meta");
+    const missingV12 = [];
+    if (v12Detected && v11Detected && v10Detected && v9Detected && v8Detected && v7Detected && v6Detected && v5Detected && v4Present) {
+      if (!tableSet.has("company_pool_meta")) missingV12.push("company_pool_meta");
+    }
+
+    const expectedVersion = v12Detected
+      ? 12
+      : v11Detected
       ? 11
       : v10Detected
         ? 10
@@ -389,7 +397,10 @@ export async function probeSchemaHealth(db, env = null) {
                     detectedVersion = 9;
                     if (v10Detected && !missingV10.length) {
                       detectedVersion = 10;
-                      if (v11Detected && !missingV11.length) detectedVersion = 11;
+                      if (v11Detected && !missingV11.length) {
+                        detectedVersion = 11;
+                        if (v12Detected && !missingV12.length) detectedVersion = 12;
+                      }
                     }
                   }
                 }
@@ -411,6 +422,7 @@ export async function probeSchemaHealth(db, env = null) {
       ...(v9Detected ? missingV9 : []),
       ...(v10Detected ? missingV10 : []),
       ...(v11Detected ? missingV11 : []),
+      ...(v12Detected ? missingV12 : []),
     ];
     return {
       schemaVersion: detectedVersion,

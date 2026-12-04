@@ -1,0 +1,378 @@
+#!/usr/bin/env node
+"use strict";
+// FriesGo Global V6.0 Unified Engineering Upgrade Verification Suite:
+// 1. Additive 0012_v6_unified_pool_and_triage.sql migration & dynamic schemaVersion=12 / version=v6.0
+// 2. Unified Customer Pool Backfill & Idempotent Sync (POST /api/companies/sync-sources) + phone_last9 dedup
+// 3. Inline 1-Click Triage (POST /api/companies/:id/triage), Plan B +90d wake, Direct Peer -> social_negative_rules feedback & 5-bucket counts
+// 4. Full V7..V12 Logical Backup & Roundtrip Restore (including composite PK social_reply_variants & company_pool_meta)
+// 5. Universal 9-Product Playbook Engine (js/fg-playbooks-v6.js): Physical Gate, 3-Class Peer Filter, Belarus/Russia Compliance,
+//    HBBV <-> Danfoss/IMI TA Cross-Ref & EN 558-1 DN200 compact warning, Chrome Webmail (zero mailto & zero Telegram), Landed-Cost & Boss 6-KPI Board
+// 6. Python Harvester V6.0 gates (TikTok short inquiry boost, retail hardware veto, radar news spam shield)
+// 7. Static/PWA/Cron invariants: SW Network-First for /data/*, zero href="mailto:", index.html < 320 KB, Cron 06:30/07:50/08:00 & */6 social dispatch
+
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { DatabaseSync } = require("node:sqlite");
+const { pathToFileURL } = require("node:url");
+
+const ROOT = path.resolve(__dirname, "..");
+
+function createD1Adapter(sqliteDb) {
+  function makeStmt(sql, boundArgs = []) {
+    return {
+      bind(...args) {
+        return makeStmt(sql, args);
+      },
+      async first(col) {
+        const row = sqliteDb.prepare(sql).get(...boundArgs);
+        if (!row) return null;
+        return col ? row[col] : { ...row };
+      },
+      async all() {
+        const results = sqliteDb.prepare(sql).all(...boundArgs).map((r) => ({ ...r }));
+        return { results, success: true };
+      },
+      async run() {
+        const info = sqliteDb.prepare(sql).run(...boundArgs);
+        return {
+          success: true,
+          meta: { changes: Number(info.changes || 0), last_row_id: Number(info.lastInsertRowid || 0) },
+        };
+      },
+    };
+  }
+  return {
+    prepare(sql) {
+      return makeStmt(sql);
+    },
+    async batch(stmts) {
+      sqliteDb.exec("BEGIN");
+      try {
+        const out = [];
+        for (const s of stmts) out.push(await s.run());
+        sqliteDb.exec("COMMIT");
+        return out;
+      } catch (err) {
+        sqliteDb.exec("ROLLBACK");
+        throw err;
+      }
+    },
+  };
+}
+
+function createV12Db() {
+  const raw = new DatabaseSync(":memory:");
+  const migrations = [
+    "0001_init.sql",
+    "0004_v3_slice1_orgs_acq_dispatch.sql",
+    "0005_v3_1_social_assist.sql",
+    "0006_v3_1_collab_and_targets.sql",
+    "0007_v3_2_intel_warehouse.sql",
+    "0008_v4_autosocial_harvest.sql",
+    "0009_v4_enrichment_and_rfq_visits.sql",
+    "0010_v4_outreach_and_roi.sql",
+    "0011_v5_self_evolving_flywheel.sql",
+    "0012_v6_unified_pool_and_triage.sql",
+  ];
+  for (const file of migrations) {
+    raw.exec(fs.readFileSync(path.join(ROOT, "workers/friesgo-api/migrations", file), "utf8"));
+  }
+  return { raw, db: createD1Adapter(raw) };
+}
+
+async function callApi(worker, env, method, pathname, { token, headers = {}, body } = {}) {
+  const reqHeaders = new Headers(headers);
+  if (token) reqHeaders.set("Authorization", `Bearer ${token}`);
+  if (body !== undefined && !reqHeaders.has("Content-Type")) {
+    reqHeaders.set("Content-Type", "application/json");
+  }
+  const req = new Request(`https://api.test${pathname}`, {
+    method,
+    headers: reqHeaders,
+    body: body !== undefined ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
+  });
+  const res = await worker.fetch(req, env);
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = text;
+  }
+  return { status: res.status, data };
+}
+
+(async () => {
+  console.log("=== FriesGo Global V6.0 Unified Engineering Upgrade Verification Suite ===");
+
+  const workerMod = await import(pathToFileURL(path.join(ROOT, "workers/friesgo-api/src/index.js")).href);
+  const totpMod = await import(pathToFileURL(path.join(ROOT, "workers/friesgo-api/src/totp.js")).href);
+  const worker = workerMod.default;
+
+  const { raw, db } = createV12Db();
+  const env = {
+    DB: db,
+    AUTH_PEPPER: "v6_test_pepper_secure_2026",
+    TOTP_ENC_KEY: crypto.randomBytes(32).toString("base64"),
+    BOOTSTRAP_SECRET: "v6_boot_secret_2026",
+    OPS_SERVICE_TOKEN: "v6_ops_token_secret_2026",
+    V3_SLICE1_ENABLED: "1",
+    V31_AI_ASSIST_ENABLED: "0",
+    ENVIRONMENT: "test",
+    ALLOWED_ORIGINS: "https://jasunmr389-ship-it.github.io",
+  };
+
+  // V6.0-1: Health check reports schemaVersion=12 and version=v6.0
+  const health = await callApi(worker, env, "GET", "/api/health");
+  assert.equal(health.status, 200);
+  assert.equal(health.data.schemaVersion, 12, "0012 migration must report schemaVersion=12");
+  assert.equal(health.data.version, "v6.0", "0012 + V3 enabled must report version=v6.0");
+  assert.equal(health.data.schemaReady, true);
+  console.log("  PASS V6.0-1: 0012 additive migration & dynamic schemaVersion=12 / version=v6.0 verified");
+
+  // Bootstrap super_admin + TOTP
+  const boot = await callApi(worker, env, "POST", "/api/auth/bootstrap", {
+    headers: { "X-Bootstrap-Secret": env.BOOTSTRAP_SECRET },
+    body: { login_id: "admin_v6", display_name: "Boss V6", password: "StrongPassword#2026!" },
+  });
+  assert.equal(boot.status, 201);
+  const loginRes = await callApi(worker, env, "POST", "/api/auth/login", {
+    body: { login_id: "admin_v6", password: "StrongPassword#2026!" },
+  });
+  assert.equal(loginRes.status, 200);
+  const adminTok = loginRes.data.token;
+  const totpSetup = await callApi(worker, env, "POST", "/api/auth/totp/setup", { token: adminTok });
+  const totpConfirm = await callApi(worker, env, "POST", "/api/auth/totp/confirm", {
+    token: adminTok,
+    body: { totp_code: await totpMod.generateTotpCode(totpSetup.data.secretBase32) },
+  });
+  assert.equal(totpConfirm.status, 200);
+  const recoveryCodes = totpSetup.data.recoveryCodes || [];
+  assert.ok(recoveryCodes.length >= 4);
+
+  // V6.0-2: Seed intel_buyers + social_harvest_leads + composite-PK social_reply_variants -> Sync to Unified Pool
+  const now = new Date().toISOString();
+  raw.prepare(
+    `INSERT INTO intel_buyers (buyer_key, buyer_name, buyer_role, country_en, country_cn, region, contact_email, contact_phone, has_contact, product_tags, project_count, award_count, design_count, latest_project_uid, latest_project_date, latest_project_title, latest_amount, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run("bk_kz_1", "TOO KazTeploSkid", "epc_contractor", "Kazakhstan", "哈萨克斯坦", "中亚", "tender@kazteplo.kz", "+7 701 555-88-99", 1, "heating,valve", 3, 2, 0, "it1", "2026-12-01", "Astana BTP District Heating Retrofit", "$4.2M", now, now);
+
+  raw.prepare(
+    `INSERT INTO intel_buyers (buyer_key, buyer_name, buyer_role, country_en, country_cn, region, contact_email, contact_phone, has_contact, product_tags, project_count, award_count, design_count, latest_project_uid, latest_project_date, latest_project_title, latest_amount, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run("bk_by_1", "MinskTeploEnergo OAO", "project_owner", "Belarus", "白俄罗斯", "东欧", "zakup@minskteplo.by", "+375 29 333 22 11", 1, "heating", 2, 1, 0, "it2", "2026-12-02", "Minsk Heating Pipe Upgrade", "$2.1M", now, now);
+
+  raw.prepare(
+    `INSERT INTO intel_buyers (buyer_key, buyer_name, buyer_role, country_en, country_cn, region, contact_email, contact_phone, has_contact, product_tags, project_count, award_count, design_count, latest_project_uid, latest_project_date, latest_project_title, latest_amount, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run("bk_ru_1", "MosValveSanctioned", "epc_contractor", "Russia", "俄罗斯", "东欧", "info@mosvalve.ru", "+7 495 111 22 33", 1, "valve", 1, 0, 0, "it3", "2026-12-02", "Blocked RU Project", "$1M", now, now);
+
+  raw.prepare(
+    `INSERT INTO social_harvest_leads (lead_uid, org_id, platform, source_mode, country_en, country_cn, lang, tier, product_category, product_tags, intent_grade, intent_score, author_name, author_handle, comment_text, post_title, post_url, contact_whatsapp, has_contact, first_seen_at, last_seen_at)
+     VALUES (?, 'org_friesgo_main', 'tiktok', 'keyword_discovery', 'Indonesia', '印度尼西亚', 'id', 'T1', 'valve_pipe', 'valve_pipe', 'A', 86, 'CV Karya MEP', '@karyamep', 'berapa harga DN150 PN16?', 'HDPE Valve Factory', 'https://tiktok.com/@x/video/1', '+62 812 9988 7766', 1, ?, ?)`
+  ).run("sh_tt_1", now, now);
+
+  raw.prepare(
+    `INSERT INTO social_reply_variants (org_id, lang, variant_key, impressions, copy_clicks, wa_clicks, claimed_count, replied_count, win_score, updated_at)
+     VALUES ('org_friesgo_main', 'en', 'v6_track2_pain', 12, 5, 3, 2, 1, 2.4, ?)`
+  ).run(now);
+
+  // Sync via OPS token (run 1)
+  const sync1 = await callApi(worker, env, "POST", "/api/companies/sync-sources", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+    body: { include_intel: true, include_social: true },
+  });
+  assert.equal(sync1.status, 200);
+  assert.equal(sync1.data.synced.intel_inserted, 3);
+  assert.equal(sync1.data.synced.social_inserted, 1);
+  assert.equal(sync1.data.synced.total_companies_now, 4);
+
+  // Sync via Bearer token (run 2 -> strictly idempotent, 0 new inserts!)
+  const sync2 = await callApi(worker, env, "POST", "/api/companies/sync-sources", {
+    token: adminTok,
+    body: { include_intel: true, include_social: true },
+  });
+  assert.equal(sync2.status, 200);
+  assert.equal(sync2.data.synced.intel_inserted, 0);
+  assert.equal(sync2.data.synced.social_inserted, 0);
+  assert.equal(sync2.data.synced.total_companies_now, 4);
+
+  // Verify Belarus gets compliance_status=review and Russia gets compliance_status=blocked
+  const listAll = await callApi(worker, env, "GET", "/api/companies?include_counts=1&limit=50", { token: adminTok });
+  assert.equal(listAll.status, 200);
+  assert.equal(listAll.data.total, 4);
+  assert.equal(listAll.data.bucketCounts.total, 4);
+  const byRow = listAll.data.items.find((x) => x.country_en === "Belarus");
+  const ruRow = listAll.data.items.find((x) => x.country_en === "Russia");
+  const kzRow = listAll.data.items.find((x) => x.country_en === "Kazakhstan");
+  assert.equal(byRow.compliance_status, "review", "Belarus must be marked review for local-currency compliance");
+  assert.equal(ruRow.compliance_status, "blocked", "Russia must be strictly blocked");
+  assert.equal(kzRow.pool_meta.phone_last9, "015558899", "Phone last 9 digits must be normalized (+77015558899 -> 015558899)");
+
+  // Verify cross-format phone_last9 dedup catches 8 (701) 555 88 99!
+  const dedup = await callApi(worker, env, "POST", "/api/companies/dedupe-batch", {
+    token: adminTok,
+    body: { items: [{ canonical_name: "Another Kaz Subsidiary", country_en: "Kazakhstan", phone: "8 (701) 555 88 99" }] },
+  });
+  assert.equal(dedup.status, 200);
+  assert.equal(dedup.data.results[0].status, "suspect_duplicate", "Cross-format phone_last9 duplicate must be flagged");
+  console.log("  PASS V6.0-2: Unified pool idempotent sync, Belarus review / Russia block, and cross-format phone_last9 dedup verified");
+
+  // V6.0-3: Inline 1-Click Triage (interested -> plan_b -> direct_peer -> negative rule feedback)
+  const trInt = await callApi(worker, env, "POST", `/api/companies/${kzRow.id}/triage`, {
+    token: adminTok,
+    body: { action: "interested", reason: "Asked for DN150 SPF45 quote" },
+  });
+  assert.equal(trInt.status, 200);
+  assert.equal(trInt.data.company.stage, "有意向");
+  assert.equal(trInt.data.company.pool_stage, "active");
+
+  const trPlanB = await callApi(worker, env, "POST", `/api/companies/${byRow.id}/triage`, {
+    token: adminTok,
+    body: { action: "plan_b", reason: "Has European stock now, revisit next quarter" },
+  });
+  assert.equal(trPlanB.status, 200);
+  assert.equal(trPlanB.data.company.stage, "Plan B 备选");
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(trPlanB.data.pool_meta.plan_b_wake_at), "Plan B must set +90d wake date");
+
+  const ttRow = listAll.data.items.find((x) => x.country_en === "Indonesia");
+  const trPeer = await callApi(worker, env, "POST", `/api/companies/${ttRow.id}/triage`, {
+    token: adminTok,
+    body: { action: "direct_peer", reason: "Verified competing valve factory" },
+  });
+  assert.equal(trPeer.status, 200);
+  assert.equal(trPeer.data.pool_meta.peer_class, "direct_peer");
+  assert.equal(trPeer.data.company.opt_out_status, "marketing_blocked");
+  assert.equal(trPeer.data.negative_rule_added, true, "Direct peer triage must auto-feed social_negative_rules");
+
+  const planBList = await callApi(worker, env, "GET", "/api/companies?bucket=plan_b&include_counts=1", { token: adminTok });
+  assert.equal(planBList.data.total, 1);
+  assert.equal(planBList.data.bucketCounts.plan_b, 1);
+  assert.equal(planBList.data.bucketCounts.peer, 1);
+  console.log("  PASS V6.0-3: Inline 1-click triage, Plan B +90d bucket, Direct Peer negative-rule feedback & bucketCounts verified");
+
+  // V6.0-4: Full V7..V12 Backup & Roundtrip Restore (including composite-PK social_reply_variants & company_pool_meta)
+  const exp = await callApi(worker, env, "POST", "/api/admin/export-backup", {
+    token: adminTok,
+    body: { totp_code: recoveryCodes[0] },
+  });
+  assert.equal(exp.status, 200);
+  assert.equal(exp.data.schemaVersion, 12);
+  assert.equal(exp.data.backupVersion, "v6.0-full-backup-12");
+  assert.equal(exp.data.counts.intel_buyers, 3);
+  assert.equal(exp.data.counts.social_harvest_leads, 1);
+  assert.equal(exp.data.counts.company_pool_meta, 4);
+  assert.equal(exp.data.counts.social_reply_variants, 1);
+  assert.ok(exp.data.counts.social_negative_rules >= 1);
+
+  const rst = await callApi(worker, env, "POST", "/api/admin/restore-backup", {
+    token: adminTok,
+    body: {
+      totp_code: recoveryCodes[1],
+      confirmPhrase: "RESTORE_CONFIRM",
+      counts: exp.data.counts,
+      snapshotSha256: exp.data.snapshotSha256,
+      tables: exp.data.tables,
+    },
+  });
+  assert.equal(rst.status, 200, `Restore failed: ${JSON.stringify(rst.data)}`);
+  assert.equal(rst.data.reconciled, true);
+  assert.equal(rst.data.restoredCounts.company_pool_meta, 4);
+  assert.equal(rst.data.restoredCounts.social_reply_variants, 1);
+
+  const postVer = await callApi(worker, env, "POST", "/api/admin/post-restore-verify", {
+    token: adminTok,
+    body: { totp_code: recoveryCodes[2], expectedJobId: rst.data.jobId, expectedSnapshotSha256: exp.data.snapshotSha256 },
+  });
+  assert.equal(postVer.status, 200);
+  assert.equal(postVer.data.report.restoreFreezeCleared, true);
+  console.log("  PASS V6.0-4: Full V7..V12 backup & roundtrip restore (incl. composite PK social_reply_variants & company_pool_meta) verified");
+
+  // V6.0-5: Universal 9-Product Playbooks, HBBV Cross-Ref, Webmail Zero-Telegram, Landed-Cost & Boss 6-KPI
+  require(path.join(ROOT, "js/fg-playbooks-v6.js"));
+  const pb = globalThis.FG_PLAYBOOKS_V6;
+  assert.equal(pb.listPlaybooks().length, 9, "Must cover all 9 product lines");
+  for (const key of ["all", "valve_balance", "valve_pump", "xps_board", "steel_fastener", "cable_power", "machinery", "mining", "agri"]) {
+    const p = pb.getPlaybook(key);
+    assert.ok(p.hostFactories.length >= 2 && p.competitorSkus.length >= 2 && p.siteHashtags.length >= 4, `Playbook ${key} incomplete`);
+  }
+  assert.equal(pb.evaluatePhysicalGate("Продажа сантехника Valtec 1/2\"", "valve_balance").grade, "retail_reject");
+  assert.equal(pb.evaluatePhysicalGate("Монтаж БТП и ИТП, Danfoss MSV-F2 DN150 PN16", "valve_balance").grade, "industrial");
+  assert.equal(pb.evaluatePhysicalGate("300 kPa cold storage XPS insulation 40HQ", "xps_board").grade, "industrial");
+  assert.equal(pb.checkComplianceV6("Belarus", "Minsk BTP", "").level, "amber");
+  assert.equal(pb.checkComplianceV6("Russia", "Moscow", "").level, "red");
+  assert.equal(pb.checkComplianceV6("Kazakhstan", "mail@factory.ru", "").russiaReexportRisk, "suspect");
+
+  const xref = pb.lookupValveCrossRef("MSV-F2 DN200");
+  assert.equal(xref.series[0].hbbv, "SPF45");
+  assert.equal(xref.lengthRow.hbbv, 495);
+  assert.equal(xref.lengthRow.dropIn, false, "DN200 must honestly flag compact 495mm vs 600mm");
+  assert.equal(pb.lookupValveCrossRef("DN150").lengthRow.hbbv, 480);
+  assert.equal(pb.lookupValveCrossRef("DN150").lengthRow.dropIn, true);
+
+  const wmUrl = pb.buildChromeWebmailUrl("gmail", {
+    to: "buyer@kazteplo.kz",
+    subject: "HBBV Technical Match",
+    body: "Hello,\nLine 1\nTelegram: @should_be_stripped\nhttps://t.me/also_stripped\nBest regards",
+  });
+  assert.ok(wmUrl.startsWith("https://mail.google.com/mail/"), "Must use Chrome Webmail URL, never mailto:");
+  assert.ok(!/telegram|t\.me/i.test(decodeURIComponent(wmUrl)), "Formal webmail body must strip Telegram");
+
+  const lcPass = pb.evaluateLandedCostCheck({ landedUsd: 40, distributorMarginPct: 25, competitorLocalUsd: 60 });
+  assert.equal(lcPass.pass, true);
+  const lcFail = pb.evaluateLandedCostCheck({ landedUsd: 55, distributorMarginPct: 25, competitorLocalUsd: 60 });
+  assert.equal(lcFail.pass, false);
+
+  const kpi = pb.computeBossSixKpis([
+    { country_en: "Kazakhstan", stage: "有意向" },
+    { country_en: "Kazakhstan", stage: "已报价" },
+    { country_en: "UAE", stage: "同行过滤", pool_meta: { peer_class: "direct_peer" } },
+  ]);
+  assert.equal(kpi.peerAlert, true, "Peer rate 33.3% > 5% must trigger yellow alert");
+  console.log("  PASS V6.0-5: Universal 9-product playbooks, HBBV cross-ref, zero-Telegram webmail, landed-cost & Boss 6-KPI verified");
+
+  // V6.0-6: Python Harvester V6.0 Gates & Radar Noise Filter
+  const pyOut = execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import scripts.harvest_social as hs, scripts.fetch_radar as fr
+# TikTok short inquiry boost
+tt = hs.rule_score_comment({"platform": "tiktok", "commentText": "berapa?", "postTitle": "Industrial Valve DN150 PN16 Factory", "countryHint": "Indonesia"})
+assert tt and tt["intentGrade"] in ("A", "B"), f"TikTok short inquiry should promote to A/B, got {tt}"
+# Physical-grade retail veto
+ret = hs.rule_score_comment({"platform": "youtube", "commentText": "Where to buy kitchen faucet for my bathroom sink?", "postTitle": "Home Plumbing"})
+assert ret and ret["intentGrade"] == "C", f"Retail hardware should drop to C, got {ret}"
+# Radar spam shield
+assert fr.NEWS_SPAM_PAT.search("证券之星：某阀门板块异动"), "Must block 证券之星"
+assert fr.NEWS_SPAM_PAT.search("خبرگزاری مهر گزارش داد"), "Must block Farsi spam"
+print("PY_V6_GATES_OK")
+      `,
+    ],
+    { cwd: ROOT, encoding: "utf8" }
+  );
+  assert.ok(pyOut.includes("PY_V6_GATES_OK"));
+  console.log("  PASS V6.0-6: Python TikTok short-inquiry boost, Physical-Grade retail veto & radar spam shield verified");
+
+  // V6.0-7: Static/PWA/Cron Invariants
+  const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const swJs = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const cronJs = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/src/index.js"), "utf8");
+  const cronToml = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/wrangler.example.toml"), "utf8");
+  assert.ok(Buffer.byteLength(indexHtml, "utf8") < 320 * 1024, "index.html must stay < 320 KB");
+  assert.ok(!/href=["']mailto:/i.test(indexHtml), "index.html must contain zero mailto: hrefs");
+  assert.ok(swJs.includes("friesgo-shell-v6.0.0") && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6.0 modules");
+  assert.ok(swJs.includes("isLiveData") && swJs.includes("Network-First"), "sw.js must use Network-First for /data/* live feeds");
+  assert.ok(cronToml.includes("30 22 * * *") && cronToml.includes("50 23 * * *") && cronToml.includes("15 */6 * * *"), "Cron must schedule 06:30, 07:50 catchup and */6 social dispatch");
+  assert.ok(cronJs.includes("social-auto-harvest.yml") && cronJs.includes("dispatchGithubWorkflow"), "Cron dispatcher must dispatch social-auto-harvest.yml");
+  console.log("  PASS V6.0-7: PWA Network-First data cache, index.html < 320KB, zero mailto:, and Cron self-heal/social dispatch verified");
+
+  console.log("\n✅ ALL V6.0 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
+})().catch((err) => {
+  console.error("FAIL:", err);
+  process.exit(1);
+});

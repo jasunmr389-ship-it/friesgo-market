@@ -515,20 +515,26 @@ details.adv-drawer>.adv-body{padding:10px 14px 14px;border-top:1px solid var(--l
 .ms-card-meta{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.55;display:flex;flex-direction:column;gap:3px}
 .ms-card-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .ms-card-acts .pill{justify-content:center;text-align:center;min-height:36px;padding:4px 6px;font-size:12px;width:100%}
+@media(min-width:769px) and (max-width:1040px){
+  #globalProdProfileBar.v2-topbar{gap:6px;padding:6px 10px}
+  #globalProdProfileHint{display:none!important}
+  #globalProdProfileBar.v2-topbar #globalProdProfile{max-width:185px;height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 @media(max-width:768px){
   .ms-table-view{display:none!important}
   .ms-card-list{display:flex!important}
   #msResultWrap.mini-scroll{overflow-x:visible!important}
   #globalProdProfileHint,#btnOpenFeedback,#btnOpenV3Hub,#btnPinCurrentTool,#btnTopOpenIntelWarehouse,#globalProdProfileBar .fg-ghost-pill{display:none!important}
   .sidebar .ws-group-label{display:none!important}
-  #globalProdProfileBar.v2-topbar{flex-wrap:nowrap!important;gap:6px;padding:6px 8px;margin-bottom:10px}
+  #globalProdProfileBar.v2-topbar{flex-wrap:nowrap!important;gap:6px;padding:6px 8px;margin-bottom:10px;align-items:center}
   #globalProdProfileBar.v2-topbar>label[for="globalProdProfile"]{display:none!important}
-  #globalProdProfileBar.v2-topbar #globalProdProfile{flex:0 1 124px;min-width:92px;font-size:12px;padding:3px 6px}
-  #globalProdProfileBar.v2-topbar #btnCloudAuth{flex:0 0 auto;white-space:nowrap;font-size:11.5px;padding:2px 8px}
+  #globalProdProfileBar.v2-topbar #globalProdProfile{flex:0 1 132px;min-width:96px;max-width:138px;height:34px!important;max-height:36px!important;line-height:24px;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:12px;padding:3px 22px 3px 8px}
+  #globalProdProfileBar.v2-topbar #btnCloudAuth{flex:0 0 auto;white-space:nowrap;font-size:11.5px;min-height:34px!important;padding:4px 9px}
   #globalProdProfileBar.v2-topbar .v2-qsearch-wrap{flex:1 1 110px;min-width:96px;max-width:none;margin-left:0}
-  #globalProdProfileBar.v2-topbar .v2-qsearch-inp{font-size:12px;padding:4px 8px}
-  /* P3 A11y: 手机端可点热区保底 >=36px（覆盖今日商机/10国打法/展会卡片内小按钮） */
-  #radar-live .pill,#radar-live a.pill,#actions .pill,#actions a.pill,#expos .pill,#expos a.pill,.rc-acts .pill,.rc-acts a.pill,.radar-card-head button.meta-pill{min-height:36px!important;padding-top:6px!important;padding-bottom:6px!important}
+  #globalProdProfileBar.v2-topbar .v2-qsearch-inp{font-size:12px;min-height:34px;padding:4px 8px}
+  #btnMobileMoreNav{min-width:34px!important;min-height:34px!important}
+  /* P3 A11y: 手机端全站高频按钮热区保底 >=34px（首页/商机/10国打法/展会/页脚） */
+  #home-workspace .pill,#home-workspace a.pill,#homeDueList .pill,footer .pill,#radar-live .pill,#radar-live a.pill,#actions .pill,#actions a.pill,#expos .pill,#expos a.pill,.rc-acts .pill,.rc-acts a.pill,.radar-card-head button.meta-pill{min-height:36px!important;padding-top:6px!important;padding-bottom:6px!important}
 }
 .radar-card.rc-highlight{border:2px solid var(--orange)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--orange) 22%,transparent)!important;background:color-mix(in srgb,var(--orange-soft) 35%,var(--surface))!important}
 .fx-src-pill{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:var(--surface2);border:1px solid var(--line);color:var(--muted);vertical-align:middle}
@@ -687,9 +693,11 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
     <div class="storage-warn-banner" id="storageWarnBanner" hidden></div>
     <div id="globalProdProfileBar" class="v2-topbar">
       <label for="globalProdProfile" style="font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap">🎯 品类：</label>
-      <select id="globalProdProfile" style="min-height:32px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;font-weight:700;max-width:100%">
+      <select id="globalProdProfile" style="height:34px;min-height:34px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
         <option value="all">全品类工业打包（默认）</option>
-        <option value="valve_pump">阀门 · PE管道 · 水泵法兰（主推）</option>
+        <option value="valve_balance">重型平衡阀 · 压差/流量阀（HBBV标杆）</option>
+        <option value="valve_pump">阀门 · PE100管道 · 水泵法兰（主推）</option>
+        <option value="xps_board">XPS保温板 · 地暖/背衬板（建材线）</option>
         <option value="steel_fastener">钢结构 · 紧固件 · 五金</option>
         <option value="cable_power">电力电缆 · 变压器 · 配电</option>
         <option value="machinery">空压机 · 电机 · 通用机械</option>
@@ -1357,7 +1365,7 @@ Best regards,
           </div>
         </div>
         <div><label for="qcMargin">目标净利润率（%）</label><input id="qcMargin" type="number" value="18" min="0" max="80" step="1"></div>
-        <div><label for="qcFx">核算汇率（RMB / USD）<span class="fx-src-pill warn" id="qcFxSourceTag">静态默认 7.15</span></label><input id="qcFx" type="number" value="7.15" min="3" max="20" step="0.05"></div>
+        <div><label for="qcFx">核算汇率（RMB / USD）<span class="fx-src-pill warn" id="qcFxSourceTag">2026-12 基准 6.67</span></label><input id="qcFx" type="number" value="6.67" min="3" max="20" step="0.05"></div>
         <div><label for="qcFreightUsd">国际海/空运费（USD，算 CIF 用）</label><input id="qcFreightUsd" type="number" value="1800" min="0" step="100"></div>
         <div><label for="qcDestPort">目的港（POD，CIF 选填）</label><input id="qcDestPort" type="text" value="" placeholder="如：Ho Chi Minh / Manzanillo"></div>
       </div>
@@ -1519,7 +1527,7 @@ Best regards,
         <div class="email-box" id="rfqEmailOut"></div>
         <div class="pills" style="margin-top:8px">
           <button class="pill primary" id="btnCopyRfqFull" type="button">复制正式英文报价邮件</button>
-          <a class="pill" id="btnRfqMailto" href="#">用邮件客户端打开</a>
+          <a class="pill" id="btnRfqMailto" href="#" target="_blank" rel="noopener noreferrer">🌐 浏览器网页邮箱写信</a>
         </div>
       </div>
     </div>
@@ -1553,7 +1561,7 @@ Best regards,
         </table>
       </div>
       <div id="ctnValWarn" class="storage-warn-banner" hidden style="margin-top:10px"></div>
-      <div id="ctnOogWarn" hidden style="margin-top:10px;padding:8px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:12.5px;font-weight:700"></div>
+      <div id="ctnOogWarn" hidden style="margin-top:10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--danger) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--danger) 42%,var(--line));color:var(--danger);font-size:12.5px;font-weight:700"></div>
       <div class="pills" style="margin-top:10px">
         <button class="pill primary" id="btnAddCtnRow" type="button">➕ 增加一个拼柜品名</button>
         <button class="pill" id="btnResetCtn" type="button">↺ 恢复示例</button>
@@ -1681,7 +1689,7 @@ Best regards,
             <button class="pill primary" id="btnCopyAll" type="button">📋 复制主题+正文</button>
             <button class="pill" id="btnCopyBody" type="button">📋 仅复制正文</button>
             <button class="pill" id="btnCopySub" type="button">📋 复制主题</button>
-            <a class="pill" id="btnMailto" href="#">📧 邮件客户端打开</a>
+            <a class="pill" id="btnMailto" href="#" target="_blank" rel="noopener noreferrer">🌐 Chrome 网页邮箱写信</a>
             <button class="pill good-btn" id="btnMarkEmailSent" type="button" title="记录本封已发并按目的国真实工作周自动排好下一封提醒日期">✅ 记已发并排下一封</button>
           </div>
         </div>
@@ -1900,7 +1908,7 @@ Best regards,
   </section>
 
   <section class="block" id="products">
-    <h2>六条核心产品线 · 全球盘子有多大（2024）</h2>
+    <h2>六条核心产品线 · 全球盘子有多大（2025 / 2024*）</h2>
     <p class="sub">钢铁制品 HS 73 全球盘子最大（$332.7bn）；机电细分品类中，电缆（$171bn）、阀门（$113bn）与空气泵（$94.5bn）居前。</p>
     <div class="card" style="margin-bottom:14px" role="img" aria-label="产品线全球进口额条形图">
       <div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span class="prod-bar-lbl">钢铁制品 HS 73</span><span style="flex:1;background:var(--surface2);border-radius:6px"><span style="display:block;height:16px;width:100%;background:var(--orange);border-radius:6px"></span></span><span class="num" style="flex:0 0 74px;text-align:right">$332.7bn</span></div>
@@ -2843,7 +2851,7 @@ Best regards,
 
 <footer>
   <img class="js-logo" src="favicon.png?v=3" alt="FriesGo Global">
-  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">V5.4 SaaS · Cloud Schema v11</span><span class="sr-only" hidden>v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
+  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">V6.0 SaaS · Cloud Schema v12</span><span class="sr-only" hidden>v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
 </footer>
   </main>
 </div>
@@ -2928,6 +2936,7 @@ Best regards,
 <script src="js/fg-country-router.js"></script>
 <script src="js/fg-i18n-catalog.js"></script>
 <script src="js/fg-channels.js"></script>
+<script src="js/fg-playbooks-v6.js"></script>
 <script src="js/fg-store.js"></script>
 <script src="js/fg-cloud.js"></script>
 
@@ -2945,5 +2954,7 @@ var CN = {"United States":"美国","China":"中国","Hong Kong SAR":"中国香�
 <script src="js/fg-enrichment-ui.js"></script>
 <script src="js/fg-win-flags.js" defer></script>
 <script src="js/fg-roi-and-outreach-ui.js"></script>
+<script src="js/fg-v6-crm-hub.js"></script>
+<script src="js/fg-sales-playbooks-ui.js"></script>
 </body>
 </html>

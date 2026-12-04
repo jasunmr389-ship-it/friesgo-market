@@ -210,6 +210,119 @@ const V6_COLLAB_TABLE_RULES = {
   support_request_events: { pk: "id", required: ["id", "org_id", "request_id", "event_type", "actor_id", "created_at"] },
 };
 
+// V7–V12 Full Production Backup Coverage (P0-6: covers Intel Warehouse, Auto-Social, Enrichment/RFQ, Outreach ROI, Evolution & V6.0 Pool Meta)
+const V7_TO_V12_BACKUP_TABLES = [
+  "intel_archive_items",
+  "intel_buyers",
+  "social_harvest_leads",
+  "social_harvest_config",
+  "social_harvest_watchlists",
+  "social_harvest_runs",
+  "contact_enrich_cache",
+  "rfq_visit_events",
+  "outreach_sends",
+  "social_seed_arms",
+  "social_negative_rules",
+  "social_reply_variants",
+  "social_evolution_logs",
+  "company_pool_meta",
+];
+
+const V7_TO_V12_TABLE_COLUMNS = {
+  intel_archive_items: new Set([
+    "item_uid","source_key","cat","cat_label","country_en","country_cn","region","product_tags",
+    "title","title_cn","summary","buyer_name","buyer_key","buyer_role","contact_email","contact_phone",
+    "has_contact","amount","item_date","deadline","proc_group","source_name","source_url",
+    "products_cn","angle_cn","raw_json","first_seen_at","last_seen_at","seen_count","claimed_company_id",
+  ]),
+  intel_buyers: new Set([
+    "buyer_key","buyer_name","buyer_role","country_en","country_cn","region","contact_email","contact_phone",
+    "has_contact","product_tags","project_count","award_count","design_count","latest_project_uid",
+    "latest_project_date","latest_project_title","latest_amount","first_seen_at","last_seen_at","claimed_company_id",
+  ]),
+  social_harvest_leads: new Set([
+    "lead_uid","org_id","platform","source_mode","watchlist_handle","country_en","country_cn","lang","tier",
+    "product_category","product_tags","intent_grade","intent_score","author_name","author_handle",
+    "author_profile_url","comment_text","comment_zh","post_title","post_url","published_at",
+    "contact_phone","contact_whatsapp","contact_email","contact_website","has_contact","suggested_reply",
+    "feedback_status","feedback_by","feedback_at","claimed_company_id","notified_s_tier",
+    "first_seen_at","last_seen_at","seen_count","raw_json",
+  ]),
+  social_harvest_config: new Set([
+    "org_id","enabled","t1_countries_json","t2_countries_json","enabled_platforms_json",
+    "monthly_apify_budget_usd","daily_max_comments","pushplus_s_tier_enabled","updated_by","updated_at",
+  ]),
+  social_harvest_watchlists: new Set([
+    "id","org_id","platform","handle_or_name","profile_url","country_hint","product_category","tier",
+    "status","notes","last_harvested_at","total_leads_found","created_by","created_at","updated_at",
+  ]),
+  social_harvest_runs: new Set([
+    "run_id","org_id","ym","trigger_source","tier_scope","platforms_json","scanned_comments",
+    "inserted_a","inserted_b","inserted_c","skipped_dup","skipped_opt_out","s_tier_notified",
+    "est_apify_usd","budget_fused","status","error_summary","started_at","finished_at",
+  ]),
+  contact_enrich_cache: new Set([
+    "cache_key","org_id","kind","status","result_json","checked_at","expires_at",
+  ]),
+  rfq_visit_events: new Set([
+    "id","org_id","lead_ref","rep_id","lang","prod_hint","country_hint","event_type",
+    "max_dwell_ms","visit_count","clicked_whatsapp","submitted_rfq","ua_hash","first_seen_at","last_seen_at",
+  ]),
+  outreach_sends: new Set([
+    "id","org_id","sender_user_id","provider","provider_msg_id","from_email","from_domain",
+    "to_email","to_domain","country_en","lang","product_category","lead_ref","company_name",
+    "subject","status","open_count","click_count","bounce_reason","sent_ymd","sent_at","last_event_at",
+  ]),
+  social_seed_arms: new Set([
+    "arm_id","org_id","platform","arm_type","query_text","lang","country_hint","product_category",
+    "origin","status","runs_count","fresh_comments","ab_leads","valid_leads","claimed_leads",
+    "noise_leads","total_cost_usd","bandit_score","zero_yield_streak","last_run_at",
+    "created_by","created_at","updated_at",
+  ]),
+  social_negative_rules: new Set([
+    "rule_id","org_id","scope","pattern","reason","origin","status","hit_count",
+    "created_by","created_at","updated_at",
+  ]),
+  social_reply_variants: new Set([
+    "org_id","lang","variant_key","impressions","copy_clicks","wa_clicks","claimed_count",
+    "replied_count","win_score","updated_at",
+  ]),
+  social_evolution_logs: new Set([
+    "evo_id","org_id","cycle_type","promoted_json","retired_json","mutated_json",
+    "discovered_watchlists_json","negative_rules_added_json","summary_md","pushplus_sent","created_at",
+  ]),
+  company_pool_meta: new Set([
+    "company_id","org_id","source_channel","source_ref_id","product_line","tier_grade",
+    "peer_class","import_capability","russia_reexport_risk","phone_last9","evidence_url",
+    "plan_b_wake_at","triage_reason","triage_updated_by","triage_updated_at","created_at","updated_at",
+  ]),
+};
+
+const V7_TO_V12_TABLE_RULES = {
+  intel_archive_items: { pk: "item_uid", required: ["item_uid", "first_seen_at", "last_seen_at"] },
+  intel_buyers: { pk: "buyer_key", required: ["buyer_key", "buyer_name", "first_seen_at", "last_seen_at"] },
+  social_harvest_leads: { pk: "lead_uid", required: ["lead_uid", "first_seen_at", "last_seen_at"] },
+  social_harvest_config: { pk: "org_id", required: ["org_id", "updated_at"] },
+  social_harvest_watchlists: { pk: "id", required: ["id", "handle_or_name", "profile_url", "created_at", "updated_at"] },
+  social_harvest_runs: { pk: "run_id", required: ["run_id", "ym", "started_at", "finished_at"] },
+  contact_enrich_cache: { pk: "cache_key", required: ["cache_key", "checked_at", "expires_at"] },
+  rfq_visit_events: { pk: "id", required: ["id", "lead_ref", "first_seen_at", "last_seen_at"] },
+  outreach_sends: { pk: "id", required: ["id", "to_email", "sent_ymd", "sent_at", "last_event_at"] },
+  social_seed_arms: { pk: "arm_id", required: ["arm_id", "query_text", "created_at", "updated_at"] },
+  social_negative_rules: { pk: "rule_id", required: ["rule_id", "pattern", "created_at", "updated_at"] },
+  social_reply_variants: { pk: "variant_key", pkCols: ["org_id", "lang", "variant_key"], required: ["org_id", "lang", "variant_key", "updated_at"] },
+  social_evolution_logs: { pk: "evo_id", required: ["evo_id", "created_at"] },
+  company_pool_meta: { pk: "company_id", required: ["company_id", "created_at", "updated_at"], fkCompany: true },
+};
+
+function getRulePkCols(rule) {
+  return Array.isArray(rule && rule.pkCols) && rule.pkCols.length ? rule.pkCols : [rule.pk];
+}
+
+function getRowPkTuple(row, rule) {
+  return getRulePkCols(rule).map((c) => (row && row[c] !== undefined && row[c] !== null ? String(row[c]) : ""));
+}
+
 async function resolveBackupSpec(db, env) {
   const probe = await probeSchemaHealth(db, env);
   if (probe.schemaVersion < 4) {
@@ -247,12 +360,39 @@ async function resolveBackupSpec(db, env) {
       colMap.product_catalog_approvals.add("fact_freshness_json");
       colMap.product_catalog_approvals.add("version");
       for (const [k, s] of Object.entries(V6_COLLAB_TABLE_COLUMNS)) colMap[k] = new Set(s);
+      const baseTables = [...BACKUP_TABLES, ...V4_SLICE1_BACKUP_TABLES, ...V5_SOCIAL_1A_BACKUP_TABLES, ...V6_COLLAB_BACKUP_TABLES];
+      const baseRules = { ...TABLE_RULES, ...V4_SLICE1_TABLE_RULES, ...V5_SOCIAL_1A_TABLE_RULES, ...V6_COLLAB_TABLE_RULES };
+      if (probe.schemaVersion === 6) {
+        return {
+          schemaVersion: 6,
+          backupVersion: "v3.1-collab-backup-6",
+          tableList: baseTables,
+          columnMap: colMap,
+          ruleMap: baseRules,
+        };
+      }
+      const presentRes = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+      const presentSet = new Set((presentRes.results || []).map((r) => String(r.name || "")));
+      const extraTables = [];
+      for (const tbl of V7_TO_V12_BACKUP_TABLES) {
+        if (!presentSet.has(tbl)) continue;
+        extraTables.push(tbl);
+        const allowCols = V7_TO_V12_TABLE_COLUMNS[tbl];
+        try {
+          const infoRes = await db.prepare(`PRAGMA table_info(${tbl})`).all();
+          const liveCols = new Set((infoRes.results || []).map((c) => String(c.name || "")).filter((c) => allowCols.has(c)));
+          colMap[tbl] = liveCols.size ? liveCols : new Set(allowCols);
+        } catch {
+          colMap[tbl] = new Set(allowCols);
+        }
+        baseRules[tbl] = V7_TO_V12_TABLE_RULES[tbl];
+      }
       return {
-        schemaVersion: 6,
-        backupVersion: "v3.1-collab-backup-6",
-        tableList: [...BACKUP_TABLES, ...V4_SLICE1_BACKUP_TABLES, ...V5_SOCIAL_1A_BACKUP_TABLES, ...V6_COLLAB_BACKUP_TABLES],
+        schemaVersion: probe.schemaVersion,
+        backupVersion: `v6.0-full-backup-${probe.schemaVersion}`,
+        tableList: [...baseTables, ...extraTables],
         columnMap: colMap,
-        ruleMap: { ...TABLE_RULES, ...V4_SLICE1_TABLE_RULES, ...V5_SOCIAL_1A_TABLE_RULES, ...V6_COLLAB_TABLE_RULES },
+        ruleMap: baseRules,
       };
     }
     return {
@@ -334,15 +474,16 @@ async function validateRestorePayload(tables, db, expectedCountsArg, spec) {
           if (errors.length >= 20) break;
         }
       }
-      const pkVal = row[rule.pk];
-      if (pkVal !== undefined && pkVal !== null && String(pkVal).trim()) {
-        const pkStr = String(pkVal);
+      const pkCols = getRulePkCols(rule);
+      const pkTuple = getRowPkTuple(row, rule);
+      if (pkTuple.every((v) => v.trim())) {
+        const pkStr = pkTuple.join("\u001f");
         if (seenPks.has(pkStr)) {
-          errors.push(`${tbl}[${idx}]: 主键 ${rule.pk}=${pkStr} 在快照内重复`);
+          errors.push(`${tbl}[${idx}]: 主键 ${pkCols.join("+")}=${pkTuple.join("/")} 在快照内重复`);
         } else {
           seenPks.add(pkStr);
         }
-        if (tbl === "companies") incomingCompanyIds.add(pkStr);
+        if (tbl === "companies") incomingCompanyIds.add(pkTuple[0]);
       }
       if (rule.enums) {
         for (const [col, allowedSet] of Object.entries(rule.enums)) {
@@ -850,7 +991,8 @@ export async function handleAdminRoutes(request, env, cors, url) {
 
     for (const tbl of spec.tableList) {
       const allowedCols = spec.columnMap[tbl];
-      const pkCol = spec.ruleMap[tbl].pk;
+      const rule = spec.ruleMap[tbl];
+      const pkCols = getRulePkCols(rule);
       const rows = Array.isArray(tables[tbl]) ? tables[tbl] : [];
       expectedIdsByTable[tbl] = [];
 
@@ -877,21 +1019,22 @@ export async function handleAdminRoutes(request, env, cors, url) {
         if (!cols.length) continue;
         const placeholders = cols.map(() => "?").join(", ");
         const vals = cols.map((c) => (row[c] === undefined ? null : row[c]));
+        const pkTuple = getRowPkTuple(row, rule);
         writeOps.push({
           tbl,
-          pkCol,
-          pkVal: String(row[pkCol]),
+          pkCols,
+          pkTuple,
           sql: `INSERT OR REPLACE INTO ${tbl} (${cols.join(", ")}) VALUES (${placeholders})`,
           vals,
         });
-        expectedIdsByTable[tbl].push(String(row[pkCol]));
+        expectedIdsByTable[tbl].push(pkCols.length === 1 ? pkTuple[0] : pkTuple);
       }
     }
 
     // Step 3: Atomic batch write (D1/SQLite implicit transaction) OR compensating rollback fallback if adapter lacks .batch()
     let usedAtomicBatch = false;
     let rolledBack = false;
-    const preFallbackSnapshots = []; // { tbl, pkCol, pkVal, prevRow }
+    const preFallbackSnapshots = []; // { tbl, pkCols, pkTuple, prevRow }
 
     try {
       await env.DB.prepare("DELETE FROM contact_locks").run();
@@ -904,11 +1047,12 @@ export async function handleAdminRoutes(request, env, cors, url) {
         } else {
           // Sequential fallback: capture pre-images so mid-restore SQL error can roll back every already-mutated row
           for (const op of writeOps) {
+            const wherePk = op.pkCols.map((c) => `${c} = ?`).join(" AND ");
             const prevRow = await env.DB
-              .prepare(`SELECT * FROM ${op.tbl} WHERE ${op.pkCol} = ?`)
-              .bind(op.pkVal)
+              .prepare(`SELECT * FROM ${op.tbl} WHERE ${wherePk}`)
+              .bind(...op.pkTuple)
               .first();
-            preFallbackSnapshots.push({ tbl: op.tbl, pkCol: op.pkCol, pkVal: op.pkVal, prevRow: prevRow || null });
+            preFallbackSnapshots.push({ tbl: op.tbl, pkCols: op.pkCols, pkTuple: op.pkTuple, prevRow: prevRow || null });
             await env.DB.prepare(op.sql).bind(...op.vals).run();
           }
         }
@@ -919,13 +1063,22 @@ export async function handleAdminRoutes(request, env, cors, url) {
       const reconcileErrors = [];
       for (const tbl of spec.tableList) {
         const ids = expectedIdsByTable[tbl] || [];
-        const pkCol = spec.ruleMap[tbl].pk;
+        const pkCols = getRulePkCols(spec.ruleMap[tbl]);
         let found = 0;
-        for (let i = 0; i < ids.length; i += 100) {
-          const chunk = ids.slice(i, i + 100);
-          const ph = chunk.map(() => "?").join(", ");
-          const r = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM ${tbl} WHERE ${pkCol} IN (${ph})`).bind(...chunk).first();
-          found += Number((r && r.cnt) || 0);
+        if (pkCols.length === 1) {
+          const pkCol = pkCols[0];
+          for (let i = 0; i < ids.length; i += 100) {
+            const chunk = ids.slice(i, i + 100);
+            const ph = chunk.map(() => "?").join(", ");
+            const r = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM ${tbl} WHERE ${pkCol} IN (${ph})`).bind(...chunk).first();
+            found += Number((r && r.cnt) || 0);
+          }
+        } else {
+          const wherePk = pkCols.map((c) => `${c} = ?`).join(" AND ");
+          for (const tup of ids) {
+            const r = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM ${tbl} WHERE ${wherePk}`).bind(...tup).first();
+            found += Number((r && r.cnt) || 0) > 0 ? 1 : 0;
+          }
         }
         actualCounts[tbl] = found;
         if (found !== ids.length) {
@@ -1002,7 +1155,8 @@ export async function handleAdminRoutes(request, env, cors, url) {
           const snap = preFallbackSnapshots[i];
           try {
             if (!snap.prevRow) {
-              await env.DB.prepare(`DELETE FROM ${snap.tbl} WHERE ${snap.pkCol} = ?`).bind(snap.pkVal).run();
+              const wherePk = snap.pkCols.map((c) => `${c} = ?`).join(" AND ");
+              await env.DB.prepare(`DELETE FROM ${snap.tbl} WHERE ${wherePk}`).bind(...snap.pkTuple).run();
             } else {
               const allowedCols = spec.columnMap[snap.tbl];
               const cols = Object.keys(snap.prevRow).filter((c) => allowedCols && allowedCols.has(c));

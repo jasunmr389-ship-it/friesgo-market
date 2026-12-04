@@ -107,17 +107,19 @@ export default {
           ok: ready,
           service: "friesgo-api",
           version:
-            schemaProbe.schemaVersion >= 11 && v3Enabled
-              ? "v5.0"
-              : schemaProbe.schemaVersion >= 8 && v3Enabled
-                ? "v4.0"
-                : schemaProbe.schemaVersion >= 7 && v3Enabled
-                  ? "v3.2"
-                  : schemaProbe.schemaVersion >= 6 && v3Enabled
-                    ? "v3.1"
-                    : schemaProbe.schemaVersion >= 4 && v3Enabled
-                      ? "v3.0-slice1"
-                      : "v2.1-m2a",
+            schemaProbe.schemaVersion >= 12 && v3Enabled
+              ? "v6.0"
+              : schemaProbe.schemaVersion >= 11 && v3Enabled
+                ? "v5.0"
+                : schemaProbe.schemaVersion >= 8 && v3Enabled
+                  ? "v4.0"
+                  : schemaProbe.schemaVersion >= 7 && v3Enabled
+                    ? "v3.2"
+                    : schemaProbe.schemaVersion >= 6 && v3Enabled
+                      ? "v3.1"
+                      : schemaProbe.schemaVersion >= 4 && v3Enabled
+                        ? "v3.0-slice1"
+                        : "v2.1-m2a",
           v3Slice1Enabled: v3Enabled,
           v31AiAssistEnabled,
           opsDbBound: Boolean(env && env.OPS_DB),

@@ -244,8 +244,11 @@
       contactRows.push('<div><span style="color:var(--muted)">📱 WhatsApp / 电话：</span><b>' + esc(rawPhone) + "</b></div>");
     }
     if (ld.contact_email) {
+      var webmailHref = window.FG_PLAYBOOKS_V6
+        ? window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: ld.contact_email, subject: ld.post_title || "Technical Supply Inquiry" })
+        : ("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(ld.contact_email));
       contactRows.push(
-        '<div><span style="color:var(--muted)">📧 邮箱：</span><a href="mailto:' + esc(ld.contact_email) + '"><b>' + esc(ld.contact_email) + "</b></a>" +
+        '<div><span style="color:var(--muted)">📧 邮箱：</span><a target="_blank" rel="noopener noreferrer" href="' + esc(webmailHref) + '"><b>' + esc(ld.contact_email) + " ↗</b></a>" +
         (meta.emailMxValid ? ' <span class="fg-chip-soft ok" style="margin-left:4px">✅ MX验活</span>' : "") + "</div>"
       );
     }
@@ -794,7 +797,7 @@
       '    <button type="button" class="fg-seg-btn' + (state.grade === "C" ? " active" : "") + '" data-sh-grade="C">🔇 噪音审计</button>' +
       "  </div>" +
       '  <select id="shFltPlat" aria-label="按平台筛选">' +
-      '    <option value="">全部平台</option><option value="youtube">▶️ YouTube</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option><option value="reddit">🟠 Reddit</option><option value="linkedin">👔 LinkedIn</option>' +
+      '    <option value="">全部平台</option><option value="youtube">▶️ YouTube</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option><option value="reddit">🟠 Reddit</option>' +
       "  </select>" +
       '  <input id="shFltQ" type="text" value="' + esc(state.q) + '" placeholder="搜中文译文、原评论、手机号、国家…" style="flex:1;min-width:150px">' +
       '  <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);font-weight:700;cursor:pointer;white-space:nowrap"><input type="checkbox" id="shFltContact"' + (state.hasContact ? " checked" : "") + " style=\"min-height:auto\"> 仅看有直联</label>" +

@@ -670,9 +670,11 @@ def fetch_gdacs():
                 age_days = (now_utc - dt).days
             except Exception:
                 date_str = pub[:16]
-            if ev_type == "DR" and age_days > 180:
+            if ev_type == "DR" and age_days > 45:
                 continue
             if ev_type == "EQ" and age_days > 21:
+                continue
+            if age_days > 45:
                 continue
             # Phase 2A: Drop all Green-level minor alerts & any uninhabited / zero-population events
             if alert == "Green":
@@ -983,8 +985,8 @@ def fetch_worldbank():
     today_iso = _today_cn()
     today_dt = datetime.date.fromisoformat(today_iso)
 
-    # 1. HIGH-INTENT BUYERS: Recent Contract Awards (CW / GO within last 95 days) with named winning contractor
-    award_url = "https://search.worldbank.org/api/v2/procnotices?format=json&rows=200&notice_type=Contract%20Award&srt=noticedate&order=desc"
+    # 1. HIGH-INTENT BUYERS: Recent Contract Awards (CW / GO published recently, award date <=210d) with named winning contractor
+    award_url = "https://search.worldbank.org/api/v2/procnotices?format=json&rows=400&notice_type=Contract%20Award&srt=noticedate&order=desc"
     try:
         raw_aw = http_get(award_url, timeout=25)
         data_aw = json.loads(raw_aw)
@@ -1014,10 +1016,20 @@ def fetch_worldbank():
 
             pub_date = _parse_wb_date(n.get("noticedate") or n.get("submission_date"))
             eff_award_date = aw_info.get("awardDate") or _extract_wb_orig_date(n.get("notice_text") or "") or pub_date
+            age_aw = 0
+            age_pub = 0
+            if pub_date and re.match(r"^\d{4}-\d{2}-\d{2}$", pub_date):
+                try:
+                    age_pub = (today_dt - datetime.date.fromisoformat(pub_date)).days
+                except Exception:
+                    age_pub = 0
             if eff_award_date and re.match(r"^\d{4}-\d{2}-\d{2}$", eff_award_date):
                 try:
                     age_aw = (today_dt - datetime.date.fromisoformat(eff_award_date)).days
-                    if age_aw > 95 or age_aw < -5:
+                    if age_aw < -5:
+                        continue
+                    # World Bank often publishes contract awards 3-6 months after signature: keep if award<=95d OR (published<=35d and award<=210d)
+                    if age_aw > 210 or (age_aw > 95 and age_pub > 35):
                         continue
                 except Exception:
                     pass
@@ -1066,12 +1078,12 @@ def fetch_worldbank():
                 "catLabel": "🏆 中标总包商",
                 "noticeType": "Contract Award",
                 "severity": "High",
-                "severityLabel": "🏆 刚中标承包商",
+                "severityLabel": "🏆 刚中标承包商" if age_aw <= 30 else "📋 近期公示中标总包",
                 "country": c_en,
                 "countryCn": c_cn,
                 "region": reg,
                 "lang": lang,
-                "date": eff_award_date or pub_date,
+                "date": pub_date or eff_award_date,
                 "awardDate": eff_award_date,
                 "deadline": "",
                 "reposted": False,
@@ -1298,7 +1310,7 @@ def fetch_worldbank():
             if eff_date and re.match(r"^\d{4}-\d{2}-\d{2}$", eff_date):
                 try:
                     age_cs = (today_dt - datetime.date.fromisoformat(eff_date)).days
-                    if age_cs > 150 or age_cs < -5:
+                    if age_cs > 65 or age_cs < -5:
                         continue
                 except Exception:
                     pass
@@ -1378,6 +1390,8 @@ NEWS_SPAM_PAT = re.compile(
     r"\bmarket\s+size\b|\bcagr\b|\bforecast\s+20[23]\d\b|\bindustry\s+report\b|"
     r"job\s+details|\bvacanc(?:y|ies)\b|\bcareers?\b|\brecruitment\b|"
     r"carbon\s+credit|carbon\s+offset|碳交易|碳汇|减排量|碳减排|"
+    r"证券之星|公司新闻|上海有色金属网|确认出席|خبرگزاری\s*مهر|\bfacebook\b|\bcop\s*3[0-5]\b|"
+    r"遭袭击|袭击事件|导弹袭击|无人机袭击|全球其他国家相关工业项目动态|"
     r"\bview\s+notice\b|\bemergency\s+liquidity\b|\btransition\s+report\b|from\s+glass\s+to\s+growth|一周要闻|这笔账怎么算|阿里云|数字经济商会)",
     re.I,
 )
@@ -2181,6 +2195,26 @@ def main():
     news_items, news_ok, news_err = fetch_news_rss()
     print(f"       -> {len(news_items)} news items (ok={news_ok})")
 
+    # V6.0: Bundle daily 17-currency same-origin FX rates right inside radar_feed so China users never suffer offline 8% FX drift
+    fx_keys = ["USD", "CNY", "EUR", "VND", "IDR", "THB", "SAR", "AED", "MXN", "BRL", "CLP", "NGN", "ZAR", "INR", "RUB", "GBP", "JPY"]
+    fx_rates = dict(prev_feed.get("fxRates") or {}) if isinstance(prev_feed.get("fxRates"), dict) else {}
+    fx_date = str(prev_feed.get("fxDate") or "")
+    try:
+        raw_fx = http_get("https://open.er-api.com/v6/latest/USD", timeout=12)
+        j_fx = json.loads(raw_fx)
+        if isinstance(j_fx, dict) and isinstance(j_fx.get("rates"), dict) and j_fx["rates"].get("CNY"):
+            fresh_fx = {}
+            for k in fx_keys:
+                v = j_fx["rates"].get(k)
+                if isinstance(v, (int, float)) and v > 0:
+                    fresh_fx[k] = round(float(v), 4)
+            if fresh_fx.get("CNY"):
+                fx_rates = fresh_fx
+                fx_date = now_cn.strftime("%Y-%m-%d")
+                print(f"[INFO] Bundled daily same-origin FX rates ({len(fx_rates)} currencies, USD/CNY={fx_rates['CNY']})")
+    except Exception as e_fx:
+        print(f"[WARN] Daily same-origin FX fetch skipped (keeping prior/fallback): {e_fx}")
+
     def _resolve_source(key, cat, fresh_items, ok, err):
         if ok and fresh_items:
             return fresh_items, {
@@ -2271,6 +2305,8 @@ def main():
         "degradedSources": degraded_sources,
         "sourcesStatus": sources_status,
         "stats": stats_obj,
+        "fxDate": fx_date,
+        "fxRates": fx_rates,
         "items": all_items,
     }
 
