@@ -703,9 +703,20 @@ def http_text(url, headers=None, timeout=15):
         return resp.read().decode("utf-8", errors="replace")
 
 
+CHINA_BRAND_PEER_RE = re.compile(
+    r"(?:"
+    r"\b(?:covna|neway\s*valve|sufa|xinhai\s*valve|xinhaivalve|yuanda\s*valve|dazhong\s*valve|weidouli|dombor|"
+    r"zgv\s*valve|kdv\s*valve|tanghai\s*valve|pov\s*valve|heark\s*valve|baltic\s*valve|"
+    r"muyuan\s*(?:pump|slurry)?|naipu\s*mining|lesso|era\s*pipe|rifeng|kangtai\s*pipe|junxing\s*pipe|huasheng\s*pipe|jwell)\b|"
+    r"\b[a-z0-9][a-z0-9\s._-]{1,32}co\.?,?\s*ltd\b|"
+    r"\b(?:made\s+in\s+china|alibaba\.com|1688\.com)\b|\bwechat\s*[:：]|中国工厂|源头厂家"
+    r")",
+    re.I,
+)
 CHINA_FACTORY_PEER_RE = re.compile(
     r"(?:\b(?:made\s+in\s+china|china\s+(?:valve|pipe|factory|manufacturer|supplier)|chinese\s+(?:factory|manufacturer)|"
-    r"wenzhou|taizhou|zhejiang|shandong|hebei|ningbo|guangzhou|shenzhen|foshan|suzhou|tianjin|yongjia)\b|"
+    r"wenzhou|taizhou|zhejiang|shandong|hebei|ningbo|guangzhou|shenzhen|foshan|suzhou|tianjin|yongjia|"
+    r"shijiazhuang|dongguan|qingdao|wuxi|changzhou|dalian|xiamen|quanzhou|yuhuan|cangzhou|botou)\b|"
     r"\b[a-z0-9\s-]{2,30}\s+co\.?,?\s*ltd\b|alibaba\.com|1688\.com|\bwechat\s*[:：]|中国工厂|源头厂家|温州|浙江|山东|河北)",
     re.I,
 )
@@ -714,15 +725,105 @@ LOCAL_BUYER_CUE_RE = re.compile(
     r"куплю|ищем\s+поставщика|тендер|монтаж\s+итп|مطلوب|مناقص",
     re.I,
 )
+PEER_SWITCH_INTENT_RE = re.compile(r"\b(?:alternative\s+to|replace|instead\s+of)\b", re.I)
 
 
 def is_chinese_factory_peer(text, handle=""):
+    h = str(handle or "").strip()
+    t = str(text or "").strip()
+    combined = f"{h} {t}".strip()
+    if not combined:
+        return False
+    # Handle / author identity matching a Chinese peer brand or factory must be vetoed unconditionally
+    if h and (CHINA_BRAND_PEER_RE.search(h) or CHINA_FACTORY_PEER_RE.search(h)):
+        return True
+    if CHINA_BRAND_PEER_RE.search(combined) and not PEER_SWITCH_INTENT_RE.search(t):
+        return True
+    if CHINA_FACTORY_PEER_RE.search(combined) and not LOCAL_BUYER_CUE_RE.search(t):
+        return True
+    return False
+
+
+HR_RECRUITING_NOISE_RE = re.compile(
+    r"(?:"
+    r"\b(?:hr\s+(?:executive|manager|officer|specialist|coordinator|generalist|partner)|"
+    r"human\s+resources\s+(?:executive|manager|officer)|talent\s+acquisition|"
+    r"overseas\s+recruit(?:ment|er)|manpower\s+(?:consultanc|agency|supply|recruitment)|staffing\s+agency|recruiter\s+at)\b|"
+    r"\b(?:urgent(?:ly)?\s+(?:hiring|recruiting|vacanc(?:y|ies))|we\s+are\s+(?:hiring|recruiting)|now\s+hiring|"
+    r"open\s+positions?|job\s+openings?|career\s+opportunit(?:y|ies)|apply\s+now|"
+    r"(?:send|share|drop)\s+(?:your\s+)?(?:cv|resume)|walk-?in\s+interview|"
+    r"free\s+(?:accommodation|food|visa|ticket)|food\s+provided|salary\s*[:：]|monthly\s+salary|"
+    r"iti\s*/\s*vocational|foreman\s*[–\-]\s*(?:usd|qar|aed|sar)|irrigation\s+plumber)\b|"
+    r"#(?:hiring|jobs|omanjobs|qatarjobs|uaejobs|saudijobs|dubaijobs|oilandgasjobs|plumberjobs|careers|jobsearch|recruitment)\b"
+    r")",
+    re.I,
+)
+
+
+def is_hr_recruiting_post(text, handle=""):
+    combined = f"{handle} {text}".strip()
+    return bool(combined and HR_RECRUITING_NOISE_RE.search(combined))
+
+
+LINKEDIN_STRICT_BUYER_INTENT_RE = re.compile(
+    r"(?:"
+    r"\b(?:rfq|rfi|rfp|boq|bom|request\s+for\s+(?:quotation|quote|proposal)|invitation\s+to\s+bid|"
+    r"looking\s+for\s+(?:a\s+|an\s+|reliable\s+)?(?:supplier|suppliers|manufacturer|manufacturers|vendor|vendors|distributor|quote|quotation)|"
+    r"seeking\s+(?:a\s+|an\s+)?(?:supplier|suppliers|manufacturer|vendor|distributor|quote|quotation)|"
+    r"need\s+(?:urgent\s+)?(?:supplier|suppliers|manufacturer|vendor|quote|quotation)|"
+    r"urgently\s+(?:need|require|sourcing)\s+(?:valves?|pipes?|hdpe|pe100|xps|pump|pumps|cable|flange|flanges)|"
+    r"sourcing\s+(?:for|valves?|pipes?|hdpe|pe100|xps|pump|pumps|cable|switchgear)|"
+    r"(?:send|share)\s+(?:us\s+)?your\s+(?:quote|quotation|catalog|catalogue|price\s+list)|"
+    r"invite\s+(?:suppliers|vendors|bids|quotations)|"
+    r"procurement\s+(?:requirement|inquiry|rfq|tender)|"
+    r"tender\s+(?:notice|inquiry|for\s+supply)|"
+    r"(?:want|need|looking)\s+to\s+(?:buy|purchase|procure|source)|"
+    r"vendor\s+registration|approved\s+vendor\s+list)\b|"
+    r"مطلوب\s*(?:مورد|عرض\s*سعر)|مناقصة\s*توريد|"
+    r"куплю|ищем\s+поставщика|запрос\s+кп|тендер\s+на\s+поставку"
+    r")",
+    re.I,
+)
+
+SUPPLIER_SELF_PROMO_RE = re.compile(
+    r"(?:"
+    r"\b(?:we\s+(?:supplied|supply|manufacture|produce|export)|project\s+spotlight|qualified\s+supplier\s+for|"
+    r"senior\s+sales\s+manager|dealer\s+network\s+development|channel\s+management|"
+    r"self-cleaning\s+design|full\s+bore,\s*low|contact\s+us\s+(?:today|now|for\s+a?\s*quote)|"
+    r"dm\s+us\s+for\s+(?:catalog|quote)|our\s+factory|buyers?\s+guide|rfq\s+checklist)\b"
+    r")",
+    re.I,
+)
+
+LINKEDIN_EDU_CV_RE = re.compile(
+    r"(?:"
+    r"\b(?:crac\s+vs\s+crah|how\s+they\s+work|how\s+to\s+engineer|a\s+breakdown|"
+    r"full\s+chiller\s+system\s+and\s+its\s+main\s+components|commissioning\s+checklist)\b|"
+    r"##\s*experience"
+    r")",
+    re.I,
+)
+
+
+def is_supplier_self_promo(text, handle="", platform=""):
     combined = f"{handle} {text}".strip()
     if not combined:
         return False
-    if CHINA_FACTORY_PEER_RE.search(combined) and not LOCAL_BUYER_CUE_RE.search(text or ""):
+    t = str(text or "")
+    if LINKEDIN_STRICT_BUYER_INTENT_RE.search(t):
+        return False
+    if SUPPLIER_SELF_PROMO_RE.search(combined):
+        return True
+    if str(platform or "").lower() == "linkedin" and LINKEDIN_EDU_CV_RE.search(combined):
         return True
     return False
+
+
+def is_linkedin_post_url(url):
+    u = str(url or "").strip().lower()
+    if "linkedin.com" not in u:
+        return False
+    return ("/posts/" in u) or ("/feed/update/" in u) or ("/pulse/" in u)
 
 
 def fetch_apify_real_monthly_usage(token):
@@ -1126,11 +1227,24 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
         }
     post_title_s = str(raw_item.get("postTitle") or "")
     combined_ctx = f"{text} {post_title_s}"
-    if is_chinese_factory_peer(combined_ctx, raw_item.get("authorHandle") or raw_item.get("authorName") or ""):
+    author_ctx = f"{raw_item.get('authorHandle') or ''} {raw_item.get('authorName') or ''}".strip()
+    if is_chinese_factory_peer(combined_ctx, author_ctx):
         return {
             "intentGrade": "C",
             "intentScore": 8,
             "commentZh": f"[疑似中国工厂/贸易同行] {text[:160]}",
+        }
+    if is_hr_recruiting_post(combined_ctx, author_ctx):
+        return {
+            "intentGrade": "C",
+            "intentScore": 5,
+            "commentZh": f"[HR招聘/猎头过滤] {text[:160]}",
+        }
+    if is_supplier_self_promo(combined_ctx, author_ctx, platform=plat_lower):
+        return {
+            "intentGrade": "C",
+            "intentScore": 8,
+            "commentZh": f"[同行/供应商自宣过滤] {text[:160]}",
         }
     if negative_rules:
         if match_dynamic_negative_rules(post_title_s, negative_rules, scope="video_title", hit_counter=rule_hits) or match_dynamic_negative_rules(
@@ -1302,7 +1416,7 @@ def enrich_with_gemini_batch(candidates, few_shot_examples=None):
             "Strict B2B Grading Rules:\n"
             "- A (80-100): Real commercial/industrial/engineering buyer explicitly asking price/quote/wholesale/agent/delivery (especially for valves or PE/HDPE pipes/fittings/fusion machines), OR expressing pain/replacement need, OR leaving phone/WhatsApp/email.\n"
             "- B (45-79): Technical spec question (DN/PN/SDR/PE100/material), spare parts inquiry, OR small consumer/home-use price question (downgrade home-use/1-2HP retail shoppers to B).\n"
-            "- C (0-44): Consumer home-appliance/automotive/medical repair (washing machine valve, toilet flush, kitchen faucet, car engine valve, heart valve), political/general chatter, joke, compliment, competitor self-promo, or irrelevant to buying industrial equipment.\n"
+            "- C (0-44): Consumer home-appliance/automotive/medical repair (washing machine valve, toilet flush, kitchen faucet, car engine valve, heart valve), HR/recruitment/manpower job ads (URGENT HIRING, Foreman, Plumber, Salary, HR Executive, Open Positions, CV), supplier/factory/exporter self-promotion or project spotlights/brochures (we supplied, from COVNA, qualified supplier, sales manager spotlight), pure technical explainers/diagrams/resumes without buying intent, political/general chatter, joke, compliment, or irrelevant to buying industrial equipment (classify HR/self-promo/explainers as C with score 0-30).\n"
             f"{few_shot_block}"
             "Never fabricate certifications or stock. Output ONLY raw JSON array.\n"
             f"Input:\n{json.dumps(payload_items, ensure_ascii=False)}"
@@ -2253,7 +2367,9 @@ def harvest_apify_platforms(
                         and owner_u.lower() not in seen_ig_owners
                         and ig_profiles_found < 5
                         and (not post_ts or is_within_max_age(post_ts, max(max_age_days, 30)))
-                        and not is_chinese_factory_peer(caption, owner_u)
+                        and not is_chinese_factory_peer(caption, f"{owner_u} {owner_fn}")
+                        and not is_hr_recruiting_post(caption, owner_fn)
+                        and not is_supplier_self_promo(caption, owner_fn, platform="instagram")
                         and (not V6_RETAIL_HARDWARE_RE.search(caption) or V6_INDUSTRIAL_SPEC_RE.search(caption))
                     ):
                         seen_ig_owners.add(owner_u.lower())
@@ -2404,14 +2520,19 @@ def harvest_apify_platforms(
                     auth_name = str(auth_obj.get("name") or lp.get("authorName") or "LinkedIn Buyer").strip()
                     auth_info = str(auth_obj.get("info") or auth_obj.get("headline") or auth_obj.get("occupation") or "").strip()
                     auth_url = str(auth_obj.get("linkedinUrl") or auth_obj.get("url") or lp.get("authorUrl") or purl).split("?")[0].strip()
+                    auth_meta = f"{auth_name} {auth_info}".strip()
                     combined = f"{auth_name} {auth_info} {txt}".strip()
-                    if is_chinese_factory_peer(combined, auth_name):
+                    if is_chinese_factory_peer(combined, auth_meta):
+                        continue
+                    if is_hr_recruiting_post(combined, auth_meta):
+                        continue
+                    if is_supplier_self_promo(combined, auth_meta, platform="linkedin"):
                         continue
                     if V6_RETAIL_HARDWARE_RE.search(combined) and not V6_INDUSTRIAL_SPEC_RE.search(combined):
                         continue
                     if not (REDDIT_VALVE_PIPE_RE.search(combined) or V6_INDUSTRIAL_SPEC_RE.search(combined)):
                         continue
-                    if not (TG_BUYER_INTENT_RE.search(combined) or HIGH_INTENT_RE.search(combined) or B2B_BULK_RE.search(combined)):
+                    if not LINKEDIN_STRICT_BUYER_INTENT_RE.search(combined):
                         continue
                     if negative_rules and match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits):
                         continue
@@ -2713,11 +2834,11 @@ def harvest_telegram_public(watchlists=None, max_items=40, max_age_days=DEFAULT_
 
 
 LINKEDIN_NATIVE_RFQ_QUERIES = [
-    ('"balancing valve" OR "DN150" OR "PN16" ("RFQ" OR "BOQ" OR "looking for supplier" OR "tender")', "valve_pipe"),
-    ('"HDPE pipe" OR "PE100" OR "gate valve" ("RFQ" OR "supplier" OR "quotation" OR "procurement")', "valve_pipe"),
-    ('"XPS insulation" OR "extruded polystyrene" OR "sandwich panel" ("supplier" OR "RFQ" OR "contractor")', "building_materials"),
-    ('"district cooling" OR "chiller plant" OR "heat substation" ("valve" OR "MEP" OR "tender")', "valve_pipe"),
-    ('"slurry pump" OR "XLPE cable" OR "switchgear" ("RFQ" OR "tender" OR "looking for supplier")', "pump_hydraulic"),
+    ('"balancing valve" OR "DN150" OR "PN16" ("RFQ" OR "BOQ" OR "looking for supplier" OR "request for quotation") -hiring -recruiting -salary -jobs', "valve_pipe"),
+    ('"HDPE pipe" OR "PE100" OR "gate valve" ("RFQ" OR "looking for supplier" OR "request for quotation" OR "tender notice") -hiring -recruiting -salary -jobs', "valve_pipe"),
+    ('"XPS insulation" OR "extruded polystyrene" OR "sandwich panel" ("RFQ" OR "looking for supplier" OR "need supplier" OR "BOQ") -hiring -recruiting -salary -jobs', "building_materials"),
+    ('"district cooling" OR "chiller plant" OR "heat substation" ("RFQ" OR "looking for supplier" OR "BOQ" OR "tender") -hiring -recruiting -salary -jobs', "valve_pipe"),
+    ('"slurry pump" OR "XLPE cable" OR "switchgear" ("RFQ" OR "tender notice" OR "looking for supplier" OR "request for quotation") -hiring -recruiting -salary -jobs', "pump_hydraulic"),
 ]
 
 LINKEDIN_PUBLIC_RFQ_QUERIES = [
@@ -2744,14 +2865,20 @@ def harvest_linkedin_public_rfq(max_items=25, max_age_days=DEFAULT_MAX_AGE_DAYS,
     def _emit_li(title, body, link, author, pub_iso, default_cat, source_tag, count_key):
         if len(raw_items) >= max_items:
             return
+        if not is_linkedin_post_url(link):
+            return
         combined = f"{title} {body}".strip()
         if len(combined) < 16 or is_chinese_factory_peer(combined, author):
+            return
+        if is_hr_recruiting_post(combined, author):
+            return
+        if is_supplier_self_promo(combined, author, platform="linkedin"):
             return
         if V6_RETAIL_HARDWARE_RE.search(combined) and not V6_INDUSTRIAL_SPEC_RE.search(combined):
             return
         if not (REDDIT_VALVE_PIPE_RE.search(combined) or V6_INDUSTRIAL_SPEC_RE.search(combined)):
             return
-        if not (TG_BUYER_INTENT_RE.search(combined) or HIGH_INTENT_RE.search(combined) or B2B_BULK_RE.search(combined)):
+        if not LINKEDIN_STRICT_BUYER_INTENT_RE.search(combined):
             return
         if negative_rules and match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits):
             return
@@ -2802,7 +2929,7 @@ def harvest_linkedin_public_rfq(max_items=25, max_age_days=DEFAULT_MAX_AGE_DAYS,
                     payload={
                         "api_key": tavily_key,
                         "query": q_text,
-                        "include_domains": ["linkedin.com/posts", "linkedin.com"],
+                        "include_domains": ["linkedin.com/posts", "linkedin.com/feed/update"],
                         "days": age_days,
                         "max_results": 8,
                         "search_depth": "basic",

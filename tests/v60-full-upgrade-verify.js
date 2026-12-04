@@ -657,7 +657,115 @@ finally:
   assert.ok(shYml.includes("TAVILY_API_KEY") && shYml.includes("SERPER_API_KEY") && shYml.includes("BRAVE_API_KEY"), "Workflow must wire Tavily, Serper & Brave secrets");
   console.log("  PASS V6.3-1: Unified LinkedIn multi-source harvest (Tavily+Serper+Brave+Apify), cross-source dedup & China peer filter verified");
 
-  console.log("\n✅ ALL V6.0 + V6.1 + V6.2 + V6.3 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
+  // V6.4-1: Precision Noise Filters (HR recruiting, Chinese English-brand peers like COVNA/Muyuan/Xinhai, Supplier self-promo & /in/ URL guard) + CRM noise_% sync block
+  const pyV64 = execFileSync(
+    "python3",
+    [
+      "-c",
+      `
+import os, scripts.harvest_social as hs
+
+# 1. HR recruiting posts must be vetoed and graded C
+assert hs.is_hr_recruiting_post("VERY URGENT REQUIREMENT Open Positions: 1. Steel Structure Foreman - USD 1,800 2. HDPE Piping Foreman", "Harish Chander Gera · Sr. HR Manager")
+assert hs.is_hr_recruiting_post("URGENT HIRING - OMAN GALFAR We are hiring experienced candidates #omanjobs", "Nandana Kp · HR Executive - Seagull International LLP")
+assert hs.is_hr_recruiting_post("URGENT HIRING - QATAR Position: IRRIGATION PLUMBER Salary: QAR 1,200 Free Accommodation", "Amalu Suresh · Human Resources Executive")
+hr_scored = hs.rule_score_comment({
+    "platform": "linkedin",
+    "sourceMode": "linkedin_public_rfq",
+    "authorName": "Harish Chander Gera",
+    "commentText": "URGENT REQUIREMENT Open Positions: HDPE Piping Foreman - USD 1,800",
+    "postTitle": "Sr. HR Manager",
+})
+assert hr_scored and hr_scored["intentGrade"] == "C", f"HR post must grade C, got {hr_scored}"
+
+# 2. Chinese English-brand peers (COVNA / Muyuan / Xinhai) blocked unconditionally when handle/brand matches, while real "alternative to COVNA" RFQ stays allowed
+assert hs.is_chinese_factory_peer("Worm Gear Flanged Eccentric Half Ball Valve from COVNA. Self-cleaning design. #industrialvalve", "COVNA Jonny")
+assert hs.is_chinese_factory_peer("Muyuan is qualified supplier for Codelco tender invitation for pumps RFQ", "Amanda Chen Slurry Pump")
+assert hs.is_chinese_factory_peer("2026 Ball Valve RFQ Checklist for Industrial Buyers", "xinhaivalveco.ltd")
+assert not hs.is_chinese_factory_peer("Looking for supplier as alternative to COVNA electric butterfly valve DN150 PN16 RFQ in Riyadh", "Riyadh MEP Engineer")
+covna_scored = hs.rule_score_comment({
+    "platform": "instagram",
+    "sourceMode": "ig_contractor_profile",
+    "authorName": "COVNA Jonny",
+    "commentText": "[IG工地工程商/发帖主体 #industrialvalve] Worm Gear Flanged Eccentric Half Ball Valve from COVNA",
+    "postTitle": "[IG工地实拍 #industrialvalve] COVNA",
+})
+assert covna_scored and covna_scored["intentGrade"] == "C", f"COVNA peer must grade C, got {covna_scored}"
+
+# 3. Supplier self-promo & educational breakdowns blocked
+assert hs.is_supplier_self_promo("PROJECT SPOTLIGHT | For Cecilia Junction we supplied 100mm XPS insulation boards", "Summit XPS", "linkedin")
+assert hs.is_supplier_self_promo("Senior Sales Manager specializing in Dealer Network Development", "Capital Polyplast", "linkedin")
+assert hs.is_supplier_self_promo("CRAC vs CRAH valve. No compressor in the room. A breakdown", "Basheer Nazmy", "linkedin")
+
+# 4. harvest_linkedin_public_rfq drops /in/, /company/, HR & educational URLs while keeping valid /posts/ RFQ
+orig_http_json = hs.http_json
+orig_http_text = hs.http_text
+try:
+    os.environ["TAVILY_API_KEY"] = "tv_v64"
+    os.environ["SERPER_API_KEY"] = "sp_v64"
+    os.environ.pop("BRAVE_API_KEY", None)
+
+    def fake_http_json(url, method="GET", headers=None, payload=None, timeout=25):
+        if "api.tavily.com" in url:
+            return 200, {"results": [
+                {"url": "https://www.linkedin.com/in/slurrypump-profile", "title": "Amanda Chen Slurry Pump", "content": "Muyuan tender invitation for slurry pump RFQ"},
+                {"url": "https://www.linkedin.com/company/slurry-pump-services-limited", "title": "Slurry Pump Services Limited", "content": "40 years experience supplier slurry pump"},
+                {"url": "https://www.linkedin.com/posts/hr-recruiter_hiring-1", "title": "Urgent Hiring Qatar", "content": "HR Manager urgently hiring HDPE piping foreman salary USD 1800"},
+                {"url": "https://www.linkedin.com/posts/edu-post_2", "title": "District Cooling System Components: A Breakdown", "content": "Full chiller system and valve components how they work"},
+                {"url": "https://www.linkedin.com/posts/real-epc-buyer_9001", "title": "Almaty District Heating", "content": "Request for quotation: looking for supplier of DN200 PN16 balancing valve for Astana project"},
+            ]}
+        return 200, {"organic": []}
+
+    hs.http_json = fake_http_json
+    hs.http_text = lambda url, headers=None, timeout=15: "<rss><channel></channel></rss>"
+    li_rows = hs.harvest_linkedin_public_rfq(max_items=20, max_age_days=14)
+    assert len(li_rows) == 1 and li_rows[0]["postUrl"] == "https://www.linkedin.com/posts/real-epc-buyer_9001", f"Unexpected rows: {li_rows}"
+    print("PY_V64_OK")
+finally:
+    hs.http_json = orig_http_json
+    hs.http_text = orig_http_text
+      `,
+    ],
+    { cwd: ROOT, encoding: "utf8" }
+  );
+  assert.ok(pyV64.includes("PY_V64_OK"));
+
+  // V6.4-2: Verify CRM sync skips feedback_status LIKE 'noise%' (e.g., noise_peer / noise_irrelevant)
+  await callApi(worker, env, "POST", "/api/internal/social-harvest/ingest", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN, "X-OPS-Env": env.ENVIRONMENT },
+    body: {
+      leads: [
+        {
+          leadUid: "sh_v64_noise_peer",
+          platform: "instagram",
+          sourceMode: "ig_contractor_profile",
+          countryEn: "Saudi Arabia",
+          countryCn: "沙特阿拉伯",
+          lang: "en",
+          tier: "T1",
+          productCategory: "valve_pipe",
+          intentGrade: "B",
+          intentScore: 60,
+          authorName: "Noisy Peer Test",
+          authorHandle: "noisy_peer_test",
+          commentText: "Should never sync after flagged noise_peer",
+          postTitle: "Peer",
+          postUrl: "https://www.instagram.com/p/test_noise/",
+        },
+      ],
+      run: { triggerSource: "test", tierScope: "T1", platforms: ["instagram"], scannedComments: 1, estApifyUsd: 0.0, status: "ok" },
+    },
+  });
+  raw.prepare("UPDATE social_harvest_leads SET feedback_status = 'noise_peer' WHERE lead_uid = 'sh_v64_noise_peer'").run();
+  await callApi(worker, env, "POST", "/api/companies/sync-sources", {
+    headers: { "X-OPS-Service-Token": env.OPS_SERVICE_TOKEN },
+    body: { include_intel: false, include_social: true },
+  });
+  const blockedCompany = raw.prepare("SELECT id FROM companies WHERE canonical_name LIKE 'Noisy Peer Test%'").get();
+  assert.equal(blockedCompany, undefined, "Leads flagged noise_peer must NOT sync into companies");
+  console.log("  PASS V6.4-1..2: HR/COVNA/self-promo/URL precision filters & CRM noise_% sync guard verified");
+
+  console.log("\n✅ ALL V6.0 + V6.1 + V6.2 + V6.3 + V6.4 UNIFIED ENGINEERING UPGRADE GATES PASSED!");
 })().catch((err) => {
   console.error("FAIL:", err);
   process.exit(1);

@@ -1150,7 +1150,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
         await env.DB
           .prepare(
             `SELECT * FROM social_harvest_leads
-             WHERE intent_grade IN ('S','A','B') AND COALESCE(feedback_status, '') != 'noise'
+             WHERE intent_grade IN ('S','A','B') AND COALESCE(feedback_status, '') NOT LIKE 'noise%'
              ORDER BY CASE intent_grade WHEN 'S' THEN 0 WHEN 'A' THEN 1 ELSE 2 END, has_contact DESC, first_seen_at DESC
              LIMIT 500`
           )
