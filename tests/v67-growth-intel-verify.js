@@ -24,10 +24,12 @@ function main() {
 
   assert.ok(indexHtml.includes('id="msLowRatingLabel"') && indexHtml.includes('id="msLowRatingOnly"'), "GI-007: index.html must define low-rating toggle controls");
   assert.ok(indexHtml.includes("≤4.0★") && indexHtml.includes("≥3评"), "GI-007: index.html must use <=4.0★ & >=3 reviews threshold");
-  assert.ok(indexHtml.includes('src="js/fg-channels.js?v=6.6.1"') && indexHtml.includes('src="js/fg-workbench-app.js?v=6.6.1"'), "index.html must cache-bust fg-channels.js and fg-workbench-app.js");
+  assert.ok(indexHtml.includes('src="js/fg-channels.js?v=6.8.0"') && indexHtml.includes('src="js/fg-workbench-app.js?v=6.8.0"'), "index.html must cache-bust fg-channels.js and fg-workbench-app.js to v6.8.0");
+  assert.ok(indexHtml.includes(".ws-group-label,.ws-nav,.sb-sub-wrap{display:none!important}"), "V6.8: tablet/mobile <=960px must hide .ws-group-label cleanly");
+  assert.ok(indexHtml.includes("lf-tile-grid") && indexHtml.includes("ms-seg-tabs"), "V6.8: index.html must include modern lead-finder grid and map segmented tabs");
 
-  assert.ok(swJs.includes("friesgo-shell-v6.6.1"), "sw.js must bump CACHE_NAME to friesgo-shell-v6.6.1");
-  assert.ok(swJs.includes("./js/fg-channels.js?v=6.6.1") && swJs.includes("./js/fg-workbench-app.js?v=6.6.1"), "sw.js must precache versioned V6.7 JS assets");
+  assert.ok(swJs.includes("friesgo-shell-v6.8.0"), "sw.js must bump CACHE_NAME to friesgo-shell-v6.8.0");
+  assert.ok(swJs.includes("./js/fg-channels.js?v=6.8.0") && swJs.includes("./js/fg-workbench-app.js?v=6.8.0"), "sw.js must precache versioned V6.8 JS assets");
 
   assert.ok(!appJs.includes("places.reviews") && !gmapsJs.includes("places.reviews"), "GI-007 cost guard: must NOT request places.reviews SKU");
   assert.ok(appJs.includes("ratingNum <= 4.0 && ratingCnt >= 3"), "GI-007: fg-workbench-app.js must filter ratingNum <= 4.0 && ratingCnt >= 3");

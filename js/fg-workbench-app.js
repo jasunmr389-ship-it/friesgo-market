@@ -3177,7 +3177,7 @@ window.FG_GEO = (function(){
     sel._hasQuickFilter = true;
     var inp = document.createElement("input");
     inp.type = "search";
-    inp.placeholder = "输入国家中/英文秒定位（如：墨西哥 / Mexico / 沙特）";
+    inp.placeholder = "搜国家中/英文（如：越南 / Mexico）";
     inp.setAttribute("aria-label", "快速搜索国家");
     inp.style.cssText = "width:100%;min-height:30px;padding:3px 9px;margin-bottom:5px;border:1px dashed var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px";
     var hint = document.createElement("div");
@@ -3374,27 +3374,53 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
     window.FG_GEO.attachQuickFilter(sel);
   });
 
+  function formatLeadTile(l, idx){
+    var lbl = String(l.label || "");
+    var sub = "直达精准买家检索结果";
+    var grp = "project";
+    var isPrimary = idx < 2;
+    if(lbl.indexOf("本地域名") >= 0){ grp = "channel"; sub = "锁定目标国后缀找进口商与批发商"; }
+    else if(lbl.indexOf("Google Maps") >= 0){ grp = "channel"; sub = "工业园区实地五金机电与工程商户"; }
+    else if(lbl.indexOf("竞品官网") >= 0){ grp = "channel"; sub = "截取同行已公开的当地授权代理"; }
+    else if(l.track === "native_dist" || lbl.indexOf("本土经销商") >= 0){ grp = "channel"; sub = "原生当地语种深挖本土渠道商"; }
+    else if(lbl.indexOf("硬核工程论坛") >= 0){ grp = "project"; sub = "Eng-Tips / Control.com 替代件求购"; isPrimary = true; }
+    else if(lbl.indexOf("EPC") >= 0 || lbl.indexOf("招标") >= 0){ grp = "project"; sub = "工程总包商与项目招投标线索"; }
+    else if(lbl.indexOf("ImportYeti") >= 0){ grp = "project"; sub = "查美国海关提单与真实出货记录"; }
+    else if(lbl.indexOf("LinkedIn") >= 0){ grp = "project"; sub = "按国家与产品直搜采购负责人"; }
+    else if(l.track === "native_epc" || lbl.indexOf("本土招标") >= 0){ grp = "project"; sub = "原生当地语种深挖工程与投标方"; }
+    var html = '<a class="lf-tile'+(isPrimary?' is-primary':'')+'" target="_blank" rel="noopener" href="'+esc(l.url)+'">'
+      + '<span class="lf-tile-main"><span class="lf-tile-title">'+esc(lbl)+'</span><span class="lf-tile-sub">'+esc(sub)+'</span></span>'
+      + '<span class="lf-tile-arr" aria-hidden="true">↗</span></a>';
+    return { grp: grp, html: html };
+  }
+
   function updateLF(){
     var c = lfSel.value;
     var customVal = document.getElementById("lfCustom").value.trim();
     var prod = customVal || document.getElementById("lfPreset").value;
     var links = buildLeadUrls(c, prod);
-    document.getElementById("lfButtons").innerHTML = links.map(function(l, i){
-      return '<a class="pill '+(i<2?'primary':'')+'" target="_blank" rel="noopener" href="'+l.url+'">'+l.label+'</a>';
-    }).join("");
+    var chTiles = [], pjTiles = [];
+    links.forEach(function(l, i){
+      var t = formatLeadTile(l, i);
+      if(t.grp === "channel") chTiles.push(t.html);
+      else pjTiles.push(t.html);
+    });
+    document.getElementById("lfButtons").innerHTML =
+      '<div><div class="lf-group-head">① 找当地经销商与渠道</div><div class="lf-tile-grid">'+chTiles.join("")+'</div></div>'
+      + '<div><div class="lf-group-head">② 找工程项目、论坛求购与提单</div><div class="lf-tile-grid">'+pjTiles.join("")+'</div></div>';
     var roleSel = document.getElementById("lfRoleSel");
     var roleBtns = document.getElementById("lfRoleBtns");
     if(roleSel && roleBtns && window.FG_CORE && typeof window.FG_CORE.buildBuyerRoleDorks === "function"){
       var dorks = window.FG_CORE.buildBuyerRoleDorks(c, prod, roleSel.value);
-      roleBtns.innerHTML = '<a class="pill primary" style="min-height:28px;padding:3px 10px;font-size:12px" target="_blank" rel="noopener" href="'+dorks.linkedinPeopleUrl+'">🔍 LinkedIn 直搜该职位</a>'
-        + '<a class="pill" style="min-height:28px;padding:3px 10px;font-size:12px" target="_blank" rel="noopener" href="'+dorks.webDecisionUrl+'">🌐 全网搜该职位邮箱/名片</a>';
+      roleBtns.innerHTML = '<a class="pill primary" target="_blank" rel="noopener" href="'+dorks.linkedinPeopleUrl+'">🔍 LinkedIn 搜该职位</a>'
+        + '<a class="pill" target="_blank" rel="noopener" href="'+dorks.webDecisionUrl+'">🌐 全网搜邮箱 / 名片</a>';
     }
     var meta = COUNTRY_META[c];
     var gl = COUNTRY_GL[c] || "";
-    var activeProdShow = customVal ? ("自定义「" + customVal + "」") : ("预设「" + prod.split(/\s+OR\s+/i)[0] + "」");
+    var activeProdShow = customVal || prod.split(/\s+OR\s+/i)[0];
     document.getElementById("lfHint").textContent = meta
-      ? ("当前生效：" + (CN[c]||c) + "（域名 " + (meta.tld||"通用") + (gl ? " · Google 区域锁 gl=" + gl : "") + "）｜" + activeProdShow + "｜地图定位「" + meta.hub + ", " + c.replace(/\s*\([^)]*\)/g,"") + "」（注：ImportYeti 为免费美国海关提单库，仅查美国进口商）")
-      : ("当前生效：" + (CN[c]||c) + (gl ? "（gl=" + gl + "）" : "") + "｜" + activeProdShow + "（注：ImportYeti 仅查美国海关提单）");
+      ? ("当前生效：" + (CN[c]||c) + "（." + (meta.tld||"com").replace(/^\./,"") + (gl ? " · gl=" + gl : "") + "）· 词「" + activeProdShow + "」· 地图定位「" + meta.hub + "」")
+      : ("当前生效：" + (CN[c]||c) + (gl ? " (gl=" + gl + ")" : "") + " · 词「" + activeProdShow + "」");
   }
   lfSel.addEventListener("change", updateLF);
   document.getElementById("lfPreset").addEventListener("change", function(){

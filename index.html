@@ -383,15 +383,16 @@ section.block,.action-card,#table,.controls{scroll-margin-top:72px}
   .app-shell{flex-direction:column}
   .sidebar{width:100%;flex:none;height:auto;position:sticky;top:0;border-right:none;border-bottom:1px solid var(--line);padding:8px 12px;gap:0;overflow:visible}
   .sb-head{padding-bottom:0;border-bottom:none}
-  .ws-nav,.sb-sub-wrap{display:none}
-  .logo{height:32px}
+  .ws-group-label,.ws-nav,.sb-sub-wrap{display:none!important}
+  .logo{height:30px}
   .brand-name{font-size:15px}
   .brand-sub{display:none}
-  .mobile-subbar{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line);scrollbar-width:none}
+  .mobile-subbar{display:flex;gap:4px;overflow-x:auto;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);scrollbar-width:none}
   .mobile-subbar[hidden]{display:none!important}
-  .mobile-subbar .m-sub-btn{flex:0 0 auto;white-space:nowrap;padding:6px 12px;min-height:34px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--brown);font-size:12.5px;font-weight:700;cursor:pointer}
-  .mobile-subbar .m-sub-btn.active{background:var(--brown);color:#fff;border-color:var(--brown)}
-  html[data-theme="dark"] .mobile-subbar .m-sub-btn.active{background:var(--orange);color:#241305;border-color:var(--orange)}
+  .mobile-subbar .m-sub-btn{flex:0 0 auto;white-space:nowrap;padding:10px 10px 8px;min-height:38px;border-radius:0;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:color .14s,border-color .14s}
+  .mobile-subbar .m-sub-btn:hover{color:var(--ink)}
+  .mobile-subbar .m-sub-btn.active{background:transparent;color:var(--orange);border-bottom-color:var(--orange);font-weight:800}
+  html[data-theme="dark"] .mobile-subbar .m-sub-btn.active{background:transparent;color:#fb923c;border-bottom-color:#fb923c}
   .main-stage{padding:12px 12px 92px}
   .mobile-bottom-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(0,0,0,.08)}
   .mb-btn{position:relative;border:none;background:transparent;color:var(--muted);padding:4px 2px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;cursor:pointer;border-radius:8px}
@@ -515,10 +516,48 @@ details.adv-drawer>.adv-body{padding:10px 14px 14px;border-top:1px solid var(--l
 .ms-card-meta{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.55;display:flex;flex-direction:column;gap:3px}
 .ms-card-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .ms-card-acts .pill{justify-content:center;text-align:center;min-height:36px;padding:4px 6px;font-size:12px;width:100%}
-@media(min-width:769px) and (max-width:1040px){
-  #globalProdProfileBar.v2-topbar{gap:6px;padding:6px 10px}
-  #globalProdProfileHint{display:none!important}
-  #globalProdProfileBar.v2-topbar #globalProdProfile{max-width:185px;height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:769px) and (max-width:1180px){
+  #globalProdProfileBar.v2-topbar{flex-wrap:nowrap;gap:6px;padding:6px 10px}
+  #globalProdProfileBar.v2-topbar>label[for="globalProdProfile"],#globalProdProfileHint{display:none!important}
+  #globalProdProfileBar.v2-topbar #globalProdProfile{flex:0 1 165px;min-width:120px;max-width:165px;height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  #globalProdProfileBar.v2-topbar .pill{padding:4px 8px;font-size:12px;white-space:nowrap;flex:0 0 auto}
+  #globalProdProfileBar.v2-topbar .v2-qsearch-wrap{flex:1 1 130px;min-width:120px;max-width:250px;margin-left:auto}
+}
+
+/* ===== V6.8 SaaS Lead-Finder & Map-Scraper Polish ===== */
+.lf-form-grid{display:grid;grid-template-columns:1.35fr 1fr .95fr;gap:10px;align-items:end;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.lf-form-grid label{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.lf-form-grid input,.lf-form-grid select{width:100%;height:36px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--surface);color:var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-country-pair{display:grid;grid-template-columns:.88fr 1.12fr;gap:6px;align-items:center}
+.lf-country-pair input[type="search"]{margin-bottom:0!important;height:36px!important;min-height:36px!important;border-style:solid!important;background:var(--surface)!important;font-size:12.5px!important}
+.lf-country-pair .qf-nomatch-hint{grid-column:1 / -1;margin:2px 0 0!important}
+.lf-groups{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.lf-group-head{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.3px;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+.lf-tile-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lf-tile{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;min-height:52px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);text-decoration:none;transition:border-color .14s,background .14s,box-shadow .14s;min-width:0}
+.lf-tile:hover{border-color:var(--orange);background:var(--orange-soft);box-shadow:0 2px 8px rgba(234,88,12,.08)}
+.lf-tile.is-primary{border-left:3px solid var(--orange)}
+.lf-tile-main{min-width:0;display:flex;flex-direction:column;gap:2px}
+.lf-tile-title{font-size:13px;font-weight:700;color:var(--ink);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-tile-sub{font-size:11.5px;color:var(--muted);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-tile-arr{font-size:13px;color:var(--muted);font-weight:700;flex:0 0 auto}
+.lf-tile:hover .lf-tile-arr{color:var(--orange)}
+.lf-role-panel{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lf-role-panel .pill{border-radius:8px;min-height:34px;padding:4px 12px;font-size:12.5px}
+.ms-seg-tabs{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px;flex-wrap:wrap;max-width:100%;margin:0 0 12px}
+.ms-seg-tabs .pill{border:none;background:transparent;color:var(--muted);border-radius:7px;padding:5px 12px;min-height:32px;font-size:12.5px;font-weight:700}
+.ms-seg-tabs .pill:hover{background:transparent;color:var(--ink)}
+.ms-seg-tabs .pill[aria-pressed="true"]{background:var(--surface);color:var(--orange);box-shadow:0 1px 2px rgba(15,23,42,.08);font-weight:800}
+html[data-theme="dark"] .ms-seg-tabs .pill[aria-pressed="true"]{background:var(--surface);color:#fb923c;border:1px solid rgba(249,115,22,.32)}
+.ms-toolbar-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:9px 11px;border-radius:9px;background:var(--surface2);border:1px solid var(--line)}
+#map-scraper .pills .pill{border-radius:8px}
+@media(max-width:920px){
+  .lf-form-grid{grid-template-columns:1fr}
+  .lf-tile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .lf-country-pair{grid-template-columns:1fr}
+  .lf-tile-grid{grid-template-columns:1fr}
 }
 @media(max-width:768px){
   .ms-table-view{display:none!important}
@@ -1005,36 +1044,38 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
   <!-- 6-Channel Free Lead Finder -->
   <section class="block" id="lead-finder">
     <h2>搜索找客户</h2>
-    <p class="sub">按国家顶级域名、地图、LinkedIn 与海关提单组合检索当地工业品买家，自动锁定目标国家并排除招聘和平台广告。</p>
+    <p class="sub">选定目标国家与产品词，一键按渠道、项目工程或决策人直达真实买家。</p>
     <div class="card">
-      <div class="form-grid">
+      <div class="lf-form-grid">
         <div>
-          <label for="lfCountry">目标国家（全部 146 国可选）</label>
-          <select id="lfCountry"></select>
+          <label for="lfCountry">目标国家</label>
+          <div class="lf-country-pair">
+            <select id="lfCountry"></select>
+          </div>
         </div>
         <div>
-          <label for="lfPreset">常用工业品关键词预设</label>
+          <label for="lfPreset">行业 / 产品预设</label>
           <select id="lfPreset">
-            <option value="steel structure OR prefabricated steel warehouse">钢结构/工业厂房（steel structure）</option>
-            <option value="industrial valve">工业阀门（industrial valve）</option>
-            <option value="water pump OR centrifugal pump">工业水泵/离心泵（water pump）</option>
-            <option value="power cable OR electrical cable">电力/通信电缆（power cable）</option>
-            <option value="agricultural machinery OR tractor">农业机械（agricultural machinery）</option>
-            <option value="steel pipe OR fastener OR flange">钢管/法兰/紧固件（steel pipe / flange）</option>
-            <option value="electric motor OR transformer">电机/变压器（electric motor / transformer）</option>
-            <option value="air compressor">空气压缩机（air compressor）</option>
-            <option value="switchgear OR circuit breaker">配电开关柜/断路器（switchgear）</option>
+            <option value="steel structure OR prefabricated steel warehouse">钢结构 / 工业厂房 (steel structure)</option>
+            <option value="industrial valve">工业阀门 (industrial valve)</option>
+            <option value="water pump OR centrifugal pump">工业水泵 / 离心泵 (water pump)</option>
+            <option value="power cable OR electrical cable">电力 / 通信电缆 (power cable)</option>
+            <option value="agricultural machinery OR tractor">农业机械 (agricultural machinery)</option>
+            <option value="steel pipe OR fastener OR flange">钢管 / 法兰 / 紧固件 (steel pipe)</option>
+            <option value="electric motor OR transformer">电机 / 变压器 (electric motor)</option>
+            <option value="air compressor">空气压缩机 (air compressor)</option>
+            <option value="switchgear OR circuit breaker">配电开关柜 / 断路器 (switchgear)</option>
           </select>
         </div>
         <div>
-          <label for="lfCustom">或输入自定义英文产品词（优先使用）</label>
-          <input id="lfCustom" type="text" placeholder="如：butterfly valve / diesel generator">
+          <label for="lfCustom">自定义英文产品词（选填）</label>
+          <input id="lfCustom" type="text" placeholder="如：butterfly valve / pump">
         </div>
       </div>
-      <div class="lead-links" id="lfButtons"></div>
-      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <label for="lfRoleSel" style="font-size:12px;font-weight:800;color:var(--brown)">👔 按采购决策人职位直搜（含西/葡/法/德/越本地职称）：</label>
-        <select id="lfRoleSel" style="min-height:30px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px;max-width:100%;min-width:0;flex:1 1 220px">
+      <div class="lf-groups" id="lfButtons"></div>
+      <div class="lf-role-panel">
+        <label for="lfRoleSel" style="font-size:12px;font-weight:800;color:var(--brown);white-space:nowrap">👔 决策人直搜</label>
+        <select id="lfRoleSel" style="height:34px;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;max-width:100%;min-width:0;flex:1 1 220px">
           <option value="procurement">采购负责人（Procurement / Compras / Achats）</option>
           <option value="epc_eng">工程总包 / 项目总监（EPC / Project / Engineering）</option>
           <option value="plant_maint">工厂厂长 / 设备维护（Plant / Maintenance）</option>
@@ -1086,11 +1127,11 @@ Best regards,
   <!-- Map Lead Scraper (OSM + Google Maps) -->
   <section class="block" id="map-scraper">
     <h2>地图找客户</h2>
-    <p class="sub">按国家、城市与产品词检索当地工业企业、工厂与五金机电贸易商；支持免费开源地图（OSM）与自配 Google Maps 引擎。</p>
+    <p class="sub">按城市与产品词扫描当地工厂、工程商与批发商；支持免费开源地图 OSM 与 Google Maps 引擎。</p>
     <div class="card">
-      <div class="pills" style="margin:0 0 12px" id="msEnginePills">
+      <div class="ms-seg-tabs" id="msEnginePills">
         <button class="pill" type="button" data-ms-eng="osm" aria-pressed="true">开源地图 OSM（免 Key）</button>
-        <button class="pill" type="button" data-ms-eng="gmaps" aria-pressed="false">Google Maps 引擎（需配置代理或 Key）</button>
+        <button class="pill" type="button" data-ms-eng="gmaps" aria-pressed="false">Google Maps 引擎</button>
       </div>
 
       <div class="form-grid-4">
@@ -1099,16 +1140,16 @@ Best regards,
           <select id="msCountry"></select>
         </div>
         <div>
-          <label for="msCity">目标城市 / 工业区（支持中英文）</label>
-          <input id="msCity" type="text" list="msCityDatalist" value="Ho Chi Minh City" placeholder="如：Ho Chi Minh City / 吉达 / Monterrey / 海防">
+          <label for="msCity">城市 / 工业区</label>
+          <input id="msCity" type="text" list="msCityDatalist" value="Ho Chi Minh City" placeholder="如：Ho Chi Minh City / 吉达 / Monterrey">
           <datalist id="msCityDatalist"></datalist>
         </div>
         <div>
-          <label for="msKeyword">行业 / 产品关键词</label>
-          <input id="msKeyword" type="text" value="industrial valve pump hardware distributor" placeholder="如：steel structure / valve / pump / cable">
+          <label for="msKeyword">产品关键词</label>
+          <input id="msKeyword" type="text" value="industrial valve pump hardware distributor" placeholder="如：steel structure / valve / pump">
         </div>
         <div>
-          <label for="msBuyerType">目标买家类型</label>
+          <label for="msBuyerType">买家类型</label>
           <select id="msBuyerType">
             <option value="all" selected>全部工业相关（按关键词）</option>
             <option value="distributor">经销商 / 批发商 (Distributor)</option>
@@ -1119,17 +1160,17 @@ Best regards,
         </div>
       </div>
 
-      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px">
+      <div class="ms-toolbar-bar">
         <div id="msCityChips" class="ms-city-chips" style="margin-top:0;flex:1 1 220px;min-width:0;max-width:100%" aria-label="重点工业与港口城市快捷切换"></div>
         <label style="font-size:12px;font-weight:700;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;min-width:0">
-          <span>OSM 真实扫描半径：</span>
+          <span>扫描半径</span>
           <select id="msRadius" style="min-height:30px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">
             <option value="15000">周边 15 km（核心工业区）</option>
             <option value="30000" selected>周边 30 km（整城覆盖）</option>
             <option value="60000">周边 60 km（大都会工业带）</option>
           </select>
         </label>
-        <label style="font-size:12px;font-weight:700;color:var(--brown);display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);cursor:pointer" title="勾选后自动把行业词翻译为目标国当地母语（支持25语种：阿语/越语/泰语/缅语/西语/俄语等）并向 Google Places 传入 languageCode，深挖仅登记本土招牌的实体工厂与批发商">
+        <label style="font-size:12px;font-weight:700;color:var(--brown);display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer" title="勾选后自动把行业词翻译为目标国当地母语（支持25语种：阿语/越语/泰语/缅语/西语/俄语等）并向 Google Places 传入 languageCode，深挖仅登记本土招牌的实体工厂与批发商">
           <input id="msUseLocalLang" type="checkbox"> 🗣️ 用当地母语搜本土商户/招牌
         </label>
       </div>
@@ -2948,7 +2989,7 @@ Best regards,
 <script src="js/fg-core.js"></script>
 <script src="js/fg-country-router.js"></script>
 <script src="js/fg-i18n-catalog.js"></script>
-<script src="js/fg-channels.js?v=6.6.1"></script>
+<script src="js/fg-channels.js?v=6.8.0"></script>
 <script src="js/fg-playbooks-v6.js"></script>
 <script src="js/fg-store.js"></script>
 <script src="js/fg-cloud.js?v=6.6.0"></script>
@@ -2957,7 +2998,7 @@ Best regards,
 var CN = {"United States":"美国","China":"中国","Hong Kong SAR":"中国香港","Germany":"德国","Mexico":"墨西哥","Singapore":"新加坡","South Korea":"韩国","Taiwan (Other Asia nes)":"中国台湾","Japan":"日本","United Kingdom":"英国","France":"法国","Vietnam":"越南","Netherlands":"荷兰","India":"印度","Canada":"加拿大","Malaysia":"马来西亚","Italy":"意大利","Thailand":"泰国","Poland":"波兰","Czechia":"捷克","Spain":"西班牙","Brazil":"巴西","Australia":"澳大利亚","Turkey (Türkiye)":"土耳其","Indonesia":"印度尼西亚","Saudi Arabia":"沙特阿拉伯","Belgium":"比利时","Sweden":"瑞典","Hungary":"匈牙利","Austria":"奥地利","Switzerland":"瑞士","Philippines":"菲律宾","Slovakia":"斯洛伐克","Romania":"罗马尼亚","Ireland":"爱尔兰","Denmark":"丹麦","Norway":"挪威","South Africa":"南非","Israel":"以色列","Morocco":"摩洛哥","Portugal":"葡萄牙","Finland":"芬兰","Chile":"智利","Ukraine":"乌克兰","Argentina":"阿根廷","Kazakhstan":"哈萨克斯坦","Egypt":"埃及","Colombia":"哥伦比亚","Greece":"希腊","Peru":"秘鲁","New Zealand":"新西兰","Bulgaria":"保加利亚","Qatar":"卡塔尔","Algeria":"阿尔及利亚","Uzbekistan":"乌兹别克斯坦","Pakistan":"巴基斯坦","Slovenia":"斯洛文尼亚","Serbia":"塞尔维亚","Lithuania":"立陶宛","Croatia":"克罗地亚","Nigeria":"尼日利亚","Kuwait":"科威特","Iraq":"伊拉克","Ecuador":"厄瓜多尔","Dominican Republic":"多米尼加","Guatemala":"危地马拉","Tunisia":"突尼斯","Estonia":"爱沙尼亚","Costa Rica":"哥斯达黎加","Latvia":"拉脱维亚","Azerbaijan":"阿塞拜疆","Angola":"安哥拉","Kyrgyz Republic":"吉尔吉斯斯坦","Cambodia":"柬埔寨","Luxembourg":"卢森堡","Jordan":"约旦","Bahrain":"巴林","Tanzania":"坦桑尼亚","Kenya":"肯尼亚","Armenia":"亚美尼亚","Iceland":"冰岛","Sri Lanka":"斯里兰卡","Bosnia and Herzegovina":"波黑","North Macedonia":"北马其顿","Georgia":"格鲁吉亚","El Salvador":"萨尔瓦多","Honduras":"洪都拉斯","Panama":"巴拿马","Macao":"中国澳门","Uruguay":"乌拉圭","Guyana":"圭亚那","Uganda":"乌干达","Moldova":"摩尔多瓦","Malta":"马耳他","Senegal":"塞内加尔","Papua New Guinea":"巴布亚新几内亚","Mozambique":"莫桑比克","Namibia":"纳米比亚","Cyprus":"塞浦路斯","Lebanon":"黎巴嫩","Nicaragua":"尼加拉瓜","Albania":"阿尔巴尼亚","Trinidad and Tobago":"特立尼达和多巴哥","Congo Republic":"刚果（布）","Botswana":"博茨瓦纳","Mali":"马里","Jamaica":"牙买加","Myanmar":"缅甸","Burkina Faso":"布基纳法索","Mauritius":"毛里求斯","Bahamas":"巴哈马","Rwanda":"卢旺达","Mauritania":"毛里塔尼亚","Maldives":"马尔代夫","Madagascar":"马达加斯加","Montenegro":"黑山","Brunei":"文莱","Suriname":"苏里南","Malawi":"马拉维","Fiji":"斐济","Togo":"多哥","Barbados":"巴巴多斯","Lesotho":"莱索托","Liberia":"利比里亚","Belize":"伯利兹","French Polynesia":"法属波利尼西亚","Seychelles":"塞舌尔","Cayman Islands":"开曼群岛","Yemen":"也门","Niger":"尼日尔","Andorra":"安道尔","Bermuda":"百慕大","Central African Republic":"中非","Cabo Verde":"佛得角","Antigua and Barbuda":"安提瓜和巴布达","Grenada":"格林纳达","Gambia":"冈比亚","Samoa":"萨摩亚","Sao Tome and Principe":"圣多美和普林西比","Comoros":"科摩罗","Montserrat":"蒙特塞拉特","United Arab Emirates":"阿联酋","Russia":"俄罗斯","Iran":"伊朗","Ethiopia":"埃塞俄比亚","Belarus":"白俄罗斯"};
 </script>
 <script src="js/fg-market-datasets.js"></script>
-<script src="js/fg-workbench-app.js?v=6.6.1"></script>
+<script src="js/fg-workbench-app.js?v=6.8.0"></script>
 <script src="js/fg-cloud-ui.js?v=6.6.0"></script>
 <script src="js/fg-v3-client.js"></script>
 <script src="js/fg-v3-ui.js"></script>
