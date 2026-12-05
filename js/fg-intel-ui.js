@@ -102,22 +102,22 @@
     var el = d.getElementById("fgIntelWarehouseModal");
     if (el) return el;
     var html =
-      '<div id="fgIntelWarehouseModal" class="fg-modal-backdrop" role="dialog" aria-modal="true" aria-label="全球商机与买家永久沉淀库" hidden>' +
+      '<div id="fgIntelWarehouseModal" class="fg-modal-backdrop" role="dialog" aria-modal="true" aria-label="全球线索库" hidden>' +
       '  <div class="fg-modal-dialog" style="max-width:1040px;width:96vw;max-height:90vh;display:flex;flex-direction:column">' +
       '    <div class="fg-modal-head" style="flex-wrap:wrap;gap:8px">' +
       '      <div>' +
-      '        <h3 style="margin:0">🗄️ 全球商机总库 · 自动社媒线索池 · ROI 复盘 (V4.0)</h3>' +
-      '        <div style="font-size:12px;color:var(--muted);margin-top:2px">每日招采永久归档 · 146国社媒路由 · 全自动社媒热盘 · 多渠道/语种 ROI 复盘</div>' +
+      '        <h3 style="margin:0">🗄️ 全球线索库</h3>' +
+      '        <div style="font-size:12px;color:var(--muted);margin-top:2px">自动抓取的全部历史商机与买家名录统一沉淀，按国家、品类与角色归类，一键转入客户管理</div>' +
       '      </div>' +
       '      <button type="button" class="pill" id="btnCloseIntelModal" style="min-height:28px;padding:2px 10px;font-size:12px">✕ 关闭</button>' +
       '    </div>' +
       '    <div id="fgIntelSummaryBar" class="pills" style="margin:8px 0;gap:6px"></div>' +
       '    <div class="pills" id="fgIntelTabs" style="margin:0 0 10px;border-bottom:1px solid var(--line);padding-bottom:8px">' +
-      '      <button type="button" class="pill primary" data-intel-tab="items">📦 永久商机归档库</button>' +
-      '      <button type="button" class="pill" data-intel-tab="buyers">🏢 全球买家与设计院名录</button>' +
-      '      <button type="button" class="pill" data-intel-tab="channels">🌍 国别社媒与本地找客库</button>' +
-      '      <button type="button" class="pill" data-intel-tab="autosocial">🤖 社媒全自动线索池</button>' +
-      '      <button type="button" class="pill" data-intel-tab="roi">📊 渠道/语种 ROI 复盘</button>' +
+      '      <button type="button" class="pill primary" data-intel-tab="items">📦 全部线索归档</button>' +
+      '      <button type="button" class="pill" data-intel-tab="buyers">🏢 买家与设计院名录</button>' +
+      '      <button type="button" class="pill" data-intel-tab="channels">🌍 各国社媒与找客入口</button>' +
+      '      <button type="button" class="pill" data-intel-tab="autosocial">🔥 社媒询盘池</button>' +
+      '      <button type="button" class="pill" data-intel-tab="roi">📊 渠道复盘</button>' +
       '    </div>' +
       '    <div id="fgIntelBody" style="overflow-y:auto;flex:1;min-height:260px;padding-right:2px"></div>' +
       '  </div>' +
@@ -129,6 +129,9 @@
     });
     el.addEventListener("click", function (ev) {
       if (ev.target === el) el.hidden = true;
+    });
+    d.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && !el.hidden) el.hidden = true;
     });
     d.getElementById("fgIntelTabs").addEventListener("click", function (ev) {
       var btn = ev.target.closest("button[data-intel-tab]");
@@ -170,7 +173,11 @@
       '<span class="meta-pill">🔥 多次中标实力买家：<b>' + esc(s.repeatBuyers) + '</b> 家</span>' +
       '<span class="meta-pill">📧 含直连邮箱/电话：<b>' + esc(s.itemsWithContact) + '</b> 条</span>' +
       '<span class="meta-pill">✅ 已加入团队客户库：<b>' + esc(s.claimedItems) + '</b> 条</span>' +
-      (s.latestIngestedAt ? '<span class="meta-pill">最新入库：' + esc(String(s.latestIngestedAt).slice(0, 16).replace("T", " ")) + ' UTC</span>' : "");
+      (s.latestIngestedAt ? (function () {
+        var dt = new Date(s.latestIngestedAt);
+        var bjt = !isNaN(dt.getTime()) ? new Date(dt.getTime() + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ") + " 北京时间" : String(s.latestIngestedAt).slice(0, 16).replace("T", " ");
+        return '<span class="meta-pill">最新入库：' + esc(bjt) + "</span>";
+      })() : "");
   }
 
   function populateCountrySelect(selectId) {
@@ -275,7 +282,8 @@
     container.innerHTML =
       '<div class="pills" style="margin-bottom:10px;gap:6px">' +
       '  <input id="fgIntelChSearch" type="text" value="' + esc(state.channelQ || "") + '" placeholder="搜国家、软件或平台（如 越南 / 沙特 / Telegram / Zalo / LINE / 2GIS / EBRD / BOI）…" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13px">' +
-      '  <button type="button" class="pill" id="btnIntelChClear" style="min-height:32px;padding:4px 10px;font-size:12px">清空</button>' +
+      '  <button type="button" class="pill primary" id="btnIntelChGo" style="min-height:32px;padding:4px 12px;font-size:12px">查询</button>' +
+      '  <button type="button" class="pill" id="btnIntelChClear" style="min-height:32px;padding:4px 10px;font-size:12px">重置</button>' +
       '  <span class="meta-pill" id="fgIntelChCount"></span>' +
       "</div>" +
       '<div id="fgIntelChGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px"></div>';
@@ -371,6 +379,13 @@
         updateGrid();
       });
     }
+    var goCh = d.getElementById("btnIntelChGo");
+    if (goCh) {
+      goCh.addEventListener("click", function () {
+        state.channelQ = inp ? inp.value : "";
+        updateGrid();
+      });
+    }
     var clr = d.getElementById("btnIntelChClear");
     if (clr) {
       clr.addEventListener("click", function () {
@@ -430,7 +445,8 @@
       '  <select id="fgIntelCat" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' + catOpts + "</select>" +
       '  <input id="fgIntelQ" type="text" value="' + esc(state.itemQ) + '" placeholder="搜国家、总包商、设计院、邮箱或项目名…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="fgIntelHasContact"' + (state.hasContact ? " checked" : "") + "> 仅看有邮箱/电话</label>" +
-      '  <button type="button" class="pill primary" id="btnIntelSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">筛选</button>' +
+      '  <button type="button" class="pill primary" id="btnIntelSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">查询</button>' +
+      '  <button type="button" class="pill" id="btnIntelReset" style="min-height:32px;padding:4px 10px;font-size:12.5px">重置</button>' +
       "</div>" +
       '<div id="fgIntelItemsList" style="display:grid;gap:8px"><div style="padding:14px;color:var(--muted)">正在加载云端归档商机…</div></div>';
 
@@ -445,6 +461,19 @@
       fetchItems();
     }
     d.getElementById("btnIntelSearch").addEventListener("click", runQuery);
+    d.getElementById("btnIntelReset").addEventListener("click", function () {
+      state.country = "";
+      state.product = "";
+      state.cat = "";
+      state.itemQ = "";
+      state.hasContact = false;
+      d.getElementById("fgIntelCountry").value = "";
+      d.getElementById("fgIntelProd").value = "";
+      d.getElementById("fgIntelCat").value = "";
+      d.getElementById("fgIntelQ").value = "";
+      d.getElementById("fgIntelHasContact").checked = false;
+      fetchItems();
+    });
     d.getElementById("fgIntelCountry").addEventListener("change", runQuery);
     d.getElementById("fgIntelProd").addEventListener("change", runQuery);
     d.getElementById("fgIntelCat").addEventListener("change", runQuery);
@@ -558,7 +587,8 @@
       "  </select>" +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="fgBuyerRepeat"' + (state.minProjects >= 2 ? " checked" : "") + "> 🔥 仅看多次出现实力买家 (≥2)</label>" +
       '  <input id="fgBuyerQ" type="text" value="' + esc(state.buyerQ) + '" placeholder="搜买家公司名、设计院、国家或邮箱…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
-      '  <button type="button" class="pill primary" id="btnBuyerSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">筛选</button>' +
+      '  <button type="button" class="pill primary" id="btnBuyerSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">查询</button>' +
+      '  <button type="button" class="pill" id="btnBuyerReset" style="min-height:32px;padding:4px 10px;font-size:12.5px">重置</button>' +
       "</div>" +
       '<div id="fgIntelBuyersList" style="display:grid;gap:8px"><div style="padding:14px;color:var(--muted)">正在加载全球买家与设计院名录…</div></div>';
 
@@ -573,6 +603,19 @@
       fetchBuyers();
     }
     d.getElementById("btnBuyerSearch").addEventListener("click", runBuyerQuery);
+    d.getElementById("btnBuyerReset").addEventListener("click", function () {
+      state.country = "";
+      state.product = "";
+      state.role = "";
+      state.minProjects = 1;
+      state.buyerQ = "";
+      d.getElementById("fgBuyerCountry").value = "";
+      d.getElementById("fgBuyerProd").value = "";
+      d.getElementById("fgBuyerRole").value = "";
+      d.getElementById("fgBuyerRepeat").checked = false;
+      d.getElementById("fgBuyerQ").value = "";
+      fetchBuyers();
+    });
     d.getElementById("fgBuyerCountry").addEventListener("change", runBuyerQuery);
     d.getElementById("fgBuyerProd").addEventListener("change", runBuyerQuery);
     d.getElementById("fgBuyerRole").addEventListener("change", runBuyerQuery);
@@ -741,20 +784,30 @@
       });
       cmpBtn.insertAdjacentElement("afterend", cBtn);
     }
-    // 3. Add 1-tap quiet topbar shortcut right next to "🤝 伙伴中心"
-    var v3HubBtn = d.getElementById("btnOpenV3Hub");
-    if (v3HubBtn && !d.getElementById("btnTopOpenIntelWarehouse")) {
-      var tBtn = d.createElement("button");
-      tBtn.type = "button";
-      tBtn.id = "btnTopOpenIntelWarehouse";
-      tBtn.className = "pill fg-ghost-pill";
-      tBtn.style.cssText = "min-height:30px;padding:2px 9px;font-size:12px";
-      tBtn.title = "永久商机归档库、全球买家与设计院名录、国别社媒路由";
-      tBtn.textContent = "🗄️ 商机总库";
-      tBtn.addEventListener("click", function () {
-        openIntelWarehouse("items");
-      });
-      v3HubBtn.insertAdjacentElement("afterend", tBtn);
+    // 3. Wire independent sidebar "全球线索库" (#btnTopOpenIntelWarehouse) or fallback inject if missing
+    var existingTopBtn = d.getElementById("btnTopOpenIntelWarehouse");
+    if (existingTopBtn) {
+      if (!existingTopBtn._fgIntelBound) {
+        existingTopBtn._fgIntelBound = true;
+        existingTopBtn.addEventListener("click", function () {
+          openIntelWarehouse("items");
+        });
+      }
+    } else {
+      var v3HubBtn = d.getElementById("btnOpenV3Hub");
+      if (v3HubBtn) {
+        var tBtn = d.createElement("button");
+        tBtn.type = "button";
+        tBtn.id = "btnTopOpenIntelWarehouse";
+        tBtn.className = "pill fg-ghost-pill";
+        tBtn.style.cssText = "min-height:30px;padding:2px 9px;font-size:12px";
+        tBtn.title = "永久商机归档库、全球买家与设计院名录、各国社媒入口";
+        tBtn.textContent = "🗄️ 全球线索库";
+        tBtn.addEventListener("click", function () {
+          openIntelWarehouse("items");
+        });
+        v3HubBtn.insertAdjacentElement("afterend", tBtn);
+      }
     }
     // 4. Sync modal immediately when member logs in / logs out via FG_CLOUD
     if (w.FG_CLOUD && typeof w.FG_CLOUD.subscribe === "function") {

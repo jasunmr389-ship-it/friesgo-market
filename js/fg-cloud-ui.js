@@ -802,7 +802,7 @@
         }
         var rows = r.data.items || [];
         if (!rows.length) {
-          body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">OSM 待核实线索池暂无记录（与公司正式企业主档物理隔离，遵守 ODbL 许可）。在「找客户 → 地图找客户」用 OSM 搜索后点「📥 沉淀至 OSM 待核实线索池」即可自动去重入池。</div>';
+          body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">OSM 待核实线索池暂无记录（与公司正式企业主档物理隔离，遵守 ODbL 许可）。在「找客户 → 地图找客」用免费地图搜索后点「📥 存为客户」即可自动去重入池。</div>';
           return;
         }
         body.innerHTML = '<div class="flag-note" style="margin:0 0 8px">⚖️ 物理隔离表 <code>raw_osm_pool</code>（© OpenStreetMap contributors · ODbL 1.0）：人工核实有效后点击「核实转入正式公海」进入统一企业主库。</div>'
@@ -1200,7 +1200,7 @@
         + '    </select>'
         + '  </div>'
         + '  <input id="edCompNote" type="text" value="' + esc(c.note || "") + '" placeholder="备注（采购需求/付款习惯等）" style="width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
-        + '  <div class="pills" style="margin:0"><button type="button" class="pill primary" id="btnDetailSaveEdit">💾 保存修改</button></div>'
+        + '  <div class="fg-form-footer" style="margin-top:4px;padding-top:8px"><button type="button" class="pill" id="btnDetailCancelEdit">取消</button><button type="button" class="pill primary" id="btnDetailSaveEdit">保存</button></div>'
         + '</div>'
 
         // Inline Add Contact Form
@@ -1212,7 +1212,7 @@
         + '    <input id="edCtEmail" type="email" placeholder="邮箱（sales@corp.com）" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
         + '    <input id="edCtPhone" type="text" placeholder="电话/WhatsApp（含国码）" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
         + '  </div>'
-        + '  <div class="pills" style="margin:0"><button type="button" class="pill primary" id="btnDetailSaveContact">✅ 保存联系人</button></div>'
+        + '  <div class="fg-form-footer" style="margin-top:4px;padding-top:8px"><button type="button" class="pill" id="btnDetailCancelContact">取消</button><button type="button" class="pill primary" id="btnDetailSaveContact">保存</button></div>'
         + '</div>'
 
         // Inline Merge Panel (Manager / Super Admin)
@@ -1296,6 +1296,8 @@
       var bEdit = document.getElementById("btnDetailToggleEdit");
       var edWrap = document.getElementById("detailEditWrap");
       if (bEdit && edWrap) bEdit.addEventListener("click", function () { edWrap.hidden = !edWrap.hidden; });
+      var bCancelEdit = document.getElementById("btnDetailCancelEdit");
+      if (bCancelEdit && edWrap) bCancelEdit.addEventListener("click", function () { edWrap.hidden = true; });
 
       var bSaveEdit = document.getElementById("btnDetailSaveEdit");
       if (bSaveEdit) {
@@ -1325,6 +1327,8 @@
       var bCt = document.getElementById("btnDetailToggleContact");
       var ctWrap = document.getElementById("detailAddContactWrap");
       if (bCt && ctWrap) bCt.addEventListener("click", function () { ctWrap.hidden = !ctWrap.hidden; });
+      var bCancelCt = document.getElementById("btnDetailCancelContact");
+      if (bCancelCt && ctWrap) bCancelCt.addEventListener("click", function () { ctWrap.hidden = true; });
 
       var bSaveCt = document.getElementById("btnDetailSaveContact");
       if (bSaveCt) {
@@ -2345,12 +2349,57 @@
         clearTimeout(timer);
         timer = setTimeout(function () { uiState.pageOffset = 0; loadCloudActiveTab(); }, 260);
       });
+      searchInp.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          clearTimeout(timer);
+          uiState.pageOffset = 0;
+          loadCloudActiveTab();
+        }
+      });
+    }
+    var btnPoolSearch = document.getElementById("btnCloudPoolSearch");
+    if (btnPoolSearch) {
+      btnPoolSearch.addEventListener("click", function () {
+        uiState.pageOffset = 0;
+        loadCloudActiveTab();
+      });
+    }
+    var btnPoolResetAll = document.getElementById("btnCloudPoolReset");
+    if (btnPoolResetAll) {
+      btnPoolResetAll.addEventListener("click", function () {
+        if (searchInp) searchInp.value = "";
+        var cSel = document.getElementById("cloudPoolCountry");
+        if (cSel) cSel.value = "ALL";
+        var stgSel = document.getElementById("cloudPoolStage");
+        if (stgSel) stgSel.value = "all";
+        ["cloudPoolStatus", "v6CloudTierFilter", "v6CloudSourceFilter", "v6CloudBuyerTypeFilter"].forEach(function (fid) {
+          var sel = document.getElementById(fid);
+          if (sel) sel.value = "all";
+        });
+        if (global._fgV6CloudFilter) {
+          global._fgV6CloudFilter.bucket = "";
+          global._fgV6CloudFilter.tier_grade = "all";
+          global._fgV6CloudFilter.source_channel = "all";
+          global._fgV6CloudFilter.buyer_type = "all";
+          global._fgV6CloudFilter.stale_only = false;
+        }
+        if (typeof global._fgV6SyncStageFromSelect === "function") global._fgV6SyncStageFromSelect("all");
+        updateMoreFiltersBadge();
+        uiState.pageOffset = 0;
+        loadCloudActiveTab();
+        toast("已重置云端客户筛选条件");
+      });
     }
 
     var btnNew = document.getElementById("btnCloudNewCompany");
     var addBox = document.getElementById("cloudAddCompBox");
     if (btnNew && addBox) {
       btnNew.addEventListener("click", function () { addBox.hidden = !addBox.hidden; });
+    }
+    var btnCancelNew = document.getElementById("btnCloudCancelNewComp");
+    if (btnCancelNew && addBox) {
+      btnCancelNew.addEventListener("click", function () { addBox.hidden = true; });
     }
     var btnSaveNew = document.getElementById("btnCloudSaveNewComp");
     if (btnSaveNew) {
@@ -2428,7 +2477,7 @@
       });
     }
 
-    ["btnOpenFeedback", "btnFooterFeedback"].forEach(function (id) {
+    ["btnOpenFeedback", "btnFooterFeedback", "btnMobileFeedback"].forEach(function (id) {
       var b = document.getElementById(id);
       if (b) b.addEventListener("click", function () { setTimeout(loadCloudFeedbackBoard, 40); });
     });
@@ -2439,7 +2488,7 @@
         global.FG_GEO.populateCountrySelect(pCtry, "Vietnam");
         var optAll = document.createElement("option");
         optAll.value = "ALL";
-        optAll.textContent = "🌍 全部国家公海";
+        optAll.textContent = "🌍 全部国家";
         pCtry.insertBefore(optAll, pCtry.firstChild);
         pCtry.value = "ALL";
       }

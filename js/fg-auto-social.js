@@ -826,7 +826,8 @@
       "  </select>" +
       '  <input id="shFltQ" type="text" value="' + esc(state.q) + '" placeholder="搜中文译文、原评论、手机号、国家…" style="flex:1;min-width:150px">' +
       '  <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);font-weight:700;cursor:pointer;white-space:nowrap"><input type="checkbox" id="shFltContact"' + (state.hasContact ? " checked" : "") + " style=\"min-height:auto\"> 仅看有直联</label>" +
-      '  <button type="button" class="pill primary" id="btnShSearch" style="min-height:34px;padding:4px 13px;font-size:12.5px">筛选</button>' +
+      '  <button type="button" class="pill primary" id="btnShSearch" style="min-height:34px;padding:4px 13px;font-size:12.5px">查询</button>' +
+      '  <button type="button" class="pill" id="btnShReset" style="min-height:34px;padding:4px 10px;font-size:12.5px">重置</button>' +
       drawerButtonsHtml +
       "</div>" +
 
@@ -1106,6 +1107,23 @@
 
     var searchBtn = container.querySelector("#btnShSearch");
     if (searchBtn) searchBtn.addEventListener("click", applyFilters);
+    var resetBtn = container.querySelector("#btnShReset");
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        state.grade = "";
+        state.platform = "";
+        state.hasContact = false;
+        state.q = "";
+        if (platSel) platSel.value = "";
+        if (contactCb) contactCb.checked = false;
+        if (qInp) qInp.value = "";
+        container.querySelectorAll("button[data-sh-grade]").forEach(function (b) {
+          b.classList.toggle("active", (b.getAttribute("data-sh-grade") || "") === "");
+        });
+        loadSummaryAndLeads();
+        if (w.showToast) w.showToast("已重置社媒询盘筛选条件");
+      });
+    }
     if (platSel) platSel.addEventListener("change", applyFilters);
     var contactCb = container.querySelector("#shFltContact");
     if (contactCb) contactCb.addEventListener("change", applyFilters);

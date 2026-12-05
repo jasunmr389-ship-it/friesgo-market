@@ -159,20 +159,29 @@ html[data-theme="dark"] .crm-detail-tab.active{background:var(--orange);color:#2
 .controls-card label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px}
 .controls-card input,.controls-card select,.form-grid input,.form-grid select,.form-grid textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--surface);color:var(--ink)}
 .pills{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;align-items:center}
-.pill{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;min-height:36px;font-weight:700;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;transition:all .12s;text-decoration:none}
-.pill:hover{background:var(--surface2)}
+.pill{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 13px;min-height:35px;font-weight:700;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:5px;transition:background .12s,border-color .12s,color .12s,box-shadow .12s;text-decoration:none}
+.pill:hover{background:var(--surface2);border-color:color-mix(in srgb,var(--muted) 45%,var(--line))}
 .pill[aria-pressed="true"]{background:var(--brown);color:#fff;border-color:var(--brown)}
 html[data-theme="dark"] .pill[aria-pressed="true"]{background:var(--orange);color:#241305;border-color:var(--orange)}
 .pill.danger[aria-pressed="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
-.pill.primary{background:var(--cta);color:var(--cta-ink);border-color:var(--cta)}
-.pill.primary:hover{filter:brightness(1.08)}
+.pill.primary{background:var(--cta);color:var(--cta-ink);border-color:var(--cta);box-shadow:0 1px 2px rgba(234,88,12,.18)}
+.pill.primary:hover{filter:brightness(1.06);border-color:var(--cta)}
 .pill:active{transform:translateY(1px)}
 /* 外链检索按钮：用柔和强调色，与「生成 / 开始」等真正的主操作区分层级 */
-a.pill.primary[target="_blank"]{background:var(--orange-soft);color:var(--high);border-color:color-mix(in srgb,var(--orange) 45%,transparent)}
+a.pill.primary[target="_blank"]{background:var(--orange-soft);color:var(--high);border-color:color-mix(in srgb,var(--orange) 45%,transparent);box-shadow:none}
 a.pill.primary[target="_blank"]:hover{filter:none;background:color-mix(in srgb,var(--orange-soft) 70%,var(--orange) 18%)}
 .pill .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent);font-size:11.5px;font-variant-numeric:tabular-nums;line-height:1.5;text-align:center}
 .ytd-line{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;margin-top:1px}
 .pill.good-btn{background:var(--good-bg);color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,transparent)}
+.pill input[type="checkbox"],.ms-toolbar-bar input[type="checkbox"],.fg-inbox-toolbar input[type="checkbox"]{min-height:auto!important;width:15px;height:15px;margin:0 4px 0 0;accent-color:var(--orange);flex:0 0 auto}
+.v2-pin-hidden{display:none!important}
+.fg-form-footer{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.fg-search-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;max-width:100%}
+.fg-search-row input[type="search"],.fg-search-row input[type="text"]{border-radius:8px}
+.v2-topbar .pill{border-radius:8px}
+.ws-btn.ws-btn-modal{color:var(--brown2)}
+.ws-btn.ws-btn-modal:hover{background:var(--surface2);color:var(--ink)}
+.ws-btn.ws-btn-modal .ws-ext-dot{margin-left:auto;font-size:11px;color:var(--muted);opacity:.75}
 .result-count{margin-left:auto;font-size:13px;color:var(--muted);font-weight:700}
 @media(max-width:820px){.controls-card{grid-template-columns:1fr 1fr}}
 
@@ -470,11 +479,11 @@ tbody tr:hover td{transition:background .12s}
   thead th{background:#eee!important;color:#000!important}
 }
 
-.v2-topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);max-width:100%}
+.v2-topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow);max-width:100%}
 #globalProdProfileHint{display:none!important}
-.fg-ghost-pill{border-color:transparent!important;background:transparent!important;color:var(--muted)!important;font-weight:600!important}
-.fg-ghost-pill:hover{background:var(--surface2)!important;color:var(--ink)!important;border-color:var(--line)!important}
-.v2-qsearch-wrap{position:relative;flex:1 1 200px;min-width:160px;max-width:340px;margin-left:auto}
+.fg-ghost-pill{border-color:var(--line)!important;background:var(--surface)!important;color:var(--brown2)!important;font-weight:600!important}
+.fg-ghost-pill:hover{background:var(--surface2)!important;color:var(--ink)!important;border-color:color-mix(in srgb,var(--muted) 45%,var(--line))!important}
+.v2-qsearch-wrap{position:relative;flex:1 1 220px;min-width:160px;max-width:380px;margin-left:auto}
 .v2-qsearch-inp{width:100%;min-height:32px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px}
 .v2-qsearch-inp:focus{background:var(--surface);border-color:var(--orange)}
 .v2-qsearch-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:90;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,.14);max-height:290px;overflow-y:auto;padding:4px}
@@ -486,7 +495,8 @@ tbody tr:hover td{transition:background .12s}
 .v2-guard-bar.lv-yellow{border-left:4px solid #f59e0b}
 .v2-guard-bar.lv-red{border-left:4px solid var(--danger);background:var(--danger-bg)}
 details.adv-drawer{margin-top:12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);padding:0}
-details.adv-drawer>summary{list-style:none;cursor:pointer;padding:10px 14px;font-size:13px;font-weight:700;color:var(--brown);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;user-select:none}
+details.adv-drawer>summary{list-style:none;cursor:pointer;padding:10px 14px;font-size:13px;font-weight:700;color:var(--brown);display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;user-select:none}
+details.adv-drawer>summary>.src-ok{margin-left:auto}
 details.adv-drawer>summary::-webkit-details-marker{display:none}
 details.adv-drawer>summary::before{content:"▸ ";color:var(--orange);font-weight:900}
 details.adv-drawer[open]>summary::before{content:"▾ "}
@@ -689,7 +699,7 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 <div class="app-shell">
   <aside class="sidebar" aria-label="主导航">
     <div class="sb-head" style="position:relative">
-      <div class="brand-box" id="brandHome" title="回到今日工作台">
+      <div class="brand-box" id="brandHome" title="回到首页">
         <img class="logo js-logo" src="favicon.png?v=3" alt="FriesGo Global logo">
         <div style="min-width:0">
           <div class="brand-name">FriesGo Global</div>
@@ -698,38 +708,43 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
         <button class="icon-btn" id="themeBtn" type="button" title="切换深色/浅色主题" aria-label="切换深色/浅色主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg></button>
-        <button class="icon-btn mobile-more-btn" id="btnMobileMoreNav" type="button" title="更多栏目导航" aria-label="更多栏目导航" aria-expanded="false">☰</button>
+        <button class="icon-btn mobile-more-btn" id="btnMobileMoreNav" type="button" title="更多菜单" aria-label="更多菜单" aria-expanded="false">☰</button>
       </div>
       <div class="mobile-more-drawer" id="mobileMoreDrawer" hidden>
-        <button type="button" class="sub-tool-btn" data-home-jump="ai-ops-page">🧠 复盘与 AI 进化中心</button>
-        <button type="button" class="sub-tool-btn" data-home-jump="market-table">🌍 146国市场资料库</button>
-        <button type="button" class="sub-tool-btn" data-home-jump="radar-live">🏆 世行刚中标总包商</button>
-        <button type="button" class="sub-tool-btn" data-home-jump="container-calc">🚰 PE管套管装柜 / 阀门换算</button>
-        <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方产品询价页 (RFQ)</a>
-        <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 合作与加入入口 (Join)</a>
+        <button type="button" class="sub-tool-btn" id="btnMobileIntelWarehouse">🗄️ 全球线索库</button>
+        <button type="button" class="sub-tool-btn" id="btnMobileV3Hub">🤝 代理与合作</button>
+        <button type="button" class="sub-tool-btn" data-home-jump="market-table">🌍 市场资料（146国）</button>
+        <button type="button" class="sub-tool-btn" data-home-jump="ai-ops-page">📊 数据复盘</button>
+        <button type="button" class="sub-tool-btn" data-home-jump="radar-live">🏆 招投标商机</button>
+        <button type="button" class="sub-tool-btn" data-home-jump="container-calc">📦 算装柜</button>
+        <button type="button" class="sub-tool-btn" id="btnMobileFeedback">💬 问题反馈</button>
+        <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方询价页 (RFQ)</a>
+        <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 代理加入入口 (Join)</a>
       </div>
     </div>
 
-    <div class="ws-group-label">日常核心工作流</div>
-    <nav class="ws-nav" role="tablist" aria-label="核心工作区">
-      <button class="ws-btn" role="tab" data-ws="home" aria-selected="true"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>今日作战台</span></button>
-      <button class="ws-btn" role="tab" data-ws="social" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.5 3.5-2.5 5.5-2.5 9 0 1.8 1.2 3 2.5 3s2.5-1.2 2.5-3c0-1.2-.5-2.2-1-3 2.8 1.3 4.5 4.2 4.5 7.2A6 6 0 0 1 6 15.2C6 10.5 9.5 7 12 2z"/></svg></span><span>社媒热盘</span><span class="tab-badge" id="socialHotBadge" hidden>0</span></button>
-      <button class="ws-btn" role="tab" data-ws="find" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>主动拓客</span></button>
-      <button class="ws-btn" role="tab" data-ws="clients" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>客户公海</span><span class="tab-badge" id="followBadge" hidden>0</span></button>
-      <button class="ws-btn" role="tab" data-ws="quote" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8"/></svg></span><span>报价与出运</span></button>
-      <button class="ws-btn" role="tab" data-ws="aiops" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 0-4 4v1a3 3 0 0 0-2 5.2A3.5 3.5 0 0 0 8 18h1v3h6v-3h1a3.5 3.5 0 0 0 2-5.8A3 3 0 0 0 16 7V6a4 4 0 0 0-4-4z"/></svg></span><span>复盘与 AI 进化</span></button>
+    <div class="ws-group-label">常用功能</div>
+    <nav class="ws-nav" role="tablist" aria-label="主功能导航">
+      <button class="ws-btn" role="tab" data-ws="home" aria-selected="true"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>首页</span></button>
+      <button class="ws-btn" role="tab" data-ws="social" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.5 3.5-2.5 5.5-2.5 9 0 1.8 1.2 3 2.5 3s2.5-1.2 2.5-3c0-1.2-.5-2.2-1-3 2.8 1.3 4.5 4.2 4.5 7.2A6 6 0 0 1 6 15.2C6 10.5 9.5 7 12 2z"/></svg></span><span>社媒询盘</span><span class="tab-badge" id="socialHotBadge" hidden>0</span></button>
+      <button class="ws-btn" role="tab" data-ws="find" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>找客户</span></button>
+      <button class="ws-btn ws-btn-modal" type="button" id="btnTopOpenIntelWarehouse" title="自动沉淀的全部历史商机、全球买家与设计院名录、各国社媒入口"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg></span><span>全球线索库</span></button>
+      <button class="ws-btn" role="tab" data-ws="clients" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>客户管理</span><span class="tab-badge" id="followBadge" hidden>0</span></button>
+      <button class="ws-btn" role="tab" data-ws="quote" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8"/></svg></span><span>报价出运</span></button>
+      <button class="ws-btn ws-btn-modal" type="button" id="btnOpenV3Hub" title="海外代理协同、任务派单、社媒人工跟进与项目报备"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>代理与合作</span></button>
     </nav>
 
     <div class="sb-sub-wrap" id="sidebarSubWrap" hidden>
-      <div class="sb-sub-title" id="sidebarSubTitle">当前栏目工具</div>
+      <div class="sb-sub-title" id="sidebarSubTitle">当前功能</div>
       <div id="sidebarSubList"></div>
     </div>
 
     <div class="sb-sub-wrap" style="margin-top:auto">
-      <div class="sb-sub-title">资料库与对外入口</div>
-      <button class="ws-btn ws-btn-quiet" role="tab" data-ws="market" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18z"/></svg></span><span>146国市场资料库</span></button>
-      <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方产品询价页 (RFQ)</a>
-      <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 合作与加入入口 (Join)</a>
+      <div class="sb-sub-title">资料与复盘</div>
+      <button class="ws-btn ws-btn-quiet" role="tab" data-ws="market" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18z"/></svg></span><span>市场资料</span></button>
+      <button class="ws-btn ws-btn-quiet" role="tab" data-ws="aiops" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span><span>数据复盘</span></button>
+      <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方询价页 (RFQ)</a>
+      <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 代理加入入口 (Join)</a>
     </div>
   </aside>
 
@@ -738,7 +753,7 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
   <main class="main-stage" id="mainStage">
     <div class="storage-warn-banner" id="storageWarnBanner" hidden></div>
     <div id="globalProdProfileBar" class="v2-topbar">
-      <label for="globalProdProfile" style="font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap">🎯 品类：</label>
+      <label for="globalProdProfile" style="font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap">主推产品：</label>
       <select id="globalProdProfile" style="height:34px;min-height:34px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
         <option value="all">全品类工业打包（默认）</option>
         <option value="valve_balance">重型平衡阀 · 压差/流量阀（HBBV标杆）</option>
@@ -750,22 +765,21 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
         <option value="mining">矿山选矿 · 渣浆泵 · 耐磨件</option>
         <option value="agri">农业机械 · 光伏/柴油灌溉</option>
       </select>
-      <span class="src-ok" id="globalProdProfileHint" style="white-space:normal">自动同步搜客/洗名单/写信/报价品名</span>
-      <button type="button" class="pill fg-ghost-pill" id="btnPinCurrentTool" title="收藏/取消收藏当前工具到首页常用栏" style="min-height:30px;padding:2px 9px;font-size:12px" hidden>☆ 收藏工具</button>
-      <button type="button" class="pill fg-ghost-pill" id="btnOpenFeedback" title="遇到报错、卡顿、步骤繁琐或数据有误？点此反馈建议（自动脱敏不含客户明细）" style="min-height:30px;padding:2px 9px;font-size:12px">💬 反馈</button>
-      <button type="button" class="pill fg-ghost-pill" id="btnOpenV3Hub" title="社媒需求发现（FB/IG/LI）、来源比较、今日行动待办与伙伴协作中心" style="min-height:30px;padding:2px 9px;font-size:12px">🤝 伙伴中心</button>
-      <button type="button" class="pill" id="btnCloudAuth" title="团队成员独立账号登录 / 云端公海同步与设备安全" style="min-height:30px;padding:2px 10px;font-size:12px">🔒 成员登录</button>
+      <span class="src-ok" id="globalProdProfileHint" style="white-space:normal">自动同步搜客/查邮箱/写信/报价品名</span>
+      <button type="button" class="pill fg-ghost-pill v2-pin-hidden" id="btnPinCurrentTool" title="收藏/取消收藏当前工具" style="min-height:30px;padding:2px 9px;font-size:12px" hidden>☆ 收藏工具</button>
       <div class="v2-qsearch-wrap" id="globalQuickSearchWrap">
-        <input type="search" id="globalQuickSearch" class="v2-qsearch-inp" placeholder="🔍 速达功能 / 国家 / 客户 (Ctrl+K)" autocomplete="off" aria-label="全局快捷搜索功能、国家或客户">
+        <input type="search" id="globalQuickSearch" class="v2-qsearch-inp" placeholder="🔍 搜客户、国家或功能 (Ctrl+K)" autocomplete="off" aria-label="全局快捷搜索客户、国家或功能">
         <div id="globalQuickDrop" class="v2-qsearch-drop" hidden></div>
       </div>
+      <button type="button" class="pill fg-ghost-pill" id="btnOpenFeedback" title="使用中遇到问题或有好建议？点此直接反馈" style="min-height:32px;padding:3px 10px;font-size:12.5px">💬 反馈</button>
+      <button type="button" class="pill" id="btnCloudAuth" title="团队成员账号登录与云端同步" style="min-height:32px;padding:3px 11px;font-size:12.5px">🔒 成员登录</button>
     </div>
 
     <div id="activeClientBar" class="v2-active-client" hidden>
       <div id="activeClientInfo" style="min-width:0;flex:1 1 220px"></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button type="button" class="pill" data-ac-act="email" style="min-height:28px;padding:2px 9px;font-size:12px">✉️ 写开发信</button>
-        <button type="button" class="pill" data-ac-act="dd" style="min-height:28px;padding:2px 9px;font-size:12px">🛡️ 做背调</button>
+        <button type="button" class="pill" data-ac-act="dd" style="min-height:28px;padding:2px 9px;font-size:12px">🛡️ 查背景</button>
         <button type="button" class="pill" data-ac-act="quote" style="min-height:28px;padding:2px 9px;font-size:12px">💰 去报价</button>
         <button type="button" class="pill" data-ac-act="detail" style="min-height:28px;padding:2px 9px;font-size:12px">📂 客户详情</button>
         <button type="button" class="pill" data-ac-act="clear" title="清除当前锁定客户上下文" style="min-height:28px;padding:2px 8px;font-size:12px">× 切换</button>
@@ -774,18 +788,19 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 
     <div class="inner-tool-bar" id="innerToolBar" hidden></div>
 
-    <!-- ==================== WORKSPACE 1: 今日作战台 ==================== -->
+    <!-- ==================== WORKSPACE 1: 首页 ==================== -->
     <section class="block fg-active" id="home-workspace">
       <div class="home-head">
         <div>
-          <h1>今日作战台</h1>
-          <div class="sub-line" id="homeDateSub">先清 7 天内社媒热盘与今日到期客户，再跟进刚中标总包商机。</div>
+          <h1>首页</h1>
+          <div class="sub-line" id="homeDateSub">先处理最新社媒询盘和今天该联系的客户，再跟进刚中标总包商机。</div>
         </div>
         <div class="home-ctas">
-          <button class="pill primary" id="homeBtnSocial" type="button">🔥 处理社媒热盘</button>
+          <button class="pill primary" id="homeBtnSocial" type="button">🔥 处理社媒询盘</button>
           <button class="pill" id="homeBtnAddClient" type="button">＋ 新增客户</button>
-          <button class="pill" id="homeBtnFind" type="button">主动拓客</button>
-          <button class="pill" id="homeBtnQuote" type="button">去做报价</button>
+          <button class="pill" id="homeBtnIntelWarehouse" type="button">🗄️ 全球线索库</button>
+          <button class="pill" id="homeBtnFind" type="button">找客户</button>
+          <button class="pill" id="homeBtnQuote" type="button">算报价</button>
         </div>
       </div>
 
@@ -793,10 +808,10 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       <div id="homeTradeAlertBar" class="v2-guard-bar lv-yellow" style="margin-bottom:12px"></div>
 
       <div class="stats">
-        <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">今日待跟进</div><div class="v" id="homeKpiToday">0</div><div class="d">今天到期的客户提醒</div></div>
+        <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">今天待联系</div><div class="v" id="homeKpiToday">0</div><div class="d">今天到期的客户提醒</div></div>
         <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">已逾期</div><div class="v" id="homeKpiOverdue" style="color:var(--danger)">0</div><div class="d">超过预定跟进日期</div></div>
-        <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">待完善客户</div><div class="v" id="homeKpiIncomplete">0</div><div class="d">缺邮箱/电话或未设跟进日</div></div>
-        <div class="stat" style="cursor:pointer" data-home-jump="radar-live"><div class="k">实时商机</div><div class="v" id="homeKpiRadar"><em>…</em></div><div class="d" id="homeKpiRadarSub">正在加载实时商机…</div></div>
+        <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">待完善资料</div><div class="v" id="homeKpiIncomplete">0</div><div class="d">缺邮箱/电话或未设跟进日</div></div>
+        <div class="stat" style="cursor:pointer" data-home-jump="radar-live"><div class="k">最新商机</div><div class="v" id="homeKpiRadar"><em>…</em></div><div class="d" id="homeKpiRadarSub">正在加载最新商机…</div></div>
       </div>
 
       <div class="home-grid">
@@ -804,9 +819,9 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <h3 style="margin:0">今天该联系的客户</h3>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-              <label class="check-pill" style="min-height:28px;padding:2px 8px;font-size:11.5px;border-radius:999px" title="上午打东南亚/澳新、下午打中东/欧非、晚间打拉美/北美">
+              <label class="check-pill" style="min-height:28px;padding:2px 8px;font-size:11.5px;border-radius:8px" title="上午打东南亚/澳新、下午打中东/欧非、晚间打拉美/北美">
                 <input type="checkbox" id="homeOnlyWorkingCb">
-                <span>🟢 仅看当前上班中国家</span>
+                <span>🟢 仅看当地上班中</span>
               </label>
               <button class="pill" type="button" data-home-jump="client-list" style="min-height:28px;padding:2px 9px;font-size:12px">全部客户 →</button>
             </div>
@@ -816,8 +831,8 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 
         <div class="card">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <h3 style="margin:0">🔥 7 天内社媒热盘速览</h3>
-            <button class="pill" type="button" data-home-jump="social-inbox-page" style="min-height:28px;padding:2px 9px;font-size:12px">进入热盘收件箱 →</button>
+            <h3 style="margin:0">🔥 最新社媒询盘（7 天内）</h3>
+            <button class="pill" type="button" data-home-jump="social-inbox-page" style="min-height:28px;padding:2px 9px;font-size:12px">查看全部 →</button>
           </div>
           <div id="homeSocialPreview" style="font-size:13px;color:var(--muted)">登录成员账号后自动展示最新高意向阀门 / PE管道及工业品询盘。</div>
         </div>
@@ -825,7 +840,7 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 
       <div class="card" style="margin-top:14px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-          <h3 style="margin:0">精选商机（刚中标总包买家优先）</h3>
+          <h3 style="margin:0">精选商机（刚中标总包优先）</h3>
           <button class="pill" type="button" data-home-jump="radar-live" style="min-height:30px;padding:3px 10px;font-size:12px">查看全部 →</button>
         </div>
         <div class="radar-feed-grid" id="homeRadarGrid" style="margin-top:8px"></div>
@@ -833,23 +848,23 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 
       <details class="adv-drawer" id="homeShortcutsDrawer" style="margin-top:12px">
         <summary>
-          <span>⭐ 常用收藏工具 &amp; 高频直达入口（点击展开）</span>
-          <span class="src-ok">含 146 国市场资料库与 AI 进化中心</span>
+          <span>⚡ 常用工具快捷直达（点击展开）</span>
+          <span class="src-ok">含市场资料与数据复盘</span>
         </summary>
         <div class="adv-body">
-          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">收藏 &amp; 最近使用</div>
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">最近使用</div>
           <div class="recent-chips" id="homeRecentTools" style="margin-top:0"></div>
           <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
-            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">高频业务快捷直达</div>
+            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">高频入口</div>
             <div class="pills" style="margin-top:0">
-              <button class="pill" type="button" data-home-jump="social-inbox-page">🔥 社媒热盘收件箱</button>
-              <button class="pill" type="button" data-home-jump="ai-ops-page">🧠 AI 自进化与 ROI 复盘</button>
-              <button class="pill" type="button" data-home-jump="map-scraper">地图找客户</button>
-              <button class="pill" type="button" data-home-jump="lead-finder">搜索找客户</button>
-              <button class="pill" type="button" data-home-jump="csv-workbench">导入与洗名单</button>
+              <button class="pill" type="button" data-home-jump="social-inbox-page">🔥 社媒询盘</button>
+              <button class="pill" type="button" data-home-jump="ai-ops-page">📊 数据复盘</button>
+              <button class="pill" type="button" data-home-jump="map-scraper">地图找客</button>
+              <button class="pill" type="button" data-home-jump="lead-finder">搜客工具</button>
+              <button class="pill" type="button" data-home-jump="csv-workbench">导表查邮箱</button>
               <button class="pill" type="button" data-home-jump="email-gen">写开发信</button>
-              <button class="pill" type="button" data-home-jump="duediligence">客户背调</button>
-              <button class="pill" type="button" data-home-jump="market-table">🌍 国家速查（146 国）</button>
+              <button class="pill" type="button" data-home-jump="duediligence">查公司背景</button>
+              <button class="pill" type="button" data-home-jump="market-table">🌍 市场资料（146 国）</button>
             </div>
           </div>
         </div>
@@ -857,14 +872,14 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 
       <details class="adv-drawer" id="homeWeeklyFunnelCard" style="margin-top:10px">
         <summary>
-          <span>📊 本地获客转化漏斗（近 7 天实战复盘 · 点击展开）</span>
-          <span class="src-ok">真实 IndexedDB 统计 · 零虚假追踪</span>
+          <span>📊 近 7 天跟进漏斗（点击展开）</span>
+          <span class="src-ok">按本机真实客户记录统计</span>
         </summary>
         <div class="adv-body">
           <div id="homeFunnelBody"></div>
           <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
-            <button class="pill primary" type="button" id="btnCopyWeeklyBrief" style="min-height:28px;padding:2px 10px;font-size:12px">📋 一键复制本周个人简报</button>
-            <button class="pill" type="button" data-home-jump="client-list" style="min-height:28px;padding:2px 10px;font-size:12px">去维护客户阶段 →</button>
+            <button class="pill primary" type="button" id="btnCopyWeeklyBrief" style="min-height:28px;padding:2px 10px;font-size:12px">📋 复制本周简报</button>
+            <button class="pill" type="button" data-home-jump="client-list" style="min-height:28px;padding:2px 10px;font-size:12px">去维护客户 →</button>
           </div>
         </div>
       </details>
@@ -872,40 +887,40 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       <details class="method-note" style="margin-top:10px">
         <summary>新同事 30 秒上手说明（点击展开）</summary>
         <ul>
-          <li><b>社媒热盘：</b>系统每 6 小时自动截流 7 天内海外社媒询价评论并翻译成中文，左列表右详情一键直聊 WhatsApp 或认领进公海。</li>
-          <li><b>主动拓客：</b>先在「今日商机情报」看世行刚中标总包商和在投招标，或用「地图找客户」「搜索找客户」挖买家。</li>
-          <li><b>客户公海：</b>支持粘贴客户签名档一键建档；宽屏左列表右详情连续跟进，系统自动按目的国真实工作周排期。</li>
-          <li><b>复盘与 AI 进化：</b>业务员每次点「有效 / 同行 / 零售」都会自动训练 Bandit 词库与去噪黑名单，越跑越准。</li>
+          <li><b>社媒询盘：</b>系统每 6 小时自动收集 7 天内海外社媒询价评论并翻成中文，左列表右详情一键聊 WhatsApp 或转入客户管理。</li>
+          <li><b>找客户：</b>先在「招投标商机」看刚中标总包商，或用「地图找客」「搜客工具」按国家和城市找买家。</li>
+          <li><b>全球线索库：</b>所有自动抓回来的商机和买家都会自动分类沉淀在这里，不会浪费，随时按国家/品类检索转客户。</li>
+          <li><b>客户管理：</b>支持粘贴客户签名一键建档；宽屏左列表右详情连续跟进，自动按对方工作周安排下次联系提醒。</li>
         </ul>
       </details>
     </section>
 
-    <!-- ==================== WORKSPACE 2: 社媒热盘收件箱 (V5.1 Full-Page Master-Detail) ==================== -->
+    <!-- ==================== WORKSPACE 2: 社媒询盘 (V5.1 Full-Page Master-Detail) ==================== -->
     <section class="block" id="social-inbox-page">
       <div class="fg-page-head">
         <div>
-          <h1>🔥 社媒热盘收件箱</h1>
-          <div class="sub-line">每 6 小时自动截流 7 天内 YouTube / Reddit / TikTok / Facebook / Instagram 询价评论（阀门/PE管道优先），支持防重改写、反向引流追踪报价页与键盘 <kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">J</kbd>/<kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">K</kbd> 切换。</div>
+          <h1>🔥 社媒询盘</h1>
+          <div class="sub-line">每 6 小时自动收集 7 天内 YouTube / Reddit / TikTok / Facebook / Instagram 询价评论，支持键盘 <kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">J</kbd>/<kbd style="padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface2);font-size:11px">K</kbd> 切换与一键转客户。</div>
         </div>
         <div class="home-ctas">
-          <button type="button" class="pill" data-home-jump="radar-live">🏆 世行中标总包商</button>
-          <button type="button" class="pill" data-home-jump="ai-ops-page">🧠 AI 进化与设置 →</button>
-          <button type="button" class="pill" data-home-jump="client-list">👥 客户公海 →</button>
+          <button type="button" class="pill" data-home-jump="radar-live">🏆 招投标商机</button>
+          <button type="button" class="pill" data-home-jump="ai-ops-page">📊 数据复盘 →</button>
+          <button type="button" class="pill" data-home-jump="client-list">👥 客户管理 →</button>
         </div>
       </div>
       <div id="fgSocialInboxHost"></div>
     </section>
 
-    <!-- ==================== WORKSPACE 6: 复盘与 AI 获客进化中心 (V5.1 Full-Page Console) ==================== -->
+    <!-- ==================== WORKSPACE 6: 数据复盘 (V5.1 Full-Page Console) ==================== -->
     <section class="block" id="ai-ops-page">
       <div class="fg-page-head">
         <div>
-          <h1>🧠 复盘与 AI 获客进化中心</h1>
-          <div class="sub-line">80% 奖励高产词 + 20% 探索新词（阀门/PE管道 ≥ 75% 锚点）· 多平台/25 语种 ROI 复盘 · T1 国家调度、月度预算熔断与竞品盯防。</div>
+          <h1>📊 数据复盘</h1>
+          <div class="sub-line">自动词库效果优化与去噪黑名单 · 各平台与语种获客 ROI 复盘 · 自动抓取调度、预算上限与竞品盯防设置。</div>
         </div>
         <div class="home-ctas">
-          <button type="button" class="pill primary" data-home-jump="social-inbox-page">🔥 返回社媒热盘</button>
-          <button type="button" class="pill" data-home-jump="market-table">🌍 146国市场资料库</button>
+          <button type="button" class="pill primary" data-home-jump="social-inbox-page">🔥 返回社媒询盘</button>
+          <button type="button" class="pill" data-home-jump="market-table">🌍 市场资料</button>
         </div>
       </div>
       <div id="fgAiOpsHost"></div>
@@ -987,8 +1002,9 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       <button class="pill danger" id="excludeComp" aria-pressed="false">排除制裁/转口高风险</button>
       <button class="pill" id="mainScopeInd" aria-pressed="true">工业品口径（默认）</button>
       <button class="pill" id="mainScopeFull" aria-pressed="false">全口径 HS84+85</button>
-      <button class="pill" id="btnResetFilters" title="恢复全部国家">↺ 重置筛选</button>
-      <button class="pill good-btn" id="btnExportTop">⬇ 导出筛选 CSV</button>
+      <button class="pill primary" id="btnMarketSearchGo" type="button" style="min-height:34px;padding:4px 12px;font-size:12.5px">查询</button>
+      <button class="pill" id="btnResetFilters" type="button" title="恢复全部国家">重置</button>
+      <button class="pill good-btn" id="btnExportTop" type="button">⬇ 导出表格</button>
       <span class="result-count" id="count"></span>
       <span class="meta-pill" id="tradeAsOfBadge" style="margin-left:auto;font-size:11.5px">UN Comtrade · 2025 年 117 国 / 2024* 年 29 国 · 更新于 2026-11-25</span>
     </div>
@@ -1008,7 +1024,7 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       </tr></thead>
       <tbody id="tbody"></tbody>
     </table>
-    <div class="empty" id="empty" hidden>没有符合条件的国家，点击上方「↺ 重置筛选」试试。</div>
+    <div class="empty" id="empty" hidden>没有符合条件的国家，点击上方「重置」试试。</div>
   </div>
   <details class="method-note">
     <summary>查看总表口径与计价说明（UN Comtrade 2025 / 2024* 与 CIF / FOB 差异）</summary>
@@ -1043,8 +1059,8 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 
   <!-- 6-Channel Free Lead Finder -->
   <section class="block" id="lead-finder">
-    <h2>搜索找客户</h2>
-    <p class="sub">选定目标国家与产品词，一键按渠道、项目工程或决策人直达真实买家。</p>
+    <h2>搜客工具</h2>
+    <p class="sub">选定目标国家和产品词，按行业渠道、工程项目或采购负责人一键找真实买家。</p>
     <div class="card">
       <div class="lf-form-grid">
         <div>
@@ -1126,12 +1142,12 @@ Best regards,
 
   <!-- Map Lead Scraper (OSM + Google Maps) -->
   <section class="block" id="map-scraper">
-    <h2>地图找客户</h2>
-    <p class="sub">按城市与产品词扫描当地工厂、工程商与批发商；支持免费开源地图 OSM 与 Google Maps 引擎。</p>
+    <h2>地图找客</h2>
+    <p class="sub">按国家、城市和产品词扫出当地工厂、工程商与批发商；支持免费地图与谷歌地图两种来源。</p>
     <div class="card">
       <div class="ms-seg-tabs" id="msEnginePills">
-        <button class="pill" type="button" data-ms-eng="osm" aria-pressed="true">开源地图 OSM（免 Key）</button>
-        <button class="pill" type="button" data-ms-eng="gmaps" aria-pressed="false">Google Maps 引擎</button>
+        <button class="pill" type="button" data-ms-eng="osm" aria-pressed="true">免费地图</button>
+        <button class="pill" type="button" data-ms-eng="gmaps" aria-pressed="false">谷歌地图</button>
       </div>
 
       <div class="form-grid-4">
@@ -1197,28 +1213,29 @@ Best regards,
       </div>
 
       <div class="pills" style="margin-top:12px">
-        <button class="pill primary" id="btnRunMapScrape" type="button">开始地图找客</button>
-        <button class="pill" id="btnCancelOsm" type="button" hidden>取消抓取</button>
-        <button class="pill" id="btnOsmMore" type="button" hidden>继续搜索更多（换词/扩圈）</button>
-        <button class="pill" id="btnMapNextPage" type="button" hidden>加载下一页（+20 家）</button>
-        <button class="pill good-btn" id="btnPushToCsv" type="button" hidden>送入导入与洗名单</button>
-        <button class="pill" id="btnExportMapCsv" type="button" hidden>导出 CSV（OSM）</button>
-        <button class="pill" id="btnIngestOsmCloud" type="button" hidden>📥 沉淀至 OSM 待核实线索池</button>
-        <label class="pill" style="cursor:pointer;font-size:12px"><input type="checkbox" id="msHideNonBuyer" style="margin-right:4px"> 隐藏疑似货代/非工业主体</label>
+        <button class="pill primary" id="btnRunMapScrape" type="button">搜索</button>
+        <button class="pill" id="btnResetMapScrape" type="button">重置</button>
+        <button class="pill" id="btnCancelOsm" type="button" hidden>取消</button>
+        <button class="pill" id="btnOsmMore" type="button" hidden>继续搜更多</button>
+        <button class="pill" id="btnMapNextPage" type="button" hidden>加载更多</button>
+        <button class="pill good-btn" id="btnPushToCsv" type="button" hidden>送入查邮箱</button>
+        <button class="pill" id="btnExportMapCsv" type="button" hidden>导出表格</button>
+        <button class="pill" id="btnIngestOsmCloud" type="button" hidden>📥 存为客户</button>
+        <label class="pill" style="cursor:pointer;font-size:12px"><input type="checkbox" id="msHideNonBuyer" style="margin-right:4px"> 隐藏货代/非工业</label>
         <label class="pill" id="msLowRatingLabel" hidden style="cursor:pointer;font-size:12px;border-color:var(--med);color:var(--brown)"><input type="checkbox" id="msLowRatingOnly" style="margin-right:4px"> 🔥 低分差评竞品（≤4.0★ 且 ≥3评）</label>
       </div>
-      <div id="gmapsCloudAutoHint" class="flag-note" hidden style="margin-top:6px;color:var(--good)">✅ 已登录团队成员账号：使用 Google Maps 引擎时将自动通过公司云端认证代理转发（按个人与团队 D1 月度硬配额保护，无需填写共享口令）。</div>
+      <div id="gmapsCloudAutoHint" class="flag-note" hidden style="margin-top:6px;color:var(--good)">✅ 已登录团队成员账号：使用谷歌地图时将自动走公司云端认证代理（按月度配额保护，无需填口令）。</div>
       <div id="gmapsTermsBanner" class="v2-guard-bar lv-yellow" hidden style="margin-top:8px;margin-bottom:0">
-        <b>⚖️ Google Places 许可合规隔离（Powered by Google）：</b>Google 地图检索结果<b>仅限浏览器内实时展示与人工跳转官网核实</b>，已禁用一键导出 CSV、禁止送入批量洗名单及禁止自动复制其电话/地址进客户档案；请先点击「打开官网」或「Google 原页」确认有效联系方式后再通过「核实后手填建档」录入。详见 <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策</a> · <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer" style="color:var(--orange);font-weight:700">Google Maps 条款</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--orange);font-weight:700">Google 隐私政策</a>。
+        <b>⚖️ Google Places 许可合规隔离（Powered by Google）：</b>谷歌地图结果<b>仅限页面内实时查看并跳转官网核实</b>，已关闭批量导出与自动复制；请先点「打开官网」确认后再点「新建客户」手动录入。详见 <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策</a> · <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer" style="color:var(--orange);font-weight:700">Google Maps 条款</a> · <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style="color:var(--orange);font-weight:700">Google 隐私政策</a>。
       </div>
-      <div id="msStatus" class="flag-note" style="margin-top:8px;font-weight:700;color:var(--brown)">选好国家、城市与关键词，点击「开始地图找客」。</div>
+      <div id="msStatus" class="flag-note" style="margin-top:8px;font-weight:700;color:var(--brown)">选好国家、城市与关键词，点击「搜索」。</div>
       <div id="msResultWrap" class="mini-scroll" style="margin-top:10px"></div>
 
       <details class="method-note" style="margin-top:10px">
         <summary>使用说明与数据合规边界（点击展开）</summary>
         <ul>
           <li><b>开源地图 OSM（© OpenStreetMap contributors，ODbL）：</b>无需 API Key，按所选圆形真实半径（15/30/60km，经 Haversine 球面距离过滤）检索，Overpass 主节点单点礼貌查询（超时 7 秒自动退化至 Photon 快通道并明确提示「部分结果」；遇 429 自动停止并冷却）；工业园区/地理区域会标记为「📍 园区线索」并与单一企业分开统计。</li>
-          <li><b>Google Maps 引擎（Powered by Google）：</b>严格遵守 <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">Google Maps/Google Earth 附加服务条款</a> 与 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 隐私政策</a>，结果仅在浏览器实时展示（仅 Place ID 可豁免引用），<b>不提供 CSV 批量导出、不送入洗名单、不一键拷贝其原始电话/地址进客户档案</b>；完整说明见 <a href="./terms.html" target="_blank" rel="noopener">服务条款 (Terms)</a> 与 <a href="./privacy.html" target="_blank" rel="noopener">隐私政策 (Privacy)</a>。</li>
+          <li><b>谷歌地图（Powered by Google）：</b>严格遵守 <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">Google Maps/Google Earth 附加服务条款</a> 与 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 隐私政策</a>，结果仅在浏览器实时展示（仅 Place ID 可豁免引用），<b>不提供 CSV 批量导出、不送入查邮箱洗名单、不一键拷贝其原始电话/地址进客户档案</b>；完整说明见 <a href="./terms.html" target="_blank" rel="noopener">服务条款 (Terms)</a> 与 <a href="./privacy.html" target="_blank" rel="noopener">隐私政策 (Privacy)</a>。</li>
           <li><b>防毒清洗提示：</b>地图与商业名录常混入国际货代、报关行与非工业零售门店，系统会自动打上「⚠️ 疑似货代/物流」标签，可勾选上方开关过滤。</li>
         </ul>
       </details>
@@ -1227,17 +1244,17 @@ Best regards,
 
   <!-- Batch CSV Lead Cleaner + MX Verifier -->
   <section class="block" id="csv-workbench">
-    <h2>导入与洗名单</h2>
-    <p class="sub">按「<b>① 导入名单 → ② 洗货代 &amp; 核验邮局 → ③ 写信/存客户</b>」三步完成：自动识别海关提单列与 WhatsApp 当地上班/深夜状态灯，防止深夜误扰封号。</p>
+    <h2>导表查邮箱</h2>
+    <p class="sub">按「<b>① 导入名单 → ② 剔除货代 &amp; 核验邮箱 → ③ 写信/存客户</b>」三步完成：自动识别提单列与当地上班状态灯，避免深夜误扰。</p>
     <div class="card">
       <div class="v2-step-bar">
         <span class="v2-step-tag">第 1 步 · 导入</span>
-        <button class="pill primary" id="btnUploadCsv" type="button">上传 CSV 名单</button>
+        <button class="pill primary" id="btnUploadCsv" type="button">上传表格</button>
         <input type="file" id="csvFileInput" accept=".csv,.txt" hidden>
-        <button class="pill" id="btnParseCsv" type="button">解析下方粘贴内容</button>
+        <button class="pill" id="btnParseCsv" type="button">解析粘贴</button>
         <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap"><input type="checkbox" id="csvAppendMode" style="min-height:auto;width:15px;height:15px;accent-color:var(--orange)"> 追加到现有列表</label>
-        <button class="pill" id="btnLoadSampleCsv" type="button">试玩示例名单</button>
-        <button class="pill" id="btnClearCsv" type="button" style="margin-left:auto">清空</button>
+        <button class="pill" id="btnLoadSampleCsv" type="button">加载示例</button>
+        <button class="pill" id="btnClearCsv" type="button" style="margin-left:auto">重置清空</button>
       </div>
       <div class="csv-drop" style="margin-top:8px">
         <label for="csvPasteInput" style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">直接粘贴 Excel / 海关提单 / CSV 行（自动识别公司、国家、邮箱、电话、HS Code、票数）：</label>
@@ -1274,7 +1291,7 @@ Best regards,
       <div class="mini-scroll" style="margin-top:10px">
         <table>
           <thead><tr><th>公司 / 客户名</th><th>国家</th><th>邮箱 &amp; 邮局 MX 状态</th><th>电话 / WhatsApp（含当地时段灯）</th><th>官网</th><th>第 3 步 · 行动</th></tr></thead>
-          <tbody id="csvTbody"><tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">暂无客户数据。上传 CSV、粘贴 Excel 内容，或在「地图找客户」抓取（OSM）后点「送入导入与洗名单」。</td></tr></tbody>
+          <tbody id="csvTbody"><tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">暂无客户数据。上传表格、粘贴 Excel 内容，或在「地图找客」免费地图搜索后点「送入查邮箱」。</td></tr></tbody>
         </table>
       </div>
       <p class="flag-note" id="csvVerifyBoundaryNote" style="margin-top:8px"><b>核验口径三层区分：</b>① <b>猜邮箱</b> = 格式推测候选（≠该收件人真实存在）；② <b>域名可收信（MX 有效）</b> = 该企业域名已配置有效邮局（≠具体个人邮箱存在，发送前仍建议做单箱验邮或回复确认）；③ <b>电话/WhatsApp 格式有效</b> ≠ 实号可接通或已获营销许可，外呼/群发前须遵守目的国通信与反骚扰规则。</p>
@@ -1324,8 +1341,8 @@ Best regards,
 
   <!-- NEW: Live Multi-Currency Foreign Trade Exchange Rate Converter -->
   <section class="block" id="fx-converter">
-    <h2>实时汇率换算</h2>
-    <p class="sub">自动拉取国际实时参考汇率（离线自动切内置基准兜底）：支持 <b>人民币 / 美元 / 欧元 / 越南盾 / 印尼盾 / 沙特里亚尔 / 墨西哥比索 / 巴西雷亚尔 / 南非兰特</b> 等 17 种买家常用货币，可扣除安全结汇缓冲后一键填入「成本与报价计算」。</p>
+    <h2>汇率换算</h2>
+    <p class="sub">自动拉取国际实时参考汇率（离线自动切内置基准兜底）：支持 <b>人民币 / 美元 / 欧元 / 越南盾 / 印尼盾 / 沙特里亚尔 / 墨西哥比索 / 巴西雷亚尔 / 南非兰特</b> 等 17 种买家常用货币，可扣除安全结汇缓冲后一键填入「算报价」。</p>
     <div class="card">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px">
         <span class="meta-pill" id="fxStatusBadge">⏳ 正在获取实时汇率…</span>
@@ -1381,7 +1398,7 @@ Best regards,
 
   <!-- FOB / CIF & Landed Cost Quote Calculator + Formal RFQ Email Generator -->
   <section class="block" id="quote-calc">
-    <h2>成本与报价计算</h2>
+    <h2>算报价</h2>
     <p class="sub">极简快速出价：日常仅需填<b>目的国、品名、工厂价、数量与目标利润率</b>即可秒算 FOB/CIF；税务退税、海运杂费与精度红线已按保守安全规则预置，可随时展开微调。<b>最终税务与退税规则须经财务确认。</b></p>
     <div class="card">
       <div id="qcSpecGuardBar" class="v2-guard-bar"></div>
@@ -1584,7 +1601,7 @@ Best regards,
 
   <!-- Multi-SKU Container Load Optimizer -->
   <section class="block" id="container-calc">
-    <h2>装柜与拼柜试算</h2>
+    <h2>算装柜</h2>
     <p class="sub">每一行默认为<b>独立不可拆分的单件包装单元</b>（如设备可分箱装运，请按实际分箱后尺寸拆分为多行录入）；自动区分超长平柜（40'GP）与超高高柜（40'HQ）、硬拦截单件超航线限重、支持不可叠放占底面积与不可旋转门宽校核。<b>最终配载方案须经货代/船司装箱打尺确认。</b></p>
     <div class="card">
       <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px">
@@ -1626,7 +1643,7 @@ Best regards,
 
   <!-- Interactive Multilingual Email Generator: V2.0 Split Pane + Trade Timing + Spam Check -->
   <section class="block" id="email-gen">
-    <h2>多语种开发信生成</h2>
+    <h2>写开发信</h2>
     <p class="sub">左填 4 项核心信息、右侧实时出成品信；顶部自动提示<b>对方当地上班/深夜/斋月/大假状态、北京时间定时建议及工业电压标准</b>。</p>
     <div class="card">
       <div id="emTradeTimingBar" class="v2-guard-bar"></div>
@@ -1748,7 +1765,7 @@ Best regards,
 
   <!-- UPGRADED: 10 High-Frequency Industrial Objection Handling & Deal-Rescue Scripts -->
   <section class="block" id="objections">
-    <h2>高频异议与跟进话术库</h2>
+    <h2>谈判话术</h2>
     <p class="sub">覆盖嫌贵、贸易商疑问、MOQ、赊账、报价沉默、寄样跟进、涨价与交期沟通，点击即可复制使用。</p>
     <p class="flag-note" id="objDisclaimer" style="margin:0 0 12px"><b>⚠️ 发信前必核对：</b>以下话术为英文沟通框架模板，凡带 <code>[...]</code> 占位符的质检标准、排产周期、交期提前天数及账期/信保条件，均须按当次工厂与财务实际确认条款据实填写，切勿未经核实直接对外承诺。</p>
     <div class="grid2" id="objGrid"></div>
@@ -2165,7 +2182,7 @@ Best regards,
       <div class="card"><h3>免费查 HS6 潜力与实际关税</h3>
         <p><b>出口潜力与原产地规则：</b><a href="https://exportpotential.intracen.org" target="_blank" rel="noopener">ITC Export Potential Map</a> · <a href="https://findrulesoforigin.org/" target="_blank" rel="noopener">ITC 原产地规则速查</a></p>
         <p><b>逐 HS6 实际关税（报价必查）：</b><a href="https://www.macmap.org/" target="_blank" rel="noopener">ITC Market Access Map</a></p>
-        <p><b>美国海运提单免费查：</b><a href="https://www.importyeti.com/" target="_blank" rel="noopener">ImportYeti</a> <span class="src-ok">（仅覆盖美国海运进口提单；提单常把货代列为收货人，导入前请用「导入与洗名单」过滤货代）</span></p>
+        <p><b>美国海运提单免费查：</b><a href="https://www.importyeti.com/" target="_blank" rel="noopener">ImportYeti</a> <span class="src-ok">（仅覆盖美国海运进口提单；提单常把货代列为收货人，导入前请用「导表查邮箱」过滤货代）</span></p>
       </div>
     </div>
   </section>
@@ -2191,8 +2208,8 @@ Best regards,
 
   <!-- Overseas Company Background Check / Due Diligence Workbench -->
   <section class="block" id="duediligence">
-    <h2>客户背调</h2>
-    <p class="sub">输入公司名/域名或直接粘贴客户签名档，一键自动核查防钓鱼风险、域名建站年限、邮件服务器与 GLEIF 法人编码。</p>
+    <h2>查公司背景</h2>
+    <p class="sub">输入公司名、官网或直接粘贴客户签名，自动查防钓鱼风险、建站年限、邮局状态与企业注册信息。</p>
     <div class="card">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:7px 10px;border-radius:10px;background:var(--surface2);border:1px dashed var(--line)">
         <span class="v2-step-tag">⚡ 智能粘贴</span>
@@ -2222,9 +2239,9 @@ Best regards,
       <div id="ddStaleNote" class="storage-warn-banner" hidden style="margin-top:10px;margin-bottom:0;background:var(--med-bg);color:var(--med);border-color:color-mix(in srgb,var(--med) 40%,transparent)"></div>
 
       <div class="pills" style="margin-top:12px">
-        <button class="pill primary" id="btnRunDd" type="button">开始自动体检</button>
+        <button class="pill primary" id="btnRunDd" type="button">开始查询</button>
         <button class="pill" id="btnDdDemo" type="button">填入示例</button>
-        <button class="pill" id="btnDdClear" type="button">清空重填</button>
+        <button class="pill" id="btnDdClear" type="button">重置</button>
       </div>
 
       <!-- Live Auto-Diagnostics Output -->
@@ -2288,7 +2305,7 @@ Best regards,
 
   <!-- Interactive Order-Bound 6-Step China Export + CBAM Pre-Shipment Checklist -->
   <section class="block" id="precheck">
-    <h2>发货前 6 步合规自查（逐单绑定留痕）</h2>
+    <h2>发货自查</h2>
     <p class="sub">每笔出运订单须独立绑定「客户 + 产品与 HS 编码 + 目的国 + 最终用户与用途 + 核查人」归档留存，严禁将上一笔低风险订单的勾选状态沿用于新订单。</p>
     <div class="card">
       <div class="detail-box" style="margin-top:0;margin-bottom:12px">
@@ -2379,11 +2396,11 @@ Best regards,
   <section class="block" id="tools">
     <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
       <div>
-        <h2 style="margin:0">客户列表与统一工作区</h2>
-        <p class="sub fg-tools-sub" style="margin:3px 0 0">宽屏左列表、右详情同屏连续处理；自动按目的国真实工作周与停工大假安排跟进提醒。</p>
+        <h2 style="margin:0">全部客户</h2>
+        <p class="sub fg-tools-sub" style="margin:3px 0 0">宽屏左列表、右详情连续跟进；自动按对方国家工作周和节假日安排联系提醒。</p>
       </div>
       <div id="localCrmHeaderControls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <span class="save-status-pill" id="crmSaveStatus">● IndexedDB 本地库就绪</span>
+        <span class="save-status-pill" id="crmSaveStatus">● 本地库就绪</span>
         <label style="font-size:12.5px;color:var(--muted);font-weight:700">负责人：<input id="defaultOwner" type="text" placeholder="填你的名字" style="width:105px;min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></label>
         <button class="pill primary" id="btnToggleAddClient" type="button">＋ 新增客户</button>
       </div>
@@ -2417,21 +2434,24 @@ Best regards,
           <input id="cloudNewCompEmail" type="email" aria-label="云端联系人邮箱" placeholder="联系人邮箱（选填）" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%;min-width:0">
           <input id="cloudNewCompProd" type="text" aria-label="云端需求产品" placeholder="需求产品（如 阀门/PE管道）" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%;min-width:0">
         </div>
-        <div class="pills" style="margin-top:8px">
-          <button type="button" class="pill primary" id="btnCloudSaveNewComp">保存至云端公海库</button>
+        <div class="fg-form-footer">
+          <button type="button" class="pill" id="btnCloudCancelNewComp">取消</button>
+          <button type="button" class="pill primary" id="btnCloudSaveNewComp">保存</button>
         </div>
       </div>
 
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;max-width:100%">
-        <input id="cloudPoolSearch" type="search" placeholder="搜公司名、城市、官网域名或产品…" style="flex:1 1 160px;min-width:0;max-width:100%;min-height:32px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
-        <select id="cloudPoolCountry" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;max-width:100%;min-width:0;flex:0 1 135px"><option value="ALL">🌍 全部国家公海</option></select>
-        <select id="cloudPoolStage" hidden style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
+      <div class="fg-search-row" style="margin-bottom:8px">
+        <input id="cloudPoolSearch" type="search" placeholder="搜公司名、城市、官网或产品…" style="flex:1 1 160px;min-width:0;max-width:100%;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
+        <select id="cloudPoolCountry" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px;max-width:100%;min-width:0;flex:0 1 135px"><option value="ALL">🌍 全部国家</option></select>
+        <select id="cloudPoolStage" hidden style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
           <option value="all">全部线索层</option>
           <option value="raw_pending">待核实线索</option>
           <option value="verified_pool">有效公海</option>
           <option value="active">跟进中</option>
         </select>
-        <button type="button" class="pill" id="btnPoolMoreFilters" aria-expanded="false" style="min-height:32px;padding:3px 10px;font-size:12px;flex:0 0 auto;white-space:nowrap">⚙️ 更多筛选</button>
+        <button type="button" class="pill" id="btnCloudPoolSearch" style="min-height:34px;padding:4px 12px;font-size:12.5px;flex:0 0 auto;white-space:nowrap;border-color:color-mix(in srgb,var(--brown) 35%,var(--line));font-weight:800">查询</button>
+        <button type="button" class="pill" id="btnCloudPoolReset" style="min-height:34px;padding:4px 10px;font-size:12.5px;flex:0 0 auto;white-space:nowrap">重置</button>
+        <button type="button" class="pill" id="btnPoolMoreFilters" aria-expanded="false" style="min-height:34px;padding:4px 10px;font-size:12px;flex:0 0 auto;white-space:nowrap">⚙️ 更多筛选</button>
       </div>
       <div id="v6AdvancedFiltersWrap" class="fg-adv-filters" hidden>
         <select id="cloudPoolStatus" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">
@@ -2468,32 +2488,36 @@ Best regards,
           <div><input id="crmNewContact" type="text" placeholder="联系人 / 邮箱 / WhatsApp" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px"></div>
           <div><input id="crmNewProd" type="text" placeholder="意向产品（如 阀门/钢构）" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px"></div>
         </div>
-        <div class="pills" style="margin-top:8px">
+        <div class="fg-form-footer" style="justify-content:space-between">
           <label style="font-size:12px;font-weight:700;color:var(--muted);display:inline-flex;align-items:center;gap:5px">
-            档案类型：
+            客户类型：
             <select id="crmNewType" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
               <option value="客户" selected>海外买家 / 客户</option>
               <option value="渠道代理">当地销售代理（佣金合作）</option>
             </select>
           </label>
-          <button class="pill primary" id="btnCrmAdd" type="button" style="min-height:34px;padding:4px 14px">保存建档</button>
-          <button class="pill" id="btnCrmAddCancel" type="button" style="min-height:34px;padding:4px 12px">收起</button>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="pill" id="btnCrmAddCancel" type="button" style="min-height:34px;padding:4px 14px">取消</button>
+            <button class="pill primary" id="btnCrmAdd" type="button" style="min-height:34px;padding:4px 16px">保存</button>
+          </div>
         </div>
       </div>
 
       <!-- Filter & Search Bar -->
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
         <div class="pills" id="crmTypePills" style="margin:0">
           <button class="pill" type="button" data-crmtype="all" aria-pressed="true">全部</button>
           <button class="pill" type="button" data-crmtype="客户" aria-pressed="false">海外客户</button>
           <button class="pill" type="button" data-crmtype="渠道代理" aria-pressed="false">渠道代理</button>
           <button class="pill" type="button" data-crmtype="__due__" aria-pressed="false">今日 / 已逾期</button>
         </div>
-        <input id="crmSearch" type="search" placeholder="搜公司名、国家、联系人或备注…" style="flex:1;min-width:170px;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
+        <input id="crmSearch" type="search" placeholder="搜公司名、国家、联系人或备注…" style="flex:1;min-width:160px;min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
         <select id="crmStageFilter" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">
           <option value="">全部阶段</option>
           <option value="__due__">仅看超期 / 今日必跟</option>
         </select>
+        <button class="pill primary" id="btnCrmSearchGo" type="button" style="min-height:34px;padding:4px 12px;font-size:12.5px">查询</button>
+        <button class="pill" id="btnCrmSearchReset" type="button" style="min-height:34px;padding:4px 10px;font-size:12.5px">重置</button>
         <span id="crmCountSummary" style="font-size:12px;font-weight:700;color:var(--muted)"></span>
       </div>
 
@@ -2563,7 +2587,7 @@ Best regards,
         <li><b>中美双边「中国占比」两套数字差异说明（D-07）：</b>「从中国进口」表与国家详情中的美国中国占比（如 <b>14.1%</b>）按<b>中国海关出口统计（FOB 镜像口径）</b>计算；「前三大供应国」中的美国中国占比（<b>11.6%</b>）按<b>美国海关进口统计（CIF/海关口径）</b>计算。两者均来自官方年报，差异源于第三地转口加工、FOB/CIF 运保费计价及跨洋海运在途时点差。</li>
         <li><b>「未来潜力」与人工评估说明（D-08）：</b>总表中的「高潜力 / 中等 / 低·谨慎」并非单一算术公式，而是由外贸业务结合市场进口体量、工业品真实增速、中国份额黄金区间（20%–50%）及关税/外汇/制裁风险做出的<b>人工综合评估（核查 2026-11）</b>。</li>
         <li><b>每日商机与线索防毒规则：</b>直连 GDACS 灾害预警、世界银行采购公告接口（自动剔除已过截标日公告，严格区分 <b>CW 土建总包需经总包供货</b> 与 <b>GO 货物直采</b>）及 21 天内经过反垃圾去重的新闻<b>线索</b>；AI 翻译字段显式打标，AI 提取的业主名经代码原文回查防止编造；数据超 36 小时未刷新自动弹出橙色警示。</li>
-        <li><b>已知局限与用数底线：</b>① 年度官方数据次年年中陆续发布，部分国家（如越南、阿联酋）滞后 1–2 年已标 <code>*</code>；② 关税、反倾销与制裁无免费实时结构化接口，每条均登记官方出处链接与 30/60/90 天复核期，到期自动标红「⚠ 待复核」，<b>正式报价签约前务必点击出处核对官方原文与 ITC MacMap</b>；③ 商业网站免费版（如 ImportYeti 仅美国海运提单）样本不全且常含货代，绝不抓入本库，外部导入名单请先用「导入与洗名单」过滤疑似货代。</li>
+        <li><b>已知局限与用数底线：</b>① 年度官方数据次年年中陆续发布，部分国家（如越南、阿联酋）滞后 1–2 年已标 <code>*</code>；② 关税、反倾销与制裁无免费实时结构化接口，每条均登记官方出处链接与 30/60/90 天复核期，到期自动标红「⚠ 待复核」，<b>正式报价签约前务必点击出处核对官方原文与 ITC MacMap</b>；③ 商业网站免费版（如 ImportYeti 仅美国海运提单）样本不全且常含货代，绝不抓入本库，外部导入名单请先用「导表查邮箱」过滤疑似货代。</li>
       </ul>
     </div>
   </section>
@@ -2582,8 +2606,8 @@ Best regards,
 
   <!-- Daily Auto-Updated Global Opportunity Intelligence Feed -->
   <section class="block" id="radar-live">
-    <h2>今日商机情报</h2>
-    <p class="sub">每日自动汇聚<b>世界银行中标总包商与工程设计院（提前卡位选型与分包供货）</b>、在投工业招标、EBRD/ADB 区域热力与基建项目、海外新建厂线索及气候补库信号，并<b>100% 自动分类沉淀至云端永久商机库</b>。</p>
+    <h2>招投标商机</h2>
+    <p class="sub">每日自动汇聚<b>世界银行中标总包商与工程设计院</b>、在投工业招标、区域基建及新建厂线索，并<b>自动归类沉淀至「全球线索库」</b>。</p>
     <div class="card">
       <div id="rfStaleBannerWrap"></div>
       <div id="rfDeepLinkBanner" class="v2-guard-bar lv-yellow" hidden style="margin-top:8px"></div>
@@ -2608,7 +2632,9 @@ Best regards,
           <button class="pill" type="button" data-rfcat="news" aria-pressed="false">新建厂/总包线索 <span class="cnt" id="rfCntN">0</span></button>
           <button class="pill" type="button" data-rfcat="weather" aria-pressed="false">灾害与旱季 <span class="cnt" id="rfCntW">0</span></button>
         </div>
-        <input id="rfSearch" type="search" placeholder="搜国家、品类或项目（如 越南 / 钢结构 / water / solar）…" style="flex:1;min-width:190px;min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px">
+        <input id="rfSearch" type="search" placeholder="搜国家、品类或项目（如 越南 / 阀门 / water / solar）…" style="flex:1;min-width:180px;min-height:35px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13px">
+        <button class="pill primary" id="btnRfSearchGo" type="button" style="min-height:35px;padding:4px 12px;font-size:12.5px">查询</button>
+        <button class="pill" id="btnRfSearchReset" type="button" style="min-height:35px;padding:4px 10px;font-size:12.5px">重置</button>
       </div>
       <div class="pills" id="rfProdPills" style="margin:8px 0 0;gap:6px;flex-wrap:wrap">
         <button class="pill" type="button" data-rfprod="all" aria-pressed="true" style="min-height:30px;padding:3px 10px;font-size:12px">全部品类</button>
@@ -2905,16 +2931,16 @@ Best regards,
 
 <footer>
   <img class="js-logo" src="favicon.png?v=3" alt="FriesGo Global">
-  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">V6.0 SaaS · Cloud Schema v12</span><span class="sr-only" hidden>v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
+  <div><b>FriesGo Global · 工业品外贸工作台</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">V6.9 SaaS · Cloud Schema v12</span><span class="sr-only" hidden>v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款 (Terms)</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策 (Privacy)</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
 </footer>
   </main>
 </div>
 
 <nav class="mobile-bottom-nav" aria-label="手机底部主菜单">
-  <button class="mb-btn" type="button" data-ws="home" aria-selected="true"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>工作台</span></button>
-  <button class="mb-btn" type="button" data-ws="social" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.5 3.5-2.5 5.5-2.5 9 0 1.8 1.2 3 2.5 3s2.5-1.2 2.5-3c0-1.2-.5-2.2-1-3 2.8 1.3 4.5 4.2 4.5 7.2A6 6 0 0 1 6 15.2C6 10.5 9.5 7 12 2z"/></svg></span><span>热盘</span><span class="mb-badge" id="mobileSocialBadge" hidden>0</span></button>
+  <button class="mb-btn" type="button" data-ws="home" aria-selected="true"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>首页</span></button>
+  <button class="mb-btn" type="button" data-ws="social" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.5 3.5-2.5 5.5-2.5 9 0 1.8 1.2 3 2.5 3s2.5-1.2 2.5-3c0-1.2-.5-2.2-1-3 2.8 1.3 4.5 4.2 4.5 7.2A6 6 0 0 1 6 15.2C6 10.5 9.5 7 12 2z"/></svg></span><span>询盘</span><span class="mb-badge" id="mobileSocialBadge" hidden>0</span></button>
   <button class="mb-btn" type="button" data-ws="find" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>找客户</span></button>
-  <button class="mb-btn" type="button" data-ws="clients" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>跟进</span><span class="mb-badge" id="mobileFollowBadge" hidden>0</span></button>
+  <button class="mb-btn" type="button" data-ws="clients" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>客户</span><span class="mb-badge" id="mobileFollowBadge" hidden>0</span></button>
   <button class="mb-btn" type="button" data-ws="quote" aria-selected="false"><span class="mb-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8"/></svg></span><span>报价</span></button>
 </nav>
 
@@ -2949,10 +2975,13 @@ Best regards,
       <div style="font-size:12px;font-weight:800;color:var(--brown)">反馈卡片预览（系统自动上下文严格白名单、不读取客户库；自由文本已自动遮蔽邮箱/号码/链接/凭证/金额，仍须人工复核）：</div>
       <div id="fbContextPreview" class="fb-ctx-box"></div>
     </div>
-    <div class="pills" style="margin-top:10px">
-      <button type="button" class="pill primary" id="btnFbCopyCard">📋 生成并复制反馈卡片（发群）</button>
-      <button type="button" class="pill good-btn" id="btnFbSaveLocal">💾 存入本机试用记录</button>
-      <button type="button" class="pill" id="btnFbExportAll">📤 导出全部试用反馈</button>
+    <div class="pills" style="margin-top:10px;justify-content:space-between">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="pill primary" id="btnFbCopyCard">📋 复制反馈卡片</button>
+        <button type="button" class="pill good-btn" id="btnFbSaveLocal">💾 存入本机</button>
+        <button type="button" class="pill" id="btnFbExportAll">📤 导出反馈</button>
+      </div>
+      <button type="button" class="pill" id="btnFbCancelFooter">取消</button>
     </div>
     <div id="fbCloudSection" hidden style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--orange)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -2989,7 +3018,7 @@ Best regards,
 <script src="js/fg-core.js"></script>
 <script src="js/fg-country-router.js"></script>
 <script src="js/fg-i18n-catalog.js"></script>
-<script src="js/fg-channels.js?v=6.8.0"></script>
+<script src="js/fg-channels.js?v=6.9.0"></script>
 <script src="js/fg-playbooks-v6.js"></script>
 <script src="js/fg-store.js"></script>
 <script src="js/fg-cloud.js?v=6.6.0"></script>
@@ -2998,17 +3027,17 @@ Best regards,
 var CN = {"United States":"美国","China":"中国","Hong Kong SAR":"中国香港","Germany":"德国","Mexico":"墨西哥","Singapore":"新加坡","South Korea":"韩国","Taiwan (Other Asia nes)":"中国台湾","Japan":"日本","United Kingdom":"英国","France":"法国","Vietnam":"越南","Netherlands":"荷兰","India":"印度","Canada":"加拿大","Malaysia":"马来西亚","Italy":"意大利","Thailand":"泰国","Poland":"波兰","Czechia":"捷克","Spain":"西班牙","Brazil":"巴西","Australia":"澳大利亚","Turkey (Türkiye)":"土耳其","Indonesia":"印度尼西亚","Saudi Arabia":"沙特阿拉伯","Belgium":"比利时","Sweden":"瑞典","Hungary":"匈牙利","Austria":"奥地利","Switzerland":"瑞士","Philippines":"菲律宾","Slovakia":"斯洛伐克","Romania":"罗马尼亚","Ireland":"爱尔兰","Denmark":"丹麦","Norway":"挪威","South Africa":"南非","Israel":"以色列","Morocco":"摩洛哥","Portugal":"葡萄牙","Finland":"芬兰","Chile":"智利","Ukraine":"乌克兰","Argentina":"阿根廷","Kazakhstan":"哈萨克斯坦","Egypt":"埃及","Colombia":"哥伦比亚","Greece":"希腊","Peru":"秘鲁","New Zealand":"新西兰","Bulgaria":"保加利亚","Qatar":"卡塔尔","Algeria":"阿尔及利亚","Uzbekistan":"乌兹别克斯坦","Pakistan":"巴基斯坦","Slovenia":"斯洛文尼亚","Serbia":"塞尔维亚","Lithuania":"立陶宛","Croatia":"克罗地亚","Nigeria":"尼日利亚","Kuwait":"科威特","Iraq":"伊拉克","Ecuador":"厄瓜多尔","Dominican Republic":"多米尼加","Guatemala":"危地马拉","Tunisia":"突尼斯","Estonia":"爱沙尼亚","Costa Rica":"哥斯达黎加","Latvia":"拉脱维亚","Azerbaijan":"阿塞拜疆","Angola":"安哥拉","Kyrgyz Republic":"吉尔吉斯斯坦","Cambodia":"柬埔寨","Luxembourg":"卢森堡","Jordan":"约旦","Bahrain":"巴林","Tanzania":"坦桑尼亚","Kenya":"肯尼亚","Armenia":"亚美尼亚","Iceland":"冰岛","Sri Lanka":"斯里兰卡","Bosnia and Herzegovina":"波黑","North Macedonia":"北马其顿","Georgia":"格鲁吉亚","El Salvador":"萨尔瓦多","Honduras":"洪都拉斯","Panama":"巴拿马","Macao":"中国澳门","Uruguay":"乌拉圭","Guyana":"圭亚那","Uganda":"乌干达","Moldova":"摩尔多瓦","Malta":"马耳他","Senegal":"塞内加尔","Papua New Guinea":"巴布亚新几内亚","Mozambique":"莫桑比克","Namibia":"纳米比亚","Cyprus":"塞浦路斯","Lebanon":"黎巴嫩","Nicaragua":"尼加拉瓜","Albania":"阿尔巴尼亚","Trinidad and Tobago":"特立尼达和多巴哥","Congo Republic":"刚果（布）","Botswana":"博茨瓦纳","Mali":"马里","Jamaica":"牙买加","Myanmar":"缅甸","Burkina Faso":"布基纳法索","Mauritius":"毛里求斯","Bahamas":"巴哈马","Rwanda":"卢旺达","Mauritania":"毛里塔尼亚","Maldives":"马尔代夫","Madagascar":"马达加斯加","Montenegro":"黑山","Brunei":"文莱","Suriname":"苏里南","Malawi":"马拉维","Fiji":"斐济","Togo":"多哥","Barbados":"巴巴多斯","Lesotho":"莱索托","Liberia":"利比里亚","Belize":"伯利兹","French Polynesia":"法属波利尼西亚","Seychelles":"塞舌尔","Cayman Islands":"开曼群岛","Yemen":"也门","Niger":"尼日尔","Andorra":"安道尔","Bermuda":"百慕大","Central African Republic":"中非","Cabo Verde":"佛得角","Antigua and Barbuda":"安提瓜和巴布达","Grenada":"格林纳达","Gambia":"冈比亚","Samoa":"萨摩亚","Sao Tome and Principe":"圣多美和普林西比","Comoros":"科摩罗","Montserrat":"蒙特塞拉特","United Arab Emirates":"阿联酋","Russia":"俄罗斯","Iran":"伊朗","Ethiopia":"埃塞俄比亚","Belarus":"白俄罗斯"};
 </script>
 <script src="js/fg-market-datasets.js"></script>
-<script src="js/fg-workbench-app.js?v=6.8.0"></script>
-<script src="js/fg-cloud-ui.js?v=6.6.0"></script>
+<script src="js/fg-workbench-app.js?v=6.9.0"></script>
+<script src="js/fg-cloud-ui.js?v=6.9.0"></script>
 <script src="js/fg-v3-client.js"></script>
-<script src="js/fg-v3-ui.js"></script>
+<script src="js/fg-v3-ui.js?v=6.9.0"></script>
 <script src="js/fg-valve-pipe-pro.js"></script>
 <script src="js/fg-auto-social.js"></script>
-<script src="js/fg-intel-ui.js"></script>
+<script src="js/fg-intel-ui.js?v=6.9.0"></script>
 <script src="js/fg-enrichment-ui.js"></script>
 <script src="js/fg-win-flags.js" defer></script>
 <script src="js/fg-roi-and-outreach-ui.js"></script>
-<script src="js/fg-v6-crm-hub.js?v=6.6.0"></script>
+<script src="js/fg-v6-crm-hub.js?v=6.9.0"></script>
 <script src="js/fg-sales-playbooks-ui.js"></script>
 </body>
 </html>

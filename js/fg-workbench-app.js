@@ -907,85 +907,85 @@ if(defOwnerEl){
   defOwnerEl.addEventListener("input", function(){ defaultOwner = this.value.trim(); saveOwnerOnly(); });
 }
 
-/* ===== V5.1 Streamlined Router & First-Class Social Inbox / AI Ops Workspaces ===== */
+/* ===== V6.9 Streamlined Chinese Navigation Router ===== */
 var WORKSPACE_NAV = {
   home: {
-    label: "今日作战台",
+    label: "首页",
     defaultTool: "home-workspace",
     tools: [
-      {id:"home-workspace", label:"今日作战台", sections:["home-workspace"]}
+      {id:"home-workspace", label:"首页", sections:["home-workspace"]}
     ]
   },
   social: {
-    label: "社媒热盘",
+    label: "社媒询盘",
     defaultTool: "social-inbox-page",
     tools: [
-      {id:"social-inbox-page", label:"社媒热盘收件箱", sections:["social-inbox-page"]}
+      {id:"social-inbox-page", label:"社媒询盘", sections:["social-inbox-page"]}
     ]
   },
   find: {
-    label: "主动拓客",
+    label: "找客户",
     defaultTool: "map-scraper",
     tools: [
-      {id:"radar-live", label:"今日商机情报", sections:["radar-live"]},
-      {id:"map-scraper", label:"地图找客户", sections:["map-scraper"]},
-      {id:"lead-finder", label:"搜索找客户", sections:["lead-finder"]},
-      {id:"csv-workbench", label:"导入与洗名单", sections:["csv-workbench"], innerTabs:[
-        {id:"csv-workbench", label:"批量清洗与验邮", sections:["csv-workbench"]},
+      {id:"radar-live", label:"招投标商机", sections:["radar-live"]},
+      {id:"map-scraper", label:"地图找客", sections:["map-scraper"]},
+      {id:"lead-finder", label:"搜客工具", sections:["lead-finder"]},
+      {id:"csv-workbench", label:"导表查邮箱", sections:["csv-workbench"], innerTabs:[
+        {id:"csv-workbench", label:"批量清洗与查邮箱", sections:["csv-workbench"]},
         {id:"email-tools", label:"猜邮箱与防进垃圾箱", sections:["email-tools"]}
       ]},
-      {id:"project-hunt", label:"新建厂与展会挖客", sections:["radar-money"], innerTabs:[
-        {id:"radar-money", label:"海外新建厂/大项目", sections:["radar-money"]},
-        {id:"radar-jobs", label:"看工厂扩招挖采购", sections:["radar-jobs"]},
+      {id:"project-hunt", label:"新厂与展会", sections:["radar-money"], innerTabs:[
+        {id:"radar-money", label:"海外新厂与大项目", sections:["radar-money"]},
+        {id:"radar-jobs", label:"看扩招找采购", sections:["radar-jobs"]},
         {id:"radar-weather", label:"突发刚需与备货日历", sections:["radar-weather"]},
-        {id:"radar-expos", label:"10 大国际展名录", sections:["radar-expos"]}
+        {id:"radar-expos", label:"国际展会名录", sections:["radar-expos"]}
       ]},
-      {id:"radar-agents", label:"找当地销售代理", sections:["radar-agents"]}
+      {id:"radar-agents", label:"找海外代理", sections:["radar-agents"]}
     ]
   },
   clients: {
-    label: "客户公海",
+    label: "客户管理",
     defaultTool: "client-list",
     tools: [
-      {id:"client-list", label:"客户列表与工作区", sections:["tools"]},
+      {id:"client-list", label:"全部客户", sections:["tools"]},
       {id:"email-gen", label:"写开发信", sections:["email-gen"], innerTabs:[
-        {id:"email-gen", label:"写开发信与破冰", sections:["email-gen"]},
-        {id:"world-clock", label:"重点市场实时时钟", sections:["world-clock"]}
+        {id:"email-gen", label:"写开发信", sections:["email-gen"]},
+        {id:"world-clock", label:"各国工作时间", sections:["world-clock"]}
       ]},
-      {id:"duediligence", label:"客户背调", sections:["duediligence"]},
-      {id:"objections", label:"异议与救场话术", sections:["objections"]}
+      {id:"duediligence", label:"查公司背景", sections:["duediligence"]},
+      {id:"objections", label:"谈判话术", sections:["objections"]}
     ]
   },
   quote: {
-    label: "报价与出运",
+    label: "报价出运",
     defaultTool: "quote-calc",
     tools: [
-      {id:"quote-calc", label:"成本与报价计算", sections:["quote-calc"]},
-      {id:"container-calc", label:"装柜与拼柜试算", sections:["container-calc"]},
-      {id:"precheck", label:"发货前 6 步自查", sections:["precheck"]},
-      {id:"fx-converter", label:"实时汇率换算", sections:["fx-converter"]},
-      {id:"hs-bundles", label:"HS 编码与成套方案", sections:["hs-ref"], innerTabs:[
-        {id:"hs-ref", label:"HS6 编码速查", sections:["hs-ref"]},
-        {id:"bundles", label:"5 大场景成套方案", sections:["bundles"]}
+      {id:"quote-calc", label:"算报价", sections:["quote-calc"]},
+      {id:"container-calc", label:"算装柜", sections:["container-calc"]},
+      {id:"precheck", label:"发货自查", sections:["precheck"]},
+      {id:"fx-converter", label:"汇率换算", sections:["fx-converter"]},
+      {id:"hs-bundles", label:"税号与方案", sections:["hs-ref"], innerTabs:[
+        {id:"hs-ref", label:"HS6 税号速查", sections:["hs-ref"]},
+        {id:"bundles", label:"成套配套方案", sections:["bundles"]}
       ]}
     ]
   },
   aiops: {
-    label: "复盘与 AI 进化",
+    label: "数据复盘",
     defaultTool: "ai-ops-page",
     tools: [
-      {id:"ai-ops-page", label:"AI 自进化与 ROI 复盘", sections:["ai-ops-page"]}
+      {id:"ai-ops-page", label:"数据复盘", sections:["ai-ops-page"]}
     ]
   },
   market: {
-    label: "146国市场资料库",
+    label: "市场资料",
     defaultTool: "market-table",
     tools: [
-      {id:"market-table", label:"国家速查（146 国）", sections:["panel-market","map"]},
-      {id:"compare-panel", label:"国家并排对比", sections:["compare-panel"]},
-      {id:"actions", label:"10 国重点打法", sections:["actions"]},
-      {id:"compliance", label:"制裁与转口红黄牌", sections:["compliance"]},
-      {id:"ref-data", label:"数据与方法", ref:true, sections:["ytd2026","trend2025"], innerTabs:[
+      {id:"market-table", label:"查国家市场", sections:["panel-market","map"]},
+      {id:"compare-panel", label:"国家对比", sections:["compare-panel"]},
+      {id:"actions", label:"重点国攻略", sections:["actions"]},
+      {id:"compliance", label:"禁运与风控", sections:["compliance"]},
+      {id:"ref-data", label:"更多数据", ref:true, sections:["ytd2026","trend2025"], innerTabs:[
         {id:"ytd2026", label:"2026 月度实况", sections:["ytd2026","trend2025"]},
         {id:"matrix", label:"产品热力矩阵", sections:["matrix","products","growth"]},
         {id:"china", label:"39 国中国占比", sections:["china"]},
@@ -1240,30 +1240,32 @@ function switchTab(tabName, skipScroll){
   var qsInp = document.getElementById("globalQuickSearch");
   var qsDrop = document.getElementById("globalQuickDrop");
   var TOOL_SEARCH_INDEX = [
-    { key:"home-workspace", label:"今日作战台", kw:"首页 待办 漏斗 节假 斋月 home" },
-    { key:"social-inbox-page", label:"🔥 社媒热盘收件箱（7天自动截流）", kw:"社媒 热盘 youtube tiktok facebook instagram 询盘 截流 social 阀门 pe" },
-    { key:"ai-ops-page", label:"🧠 复盘与 AI 进化中心（Bandit / ROI / 竞品设置）", kw:"ai 进化 bandit roi 复盘 黑名单 竞品 预算 evolution 话术" },
-    { key:"radar-live", label:"今日商机情报（中标总包/世行招标）", kw:"雷达 标讯 中标 世行 台风 商机 radar award" },
-    { key:"map-scraper", label:"地图找客户（OSM / Google Maps）", kw:"地图 扫街 抓取 经销商 map" },
-    { key:"lead-finder", label:"搜索找客户（Google / LinkedIn搜人）", kw:"谷歌 搜索 采购 负责人 搜客 dork linkedin" },
-    { key:"csv-workbench", label:"导入与洗名单（提单清洗 / 验邮局MX）", kw:"导入 洗名单 csv 提单 货代 whatsapp mx" },
+    { key:"home-workspace", label:"首页", kw:"首页 今日作战台 待办 漏斗 节假 斋月 home" },
+    { key:"social-inbox-page", label:"🔥 社媒询盘（7天自动收集）", kw:"社媒 询盘 热盘 youtube tiktok facebook instagram 截流 social 阀门 pe" },
+    { key:"__modal_intel__", label:"🗄️ 全球线索库（商机归档与买家名录）", kw:"全球线索库 线索库 商机总库 买家名录 设计院 国别社媒 intel warehouse" },
+    { key:"__modal_v3hub__", label:"🤝 代理与合作（协同派单与项目报备）", kw:"代理 合作 伙伴中心 派单 报备 partner hub v3" },
+    { key:"ai-ops-page", label:"📊 数据复盘（词库优化 / ROI / 竞品盯防）", kw:"数据复盘 ai 进化 bandit roi 复盘 黑名单 竞品 预算 evolution 话术" },
+    { key:"radar-live", label:"招投标商机（中标总包/世行招标）", kw:"招投标 商机 今日商机情报 雷达 标讯 中标 世行 台风 radar award" },
+    { key:"map-scraper", label:"地图找客（免费地图 / 谷歌地图）", kw:"地图找客 地图找客户 扫街 抓取 经销商 map osm google" },
+    { key:"lead-finder", label:"搜客工具（谷歌 / 领英找买家）", kw:"搜客工具 搜索找客户 谷歌 搜索 采购 负责人 dork linkedin" },
+    { key:"csv-workbench", label:"导表查邮箱（清洗提单 / 验邮局）", kw:"导表查邮箱 导入与洗名单 洗名单 csv 提单 货代 whatsapp mx" },
     { key:"email-tools", label:"猜邮箱与防进垃圾箱（SPF/DMARC）", kw:"猜邮箱 域名 spf dmarc 垃圾箱" },
-    { key:"client-list", label:"客户列表与统一工作区（CRM）", kw:"客户 跟进 档案 备份 回收站 crm 公海" },
-    { key:"email-gen", label:"写开发信（10语种 / WA / LinkedIn）", kw:"开发信 写信 邮件 whatsapp linkedin 破冰 定时" },
-    { key:"duediligence", label:"客户背调（GLEIF法人 / 防钓鱼 / 制裁）", kw:"背调 风控 制裁 骗子 gleif ofac" },
-    { key:"objections", label:"异议与救场话术库", kw:"嫌贵 砍价 moq 话术 异议" },
-    { key:"quote-calc", label:"成本与报价计算（FOB / CIF / 退税）", kw:"报价 算价 退税 利润 fob cif" },
-    { key:"container-calc", label:"装柜与拼柜试算（重件FFD / 超尺预警）", kw:"装柜 拼柜 集装箱 20gp 40hq cbm" },
-    { key:"precheck", label:"发货前 6 步合规自查（CBAM / 两用物项）", kw:"发货 出运 合规 自查 cbam 报关" },
-    { key:"fx-converter", label:"实时汇率换算（17币种）", kw:"汇率 美元 人民币 比索 盾 fx" },
-    { key:"hs-ref", label:"高频工业品 HS6 编码速查", kw:"hs编码 海关编码 税率" },
-    { key:"bundles", label:"5 大工程场景成套打包方案", kw:"成套 打包 方案" },
-    { key:"market-table", label:"146 国工业品市场总表", kw:"市场 国家 进口 关税 认证 146" },
-    { key:"compare-panel", label:"国家并排对比", kw:"对比 国家对比" },
-    { key:"actions", label:"10 国重点打法行动卡", kw:"打法 行动卡 越南 沙特 墨西哥" },
-    { key:"radar-expos", label:"10 大国际工业展与倒计时", kw:"展会 参展 广交会 汉诺威" },
-    { key:"radar-agents", label:"找当地销售代理", kw:"代理 佣金 渠道" },
-    { key:"world-clock", label:"重点市场实时工作时钟", kw:"时钟 时差 工作时间 夏令时" }
+    { key:"client-list", label:"全部客户（客户管理与公海）", kw:"客户管理 全部客户 客户列表 跟进 档案 备份 回收站 crm 公海" },
+    { key:"email-gen", label:"写开发信（多语种 / WhatsApp / LinkedIn）", kw:"开发信 写信 邮件 whatsapp linkedin 破冰 定时" },
+    { key:"duediligence", label:"查公司背景（防钓鱼 / 法人 / 制裁）", kw:"查公司背景 客户背调 背调 风控 制裁 骗子 gleif ofac" },
+    { key:"objections", label:"谈判话术（砍价 / 交期 / 账期）", kw:"谈判话术 异议 嫌贵 砍价 moq 话术" },
+    { key:"quote-calc", label:"算报价（FOB / CIF / 退税）", kw:"算报价 成本与报价 报价 算价 退税 利润 fob cif" },
+    { key:"container-calc", label:"算装柜（集装箱拼柜与超尺预警）", kw:"算装柜 装柜 拼柜 集装箱 20gp 40hq cbm" },
+    { key:"precheck", label:"发货自查（出运前 6 步核查）", kw:"发货自查 发货 出运 合规 自查 cbam 报关" },
+    { key:"fx-converter", label:"汇率换算（17 国货币）", kw:"汇率 美元 人民币 比索 盾 fx" },
+    { key:"hs-ref", label:"税号与方案（HS6 税号速查）", kw:"税号 hs编码 海关编码 税率" },
+    { key:"bundles", label:"成套配套方案（5 大工程场景）", kw:"成套 打包 方案" },
+    { key:"market-table", label:"市场资料 · 查国家市场（146 国）", kw:"市场资料 国家 进口 关税 认证 146" },
+    { key:"compare-panel", label:"国家对比", kw:"对比 国家对比" },
+    { key:"actions", label:"重点国攻略（10 国行动卡）", kw:"重点国 攻略 打法 行动卡 越南 沙特 墨西哥" },
+    { key:"radar-expos", label:"国际展会名录与倒计时", kw:"展会 参展 广交会 汉诺威" },
+    { key:"radar-agents", label:"找海外代理", kw:"海外代理 销售代理 佣金 渠道" },
+    { key:"world-clock", label:"各国工作时间", kw:"时钟 时差 工作时间 夏令时" }
   ];
   var _qsMatches = [];
   function renderQuickDrop(q){
@@ -1311,7 +1313,15 @@ function switchTab(tabName, skipScroll){
     if(!m) return;
     if(qsDrop) qsDrop.hidden = true;
     if(qsInp) qsInp.value = "";
-    if(m.type === "tool") navigateTo(m.target);
+    if(m.type === "tool"){
+      if(m.target === "__modal_intel__"){
+        if(window.FG_INTEL_UI && typeof window.FG_INTEL_UI.open === "function") window.FG_INTEL_UI.open("items");
+      } else if(m.target === "__modal_v3hub__"){
+        if(window.FG_V3_UI && typeof window.FG_V3_UI.openHub === "function") window.FG_V3_UI.openHub("todos");
+      } else {
+        navigateTo(m.target);
+      }
+    }
     else if(m.type === "client"){
       navigateTo("client-list");
       if(typeof window.openClientDetail === "function") window.openClientDetail(m.id, "info");
@@ -1462,6 +1472,18 @@ var hFind = document.getElementById("homeBtnFind");
 if(hFind) hFind.addEventListener("click", function(){ navigateTo("map-scraper"); });
 var hQuote = document.getElementById("homeBtnQuote");
 if(hQuote) hQuote.addEventListener("click", function(){ navigateTo("quote-calc"); });
+var hIntel = document.getElementById("homeBtnIntelWarehouse");
+if(hIntel) hIntel.addEventListener("click", function(){
+  if(window.FG_INTEL_UI && typeof window.FG_INTEL_UI.open === "function") window.FG_INTEL_UI.open("items");
+});
+var mobIntel = document.getElementById("btnMobileIntelWarehouse");
+if(mobIntel) mobIntel.addEventListener("click", function(){
+  if(window.FG_INTEL_UI && typeof window.FG_INTEL_UI.open === "function") window.FG_INTEL_UI.open("items");
+});
+var mobV3 = document.getElementById("btnMobileV3Hub");
+if(mobV3) mobV3.addEventListener("click", function(){
+  if(window.FG_V3_UI && typeof window.FG_V3_UI.openHub === "function") window.FG_V3_UI.openHub("todos");
+});
 
 var homeWorkCb = document.getElementById("homeOnlyWorkingCb");
 if(homeWorkCb) homeWorkCb.addEventListener("change", function(){ renderHomeWorkspace(); });
@@ -1574,7 +1596,7 @@ function renderHomeWorkspace(){
       cloudBanner.innerHTML = '☁️ <b>团队云端公海已接入：</b>当前共 <b>' + cTot + '</b> 家云端公海企业'
         + (cArr.length ? ('（近期活跃可开发 ' + cActive + ' 家）') : '')
         + ' · 登录成员：<b>' + esc(cst.employee ? cst.employee.display_name : "") + '</b>'
-        + ' <button type="button" class="pill primary" id="btnHomeJumpCloudPool" style="min-height:24px;padding:1px 9px;font-size:11.5px;margin-left:6px">进入团队云端公海 →</button>';
+        + ' <button type="button" class="pill" id="btnHomeJumpCloudPool" style="min-height:26px;padding:2px 10px;font-size:12px;margin-left:6px">查看全部客户 →</button>';
       var jBtn = document.getElementById("btnHomeJumpCloudPool");
       if(jBtn) jBtn.addEventListener("click", function(){ navigateTo("client-list"); });
     } else {
@@ -1671,7 +1693,7 @@ function renderHomeWorkspace(){
         ? '<p style="color:var(--muted);margin:6px 0">今日待跟进的 ' + dueItems.length + ' 位客户当前均处于当地深夜或公休时段，可取消勾选「仅看当前上班中国家」提前准备定时邮件。</p>'
         : (crmLeads.length
           ? '<p style="color:var(--muted);margin:6px 0">今天暂无到期或逾期的跟进任务（当前共维护 '+crmLeads.length+' 位客户）。</p>'
-          : '<div class="home-empty"><div class="home-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div><b>还没有客户档案</b><span>点「＋ 新增客户」，或先找客户 / 导入名单，系统会按跟进日期自动提醒今天该联系谁。</span><div class="home-empty-acts"><button class="pill" type="button" data-home-jump="map-scraper">地图找客户</button><button class="pill" type="button" data-home-jump="csv-workbench">导入名单</button></div></div>');
+          : '<div class="home-empty"><div class="home-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div><b>还没有客户档案</b><span>点「＋ 新增客户」，或先找客户 / 导表查邮箱，系统会按跟进日期自动提醒今天该联系谁。</span><div class="home-empty-acts"><button class="pill" type="button" data-home-jump="map-scraper">地图找客</button><button class="pill" type="button" data-home-jump="csv-workbench">导表查邮箱</button></div></div>');
     } else {
       var defNext3 = localDateOffsetStr(3);
       dueBox.innerHTML = filteredDue.slice(0, 6).map(function(x){
@@ -2658,9 +2680,22 @@ document.querySelectorAll(".pill[data-pot]").forEach(function(b){ b.addEventList
 document.querySelectorAll(".pill[data-preset]").forEach(function(b){ b.addEventListener("click", function(){ state.preset = b.getAttribute("data-preset"); syncFilterUI(); render(); }); });
 document.getElementById("riskOnly").addEventListener("click", function(){ state.riskOnly=!state.riskOnly; syncFilterUI(); render(); });
 document.getElementById("excludeComp").addEventListener("click", function(){ state.excludeComp=!state.excludeComp; syncFilterUI(); render(); });
+var btnMarketSearchGo = document.getElementById("btnMarketSearchGo");
+if(btnMarketSearchGo){
+  btnMarketSearchGo.addEventListener("click", function(){
+    state.q = (document.getElementById("q") || {}).value || "";
+    state.region = (document.getElementById("region") || {}).value || "";
+    state.line = (document.getElementById("line") || {}).value || "";
+    state.sort = (document.getElementById("sort") || {}).value || "imp";
+    syncFilterUI(); render();
+    var cntTxt = (document.getElementById("count") || {}).textContent || "";
+    showToast(cntTxt ? ("已更新查询结果：" + cntTxt) : "已刷新国家列表");
+  });
+}
 document.getElementById("btnResetFilters").addEventListener("click", function(){
   state.q=""; state.region=""; state.line=""; state.pot=""; state.riskOnly=false; state.excludeComp=false; state.preset="";
   syncFilterUI(); render();
+  showToast("已重置市场筛选条件");
 });
 var mapRedraw = function(){};
 document.getElementById("mainScopeInd").addEventListener("click", function(){ state.scope="ind"; syncFilterUI(); render(); mapRedraw(); });
@@ -4609,7 +4644,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
       return;
     }
     updateCalc();
-    showToast("已载入「"+(CN[country]||country)+"」参考关税到成本与报价计算");
+    showToast("已载入「"+(CN[country]||country)+"」参考关税到算报价");
   };
 
   /* Trust Hooks text by language */
@@ -6737,7 +6772,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
     document.getElementById("rjBtns").innerHTML = btns.map(function(b){
       return '<a class="pill '+(b.p?'primary':'')+'" target="_blank" rel="noopener" href="'+b.u+'">'+b.l+'</a>';
     }).join("");
-    document.getElementById("rjHint").textContent = "💡 信号解读：" + sig.note + "。查到正在招人的公司名后，直接复制去「客户跟进 → 客户背调」查官网和采购负责人！";
+    document.getElementById("rjHint").textContent = "💡 信号解读：" + sig.note + "。查到正在招人的公司名后，直接复制去「客户管理 → 查公司背景」查官网和采购负责人！";
   }
   rjSel.addEventListener("change", updateJobRadar);
   document.getElementById("rjSignal").addEventListener("change", updateJobRadar);
@@ -7885,6 +7920,10 @@ function renderClientDetailPanel(){
       + '<div style="display:flex;gap:6px"><input id="cdCtPhone" type="text" placeholder="电话/WA（选填）" style="flex:1"><button type="button" class="pill primary" data-cd-action="add-contact" style="white-space:nowrap">＋ 添加</button></div>'
       + '</div>'
       + ctRowsHtml
+      + '</div>'
+      + '<div class="fg-form-footer">'
+      + '<button type="button" class="pill" data-cd-action="close">取消</button>'
+      + '<button type="button" class="pill primary" data-cd-action="save-info">保存</button>'
       + '</div>';
   } else if(selectedClientTab === "follow"){
     var defNext3 = (window.FG_CORE && typeof window.FG_CORE.computeDefaultNextFollowDate === "function")
@@ -7957,9 +7996,9 @@ function renderClientDetailPanel(){
           + '</div>';
       }
     } else {
-      bodyHtml = '<p style="color:var(--muted);font-size:13px;margin:4px 0 8px">该客户尚未保存结构化背调记录。点击下方按钮自动带入公司名、官网与邮箱进入客户背调。</p>';
+      bodyHtml = '<p style="color:var(--muted);font-size:13px;margin:4px 0 8px">该客户尚未保存背景核查记录。点击下方按钮自动带入公司名、官网与邮箱进入「查公司背景」。</p>';
     }
-    bodyHtml += '<div class="pills" style="margin-top:8px"><button type="button" class="pill primary" data-cd-action="dd">'+(ddStale && ddStale.stale ? '重新进入客户背调核查' : '进入客户背调核查')+'</button></div>';
+    bodyHtml += '<div class="pills" style="margin-top:8px"><button type="button" class="pill primary" data-cd-action="dd">'+(ddStale && ddStale.stale ? '重新查公司背景' : '去查公司背景')+'</button></div>';
   } else if(selectedClientTab === "email"){
     var phPreview = "";
     if(waUrl){
@@ -8144,7 +8183,7 @@ function renderTools(){
 
   if(!crmLeads.length){
     window._lastCrmFilteredIds = [];
-    fb2.innerHTML = '<p style="color:var(--muted)">还没有客户跟进档案。点上方「＋ 新增客户」，或在商机情报、地图找客户、导入洗名单、找当地销售代理中一键存入。</p>';
+    fb2.innerHTML = '<p style="color:var(--muted)">还没有客户档案。点上方「＋ 新增客户」，或在招投标商机、地图找客、导表查邮箱、找海外代理中一键存入。</p>';
     selectedClientId = null;
     renderClientDetailPanel();
     return;
@@ -8355,6 +8394,33 @@ if(crmTypePills){
     el.addEventListener("change", function(){ window._crmShowLimit = 200; renderTools(); });
   }
 });
+var btnCrmSearchGo = document.getElementById("btnCrmSearchGo");
+if(btnCrmSearchGo){
+  btnCrmSearchGo.addEventListener("click", function(){
+    window._crmShowLimit = 200;
+    renderTools();
+    var sumTxt = (document.getElementById("crmCountSummary") || {}).textContent || "";
+    showToast(sumTxt ? ("查询完成：" + sumTxt) : "已更新客户列表");
+  });
+}
+var btnCrmSearchReset = document.getElementById("btnCrmSearchReset");
+if(btnCrmSearchReset){
+  btnCrmSearchReset.addEventListener("click", function(){
+    var sInp = document.getElementById("crmSearch");
+    var stSel = document.getElementById("crmStageFilter");
+    if(sInp) sInp.value = "";
+    if(stSel) stSel.value = "";
+    activeCrmTypeFilter = "all";
+    window._crmShowLimit = 200;
+    if(crmTypePills){
+      crmTypePills.querySelectorAll("button").forEach(function(x){
+        x.setAttribute("aria-pressed", x.getAttribute("data-crmtype") === "all" ? "true" : "false");
+      });
+    }
+    renderTools();
+    showToast("已重置客户筛选条件");
+  });
+}
 
 document.getElementById("compareBody").addEventListener("click", function(e){
   var b = e.target.closest("button[data-act='uncmp']"); if(!b) return;
@@ -8455,6 +8521,22 @@ if(cdPanel){
     var l = selectedClientId ? findLeadById(selectedClientId) : null;
     if(a === "close"){ selectedClientId = null; renderTools(); return; }
     if(!l) return;
+    if(a === "save-info"){
+      if(cdPanel){
+        cdPanel.querySelectorAll("[data-cd-f]").forEach(function(inp){
+          var f = inp.getAttribute("data-cd-f");
+          if(f) l[f] = inp.value;
+        });
+      }
+      l.updated = localDateStr();
+      l.updatedAt = Date.now();
+      saveSingleLead(l).then(function(){
+        renderTools();
+        if(typeof renderHomeWorkspace === "function") renderHomeWorkspace();
+        showToast("✅ 已保存客户「" + (l.company || "") + "」资料");
+      });
+      return;
+    }
     if(a === "add-contact"){
       var nm = ((document.getElementById("cdCtName") || {}).value || "").trim();
       var rl = ((document.getElementById("cdCtRole") || {}).value || "采购负责人").trim();
@@ -9327,6 +9409,32 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     });
   }
   document.getElementById("rfSearch").addEventListener("input", function(){ clearDeepLinkBanner(); rfQuery = this.value; rfShowAll = false; renderFeed(); });
+  var btnRfGo = document.getElementById("btnRfSearchGo");
+  if(btnRfGo) btnRfGo.addEventListener("click", function(){
+    clearDeepLinkBanner();
+    rfQuery = (document.getElementById("rfSearch") || {}).value || "";
+    rfShowAll = false;
+    renderFeed();
+    showToast("已更新商机查询结果");
+  });
+  var btnRfReset = document.getElementById("btnRfSearchReset");
+  if(btnRfReset) btnRfReset.addEventListener("click", function(){
+    clearDeepLinkBanner();
+    var inp = document.getElementById("rfSearch");
+    if(inp) inp.value = "";
+    rfQuery = "";
+    rfCat = "all";
+    rfProd = "all";
+    rfShowAll = false;
+    document.querySelectorAll("#rfCatPills button").forEach(function(x){
+      x.setAttribute("aria-pressed", x.getAttribute("data-rfcat") === "all" ? "true" : "false");
+    });
+    document.querySelectorAll("#rfProdPills button").forEach(function(x){
+      x.setAttribute("aria-pressed", x.getAttribute("data-rfprod") === "all" ? "true" : "false");
+    });
+    renderFeed();
+    showToast("已重置商机筛选条件");
+  });
   document.getElementById("btnRfMore").addEventListener("click", function(){ rfShowAll = !rfShowAll; renderFeed(); });
   document.getElementById("btnRefreshFeed").addEventListener("click", function(){ fetchLiveFeed(true); });
 
@@ -9733,15 +9841,15 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         ? ((safeWebHref
             ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeWebHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">打开官网</a> '
             : '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜官网</a> ')
-          + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">'+(isLowRatingTarget?'💬 直达差评区':'Google 原页')+'</a> ' : '')
-          + '<button class="pill primary" type="button" data-map-manual-crm="1" style="min-height:26px;padding:2px 8px;font-size:11.5px">核实后手填建档</button>')
+          + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">'+(isLowRatingTarget?'💬 直达差评区':'谷歌原页')+'</a> ' : '')
+          + '<button class="pill primary" type="button" data-map-manual-crm="1" style="min-height:26px;padding:2px 8px;font-size:11.5px">新建客户</button>')
         : (isZone
           ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜园区企业</a> '
             + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">看地图</a>' : ''))
           : (osmWaBtn
             + '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜官网</a> '
-            + '<button class="pill" type="button" data-map-dd="'+idx+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">背调</button> '
-            + '<button class="pill primary" type="button" data-map-crm="'+idx+'" style="min-height:26px;padding:2px 8px;font-size:11.5px">存入客户</button>'));
+            + '<button class="pill" type="button" data-map-dd="'+idx+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">查背景</button> '
+            + '<button class="pill primary" type="button" data-map-crm="'+idx+'" style="min-height:26px;padding:2px 8px;font-size:11.5px">存为客户</button>'));
 
       return '<tr'+((rk.suspect || isZone)?' style="opacity:.82"':'')+'><td><b>'+mapA+esc(r.company)+'</b>'+susHtml+'<br><span class="src-ok">'+esc(r.category||"")+distHtml+'</span></td>'
         + '<td style="font-size:12px">'+esc(r.phone||"—")+'</td>'
@@ -9788,14 +9896,14 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           + (safeMapHref
             ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'">'+(isLowRatingTarget?'💬 直达差评区':'🗺️ 原页')+'</a>'
             : '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 核实</a>')
-          + '<button class="pill primary" type="button" data-map-manual-crm="1">✍️ 手填建档</button>')
+          + '<button class="pill primary" type="button" data-map-manual-crm="1">✍️ 新建客户</button>')
         : (isZone
           ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 搜园区企业</a>'
             + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'">🗺️ 看地图</a>' : ''))
           : (cardOsmWa
             + '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 搜官网</a>'
-            + '<button class="pill" type="button" data-map-dd="'+idx+'">🛡️ 背调</button>'
-            + '<button class="pill primary" type="button" data-map-crm="'+idx+'">＋ 存客户</button>'));
+            + '<button class="pill" type="button" data-map-dd="'+idx+'">🛡️ 查背景</button>'
+            + '<button class="pill primary" type="button" data-map-crm="'+idx+'">＋ 存为客户</button>'));
 
       return '<div class="ms-card'+((rk.suspect || isZone)?' is-suspect':'')+'" data-entity-kind="'+(isZone?'zone':'company')+'">'
         + '<div class="ms-card-head"><div class="ms-card-title">'+esc(r.company)+susHtml+'</div>'+srcTag+'</div>'
@@ -9824,7 +9932,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         ? '<p class="flag-note" style="padding:12px;border:1px dashed var(--line);border-radius:8px;color:var(--muted)">当前这批 Google 商户中暂无评分 ≤ 4.0★ 且评论 ≥ 3 条的低分竞品，可取消勾选或点击「加载下一页」继续排查。</p>'
         : '<div class="ms-table-view"><table><thead><tr><th>企业/商家名</th><th>电话</th><th>邮箱</th><th>官网</th><th>地址</th><th>操作</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
           + '<div class="ms-card-list" aria-label="手机端客户卡片流">'+cardsHtml+'</div>')
-      + (indexed.length > 80 ? '<p class="flag-note">预览前 80 条（当前共 '+indexed.length+' 条'+(isGmapsResults?'':'，可导出 CSV 或送入「导入与洗名单」处理全部企业')+'）。</p>' : '')
+      + (indexed.length > 80 ? '<p class="flag-note">预览前 80 条（当前共 '+indexed.length+' 条'+(isGmapsResults?'':'，可导出表格或送入「导表查邮箱」处理全部企业')+'）。</p>' : '')
       + footerAttr;
 
     if(window.FG_CLOUD_UI && typeof window.FG_CLOUD_UI.onMapResultsRendered === "function"){
@@ -9910,7 +10018,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         osmReqSeq++;
         try { osmAbortCtrl.abort(); } catch(e){}
         endOsmPending();
-        document.getElementById("msStatus").textContent = "已取消本次 OSM 抓取。可缩小半径至 15km 或切换城市后重新点击「开始地图找客」。";
+        document.getElementById("msStatus").textContent = "已取消本次免费地图搜索。可缩小半径至 15km 或切换城市后重新点击「搜索」。";
       }
       if(gmapsAbortCtrl){
         gmapsReqSeq++;
@@ -10382,7 +10490,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         } else if(json && json._degraded && !json._verifiedZeroEligible){
           st.textContent = "⚠️ 检索未完整完成（" + viaTxt + " · " + (json._partialReason || "部分子查询异常") + " · 圆形半径 " + effectiveKm + " km · " + elapsedSec + "s）：当前 0 条结果不代表该区域无企业，请稍后重试或切换城市。";
         } else {
-          st.textContent = "真实零条结果（" + viaTxt + " · 圆形半径 " + effectiveKm + " km · " + elapsedSec + "s）：全部查询已成功完成但该区域 OSM 开源标记较少，可点「继续搜索更多」换词尝试，或切换其他城市 / Google Maps 引擎。";
+          st.textContent = "真实零条结果（" + viaTxt + " · 圆形半径 " + effectiveKm + " km · " + elapsedSec + "s）：全部查询已成功完成但该区域免费地图标记较少，可点「继续搜更多」换词尝试，或切换其他城市 / 谷歌地图。";
         }
         renderMapResults();
       })
@@ -10400,9 +10508,9 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           var sec = (err && err.retryAfterSec) || 15;
           st.textContent = "⚠️ OSM 公共接口触发限流（HTTP 429），已自动停止请求并进入 " + sec + " 秒冷却（尊重 Retry-After），请稍后再试。" + cacheNote;
         } else if(isAllFailed){
-          st.textContent = "⚠️ 检索失败（接口/网络异常）：" + err.message + "，请检查网络后重试或切换 Google Maps 引擎。" + cacheNote;
+          st.textContent = "⚠️ 检索失败（接口/网络异常）：" + err.message + "，请检查网络后重试或切换谷歌地图。" + cacheNote;
         } else if(isTimeout){
-          st.textContent = "⚠️ OSM 公共接口整体响应超时（当前网络到开源地图受限，无法判定无企业）。建议缩小半径至 15km 后重试，或切换 Google Maps 引擎。" + cacheNote;
+          st.textContent = "⚠️ 免费地图公共接口响应超时（当前网络受限，无法判定无企业）。建议缩小半径至 15km 后重试，或切换谷歌地图。" + cacheNote;
         } else {
           st.textContent = "⚠️ 抓取失败（非零条结果）：" + (err && err.message ? err.message : "请稍后重试或检查网络") + "。" + cacheNote;
         }
@@ -10585,6 +10693,32 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     if(msEngine === "osm") runOsmScrape(p.country, p.city, p.radius, p.kw, false);
     else runGmapsScrape(p.country, p.city, p.kw, false);
   });
+  var btnResetMap = document.getElementById("btnResetMapScrape");
+  if(btnResetMap){
+    btnResetMap.addEventListener("click", function(){
+      if(msBuyerType) msBuyerType.value = "all";
+      var radEl = document.getElementById("msRadius");
+      if(radEl) radEl.value = "30000";
+      var hideEl = document.getElementById("msHideNonBuyer");
+      if(hideEl) hideEl.checked = false;
+      var lowEl = document.getElementById("msLowRatingOnly");
+      if(lowEl) lowEl.checked = false;
+      var locEl = document.getElementById("msUseLocalLang");
+      if(locEl) locEl.checked = false;
+      mapLeads = [];
+      gmapsNextToken = "";
+      osmLastState = null;
+      ["btnMapNextPage","btnOsmMore","btnPushToCsv","btnExportMapCsv","btnIngestOsmCloud","gmapsTermsBanner"].forEach(function(id){
+        var el = document.getElementById(id);
+        if(el) el.hidden = true;
+      });
+      var wrapEl = document.getElementById("msResultWrap");
+      if(wrapEl) wrapEl.innerHTML = "";
+      var stEl = document.getElementById("msStatus");
+      if(stEl) stEl.textContent = "已重置条件，选好国家、城市与关键词后点击「搜索」。";
+      showToast("已重置地图找客条件");
+    });
+  }
   if(btnOsmMore){
     btnOsmMore.addEventListener("click", function(){
       if(msEngine !== "osm" || mapResultSource !== "osm" || !osmLastState) return;
@@ -11350,12 +11484,14 @@ window.FG_CORE.safeInit("FeedbackModal", function(){
     modal.hidden = true;
   }
 
-  ["btnOpenFeedback","btnFooterFeedback"].forEach(function(id){
+  ["btnOpenFeedback","btnFooterFeedback","btnMobileFeedback"].forEach(function(id){
     var b = document.getElementById(id);
     if(b) b.addEventListener("click", openModal);
   });
-  var btnClose = document.getElementById("btnCloseFeedback");
-  if(btnClose) btnClose.addEventListener("click", closeModal);
+  ["btnCloseFeedback","btnFbCancelFooter"].forEach(function(id){
+    var bc = document.getElementById(id);
+    if(bc) bc.addEventListener("click", closeModal);
+  });
   modal.addEventListener("click", function(e){ if(e.target === modal) closeModal(); });
   document.addEventListener("keydown", function(e){
     if(e.key === "Escape" && !modal.hidden) closeModal();
@@ -11553,7 +11689,7 @@ if(window.FG_STORE){
 /* ===== V5.4 PWA Service Worker Registration (Offline Trade-Show Ready) ===== */
 (function(){
   if(!("serviceWorker" in navigator)) return;
-  if(/[?&]nosw=1/i.test(location.search || "")) return;
+  if(/[?&]nosw=1(?:&|$)/i.test(location.search || "")) return;
   var proto = location.protocol;
   if(proto !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
   window.addEventListener("load", function(){

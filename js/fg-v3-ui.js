@@ -146,8 +146,8 @@
       '<div class="fg-modal-dialog v3-dialog">' +
       '  <div class="v3-head">' +
       '    <div style="min-width:0;flex:1 1 240px">' +
-      '      <h3>🤝 社媒需求发现 · 来源比较与伙伴协作中心 (V3.2)</h3>' +
-      '      <div style="font-size:12px;color:var(--muted)">首轮平台：Facebook · Instagram · LinkedIn（人工工作流·官方API未接入）｜YouTube 列为后续候选</div>' +
+      '      <h3>🤝 代理与合作</h3>' +
+      '      <div style="font-size:12px;color:var(--muted)">海外代理协同、任务派单、社媒人工跟进（FB/IG/LI）与项目报备管理</div>' +
       '    </div>' +
       '    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
       '      <select id="v3ContextSelect" aria-label="切换数据空间" style="min-height:34px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px;max-width:100%"></select>' +
@@ -171,6 +171,9 @@
     modalEl.querySelector("#v3BtnClose").addEventListener("click", closeHub);
     modalEl.addEventListener("click", function (ev) {
       if (ev.target === modalEl) closeHub();
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && modalEl && !modalEl.hidden) closeHub();
     });
 
     modalEl.querySelector("#v3ContextSelect").addEventListener("change", function (ev) {
