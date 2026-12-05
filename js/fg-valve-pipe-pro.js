@@ -39,10 +39,10 @@
     var level = c >= 19 ? "red" : c >= 13 ? "yellow" : "green";
     var badgeText =
       level === "red"
-        ? "🔴 WA今日高风险 (" + c + "/" + WA_SAFE_DAILY_LIMIT + " · 建议换备用号或改发追踪RFQ)"
+        ? "🔴 今日 WhatsApp 已联 " + c + "/" + WA_SAFE_DAILY_LIMIT + " 人（高风险，建议换号或发 RFQ（询价单）链接）"
         : level === "yellow"
-        ? "🟡 WA接近新号阈值 (" + c + "/" + WA_SAFE_DAILY_LIMIT + " · 请间隔≥5分钟)"
-        : "🟢 WA安全节奏 (今日 " + c + "/" + WA_SAFE_DAILY_LIMIT + ")";
+        ? "🟡 今日 WhatsApp 已联 " + c + "/" + WA_SAFE_DAILY_LIMIT + " 人（快到新号上限，请间隔≥5分钟）"
+        : "🟢 今日 WhatsApp 已联 " + c + "/" + WA_SAFE_DAILY_LIMIT + " 人（防封号）";
     return { date: st.date, count: c, limit: WA_SAFE_DAILY_LIMIT, level: level, badgeText: badgeText };
   }
 
@@ -466,7 +466,7 @@
     pdfBtn.type = "button";
     pdfBtn.id = "btnOpenPdfQuote";
     pdfBtn.className = "pill good-btn";
-    pdfBtn.textContent = "📄 导出正式 PDF 报价单 / PI";
+    pdfBtn.textContent = "📄 导出正式 PDF 报价单 / PI（形式发票）";
     showRfqBtn.insertAdjacentElement("afterend", pdfBtn);
 
     function refreshPdfLiveTotal() {
@@ -492,7 +492,7 @@
           '<div id="fgPdfQuoteModal" class="fg-modal-backdrop" role="dialog" aria-modal="true" aria-label="正式多语种 PDF 报价单与 PI 生成器" hidden>' +
           '  <div class="fg-modal-dialog">' +
           '    <div class="fg-modal-head">' +
-          '      <h3 style="margin:0;font-size:15.5px;line-height:1.35">📄 正式商业报价单 (Quotation) / 形式发票 (PI) 导出</h3>' +
+          '      <h3 style="margin:0;font-size:15.5px;line-height:1.35">📄 正式英文报价单 / PI（形式发票）导出</h3>' +
           '      <button type="button" class="pill" id="btnClosePdfQuoteModal" style="min-height:30px;padding:3px 12px;font-size:12px">✕ 关闭</button>' +
           "    </div>" +
           '    <div class="form-grid" style="margin-bottom:10px">' +
@@ -669,8 +669,8 @@
     card.style.marginTop = "14px";
     card.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">' +
-      '  <div><h3 style="margin:0">🔧 阀门 / PE管道外贸专业工具（大管套小管 Nesting 装柜 · DN/PN/Class 换算）</h3>' +
-      '  <div style="font-size:12.5px;color:var(--muted);margin-top:2px">专为解决 PE/HDPE 管泡货海运费痛点（套管可省 35%–75% 单米运费）与阀门多国标准快速换算</div></div>' +
+      '  <div><h3 style="margin:0">🔧 阀门 / PE管道外贸专业工具（大管套小管装柜 · DN/PN/Class 换算）</h3>' +
+      '  <div style="font-size:12.5px;color:var(--muted);margin-top:2px">帮客户解决 PE/HDPE 管占空间、海运费贵的问题（套管可省 35%–75% 单米运费），附阀门多国标准速查</div></div>' +
       '  <div class="fg-seg-group">' +
       '    <button type="button" class="fg-seg-btn active" data-vp-tab="nesting">🚰 PE 管套管装柜试算</button>' +
       '    <button type="button" class="fg-seg-btn" data-vp-tab="valve">⚙️ 阀门 DN/Inch/PN 换算</button>' +
@@ -744,7 +744,7 @@
       out.innerHTML =
         '<div class="fg-kpi-strip" style="margin-bottom:10px">' +
         '  <div class="fg-kpi-card"><div class="k">单规格直装总米数</div><div class="v">' + esc(plan.baseMeters) + ' m</div><div class="d">DN' + esc(plan.outer.odMm) + " 共 " + esc(plan.basePipes) + " 根 · " + esc(plan.baseTons) + " 吨</div></div>" +
-        '  <div class="fg-kpi-card"><div class="k">套管(Nesting)后总米数</div><div class="v hi">' + esc(plan.totalMeters) + ' m</div><div class="d">多装 +' + esc(plan.extraMeters) + " 米（共 " + esc(plan.layers.length) + " 层套管）</div></div>" +
+        '  <div class="fg-kpi-card"><div class="k">套管后总米数</div><div class="v hi">' + esc(plan.totalMeters) + ' m</div><div class="d">多装 +' + esc(plan.extraMeters) + " 米（共 " + esc(plan.layers.length) + " 层套管）</div></div>" +
         '  <div class="fg-kpi-card"><div class="k">单米海运费立省约</div><div class="v ok">' + esc(plan.freightSavedPct) + '%</div><div class="d">整柜总重 ' + esc(plan.totalTons) + " T（载重利用率 " + esc(plan.weightUtilPct) + "%）</div></div>" +
         "</div>" +
         '<div class="mini-scroll"><table><thead><tr><th>层级</th><th>PE100 规格</th><th>壁厚 / 内径 (mm)</th><th>米重 (kg/m)</th><th>装柜根数</th><th>装柜米数 (m)</th><th>小计毛重 (吨)</th></tr></thead><tbody>' +

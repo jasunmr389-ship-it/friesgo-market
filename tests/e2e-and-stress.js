@@ -307,7 +307,7 @@ async function fetchJson(url) {
     })()`);
     assert.ok(failInjRes.statusDuringFail.includes("未保存"), "Must show 未保存 on IDB write failure");
     assert.strictEqual(failInjRes.bannerShownDuringFail, true, "Warning banner must unhide on IDB failure");
-    assert.ok(failInjRes.statusAfterRecover.includes("已写入本地库"), "Must show 已写入本地库 after recovery");
+    assert.ok(failInjRes.statusAfterRecover.includes("已保存到本机"), "Must show 已保存到本机 after recovery");
     assert.strictEqual(failInjRes.bannerHiddenAfterRecover, true);
     assert.strictEqual(failInjRes.persistedCount, 4);
     report.results.idbFailureInjection = { pass: true, ...failInjRes };

@@ -2926,13 +2926,13 @@ async function main() {
         cmpW3Md,
         cmpMyTxt,
         cmpMyMd,
-        todosOk: todosTxt.includes("复制微信脱敏卡"),
+        todosOk: todosTxt.includes("复制微信提醒卡"),
         tasksOk: tasksTxt.includes("Facebook") && tasksTxt.includes("Instagram") && tasksTxt.includes("LinkedIn") && tasksTxt.includes("YouTube"),
         signalsOk: signalsTxt.includes("可编辑回复草稿") && signalsTxt.includes("不计触达"),
-        compareOk: compareTxt.includes("facebook") && compareTxt.includes("manual_discovery") && compareTxt.includes("复制周复盘 Markdown"),
+        compareOk: compareTxt.includes("Facebook") && compareTxt.includes("主动人工发现") && compareTxt.includes("复制本周汇总表"),
         compareMultiCurrencyOk: compareTxt.includes("JPY 200 + USD 1.00") && compareTxt.includes("零产出投入"),
-        projectsOk: projectsTxt.includes("主管可见查重提示") && projectsTxt.includes("创建轻量工程"),
-        adminOk: adminTxt.includes("入驻申请审批与分离激活") && adminTxt.includes("核验产品目录与认证维护"),
+        projectsOk: projectsTxt.includes("主管可见查重提示") && projectsTxt.includes("新建工程/采购项目"),
+        adminOk: adminTxt.includes("代理与合作入驻申请审核") && adminTxt.includes("核准产品目录与认证管理"),
       };
     })()`);
     assert.equal(epochCheck.slowRes.staleContext, true, "REV01: Stale in-flight response MUST be discarded on context switch");

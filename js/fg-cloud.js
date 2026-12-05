@@ -659,7 +659,7 @@
         status: 0,
         data: {
           code: "OFFLINE_LOCK_FORBIDDEN",
-          error: "🟡 当前处于离线状态，无法核对团队最新联系记录与防撞单锁，请联网确认后再主动触达客户！",
+          error: "🟡 当前处于断网状态，无法核对同事最新联系记录，请联网确认后再联系客户！",
         },
       });
     }
@@ -674,7 +674,7 @@
           status: 0,
           data: {
             code: "OFFLINE_LOCK_FORBIDDEN",
-            error: "🟡 无法连接云端校验团队联系状态（防撞单锁未成功），请联网后再主动触达！",
+            error: "🟡 无法连接云端核对同事联系状态，请联网后再联系客户！",
           },
         };
       }
@@ -716,7 +716,7 @@
       return {
         ok: false,
         queueFull: true,
-        error: "⚠️ 本地离线待同步队列已满（上限 " + MAX_PENDING_QUEUE + " 条），禁止继续丢弃写入！请先恢复联网并点击「立即补传同步」。",
+        error: "⚠️ 本机待同步记录已满（上限 " + MAX_PENDING_QUEUE + " 条），请先联网点击「立即同步」。",
       };
     }
     q.push(ev);
@@ -827,8 +827,8 @@
             event_id: ev.event_id,
             pendingCount: state.pendingCount,
             message: r.networkError
-              ? "当前离线，已安全暂存为「待同步记录」（尚未写入云端库，恢复联网后按唯一 ID 幂等补传）"
-              : "云端服务暂时异常（HTTP " + r.status + "），记录已安全保留在本地待同步队列，绝不丢失，稍后将自动补传",
+              ? "当前断网，已安全暂存本机（联网后将自动同步，不会重复）"
+              : "云端服务暂时繁忙，记录已安全暂存本机，不会丢失，稍后将自动同步",
           },
         };
       }

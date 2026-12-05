@@ -388,7 +388,7 @@ async function callApi(worker, env, method, apiPath, { token = "", headers = {},
         secActive,
         splitCols,
         rowCount,
-        detail1HasSaudi: detail1.includes("Eng. Khalid Al-Harbi") && detail1.includes("MX验活"),
+        detail1HasSaudi: detail1.includes("Eng. Khalid Al-Harbi") && detail1.includes("邮箱有效（MX）"),
         detail2HasMalaysia: detail2.includes("Maju Piping Sdn Bhd") && detail2.includes("PE100"),
         overflow,
       };
@@ -442,9 +442,9 @@ async function callApi(worker, env, method, apiPath, { token = "", headers = {},
 
       return {
         secActive,
-        hasEvo: evoText.includes("Bandit 词库") && evoText.includes("动态去噪黑名单"),
-        hasRoi: roiText.includes("社媒平台 ROI 对比") || roiText.includes("多渠道"),
-        hasCfg: cfgText.includes("月度 Apify 硬熔断") && cfgText.includes("竞品 / 同行自动监控主页清单"),
+        hasEvo: evoText.includes("搜索关键词") && evoText.includes("自动屏蔽词清单"),
+        hasRoi: roiText.includes("各社媒平台 ROI（投入产出比）对比") || roiText.includes("多渠道"),
+        hasCfg: cfgText.includes("每月自动收集费用上限") && cfgText.includes("关注的同行主页清单"),
         maxOverflow: Math.max(evoOverflow, roiOverflow, cfgOverflow),
       };
     })()`);

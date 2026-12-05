@@ -496,7 +496,7 @@ async function callApi(worker, env, method, urlPath, { headers = {}, body = null
         hasDirectSendBtn,
         modalVisible,
         hasRoiTabBtn: !!roiTabBtn,
-        hasKpiAndRecs: bodyText.includes("社媒平台 ROI 对比") && bodyText.includes("@NoisyRetailClip") && bodyText.includes("procurement@arabvalve.sa"),
+        hasKpiAndRecs: bodyText.includes("各社媒平台 ROI（投入产出比）对比") && bodyText.includes("@NoisyRetailClip") && bodyText.includes("procurement@arabvalve.sa"),
         overflow
       };
     })()`);

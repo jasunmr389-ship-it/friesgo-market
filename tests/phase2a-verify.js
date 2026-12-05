@@ -420,7 +420,7 @@ async function connectCdpTarget(wsUrl) {
     assert.match(crmCadenceCheck.initialNext, /^\d{4}-\d{2}-\d{2}$/, "New CRM lead automatically gets +3d follow-up date");
     assert.equal(crmCadenceCheck.initialLabel, "新建档·待首轮触达");
     assert.equal(crmCadenceCheck.afterStep1.cadenceStep, "followup");
-    assert.ok(crmCadenceCheck.afterStep1.cadenceLabel.includes("Day4"), "Cadence label updated to Day 4 step");
+    assert.ok(crmCadenceCheck.afterStep1.cadenceLabel.includes("第4天") || crmCadenceCheck.afterStep1.cadenceLabel.includes("Day4"), "Cadence label updated to Day 4 step");
     assert.equal(crmCadenceCheck.afterStep1.tlLen, 1, "Timeline entry appended automatically");
     assert.equal(crmCadenceCheck.preselectedEmType, "followup", "Clicking 写信 from CRM auto-preselects Day 4 followup template");
     console.log("[PASS] P2A-5: Default +3d follow-up + 21-day cadence progression + auto-preselect next email verified");

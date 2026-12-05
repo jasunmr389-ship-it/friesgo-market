@@ -356,7 +356,7 @@ async function callApi(worker, env, method, pathname, { token, headers = {}, bod
   // 12. Verify frontend wiring in index.html & fg-intel-ui.js
   const idxHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const intelJs = fs.readFileSync(path.join(ROOT, "js/fg-intel-ui.js"), "utf8");
-  assert(idxHtml.includes('<script src="js/fg-auto-social.js"></script>'));
+  assert(/<script src="js\/fg-auto-social\.js(?:\?v=[^"]+)?"><\/script>/.test(idxHtml));
   assert(intelJs.includes('data-intel-tab="autosocial"'));
   assert(intelJs.includes('sp.get("open") === "autosocial"'));
   console.log("  PASS V4.2-9: Frontend fg-auto-social.js & ?open=autosocial PushPlus deep-link wiring verified");

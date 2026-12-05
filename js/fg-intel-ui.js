@@ -113,11 +113,11 @@
       '    </div>' +
       '    <div id="fgIntelSummaryBar" class="pills" style="margin:8px 0;gap:6px"></div>' +
       '    <div class="pills" id="fgIntelTabs" style="margin:0 0 10px;border-bottom:1px solid var(--line);padding-bottom:8px">' +
-      '      <button type="button" class="pill primary" data-intel-tab="items">📦 全部线索归档</button>' +
-      '      <button type="button" class="pill" data-intel-tab="buyers">🏢 买家与设计院名录</button>' +
-      '      <button type="button" class="pill" data-intel-tab="channels">🌍 各国社媒与找客入口</button>' +
-      '      <button type="button" class="pill" data-intel-tab="autosocial">🔥 社媒询盘池</button>' +
-      '      <button type="button" class="pill" data-intel-tab="roi">📊 渠道复盘</button>' +
+      '      <button type="button" class="pill primary" data-intel-tab="items">📦 全部商机线索</button>' +
+      '      <button type="button" class="pill" data-intel-tab="buyers">🏢 买家与设计院</button>' +
+      '      <button type="button" class="pill" data-intel-tab="channels">🌍 各国找客网站</button>' +
+      '      <button type="button" class="pill" data-intel-tab="autosocial">🔥 社媒询盘</button>' +
+      '      <button type="button" class="pill" data-intel-tab="roi">📊 渠道效果</button>' +
       '    </div>' +
       '    <div id="fgIntelBody" style="overflow-y:auto;flex:1;min-height:260px;padding-right:2px"></div>' +
       '  </div>' +
@@ -163,16 +163,16 @@
     var bar = d.getElementById("fgIntelSummaryBar");
     if (!bar) return;
     if (!state.summary) {
-      bar.innerHTML = '<span class="meta-pill">正在读取云端永久沉淀库统计…</span>';
+      bar.innerHTML = '<span class="meta-pill">正在统计全球线索库…</span>';
       return;
     }
     var s = state.summary;
     bar.innerHTML =
-      '<span class="meta-pill">📦 累计归档商机：<b>' + esc(s.totalItems) + '</b> 条</span>' +
-      '<span class="meta-pill">🏢 累计去重买家/设计院：<b>' + esc(s.totalBuyers) + '</b> 家</span>' +
+      '<span class="meta-pill">📦 累计商机线索：<b>' + esc(s.totalItems) + '</b> 条</span>' +
+      '<span class="meta-pill">🏢 累计买家与设计院：<b>' + esc(s.totalBuyers) + '</b> 家</span>' +
       '<span class="meta-pill">🔥 多次中标实力买家：<b>' + esc(s.repeatBuyers) + '</b> 家</span>' +
-      '<span class="meta-pill">📧 含直连邮箱/电话：<b>' + esc(s.itemsWithContact) + '</b> 条</span>' +
-      '<span class="meta-pill">✅ 已加入团队客户库：<b>' + esc(s.claimedItems) + '</b> 条</span>' +
+      '<span class="meta-pill">📧 有邮箱/电话：<b>' + esc(s.itemsWithContact) + '</b> 条</span>' +
+      '<span class="meta-pill">✅ 已在团队客户库：<b>' + esc(s.claimedItems) + '</b> 条</span>' +
       (s.latestIngestedAt ? (function () {
         var dt = new Date(s.latestIngestedAt);
         var bjt = !isNaN(dt.getTime()) ? new Date(dt.getTime() + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ") + " 北京时间" : String(s.latestIngestedAt).slice(0, 16).replace("T", " ");
@@ -198,7 +198,7 @@
   async function loadSummary() {
     if (!getAuthToken()) {
       var bar = d.getElementById("fgIntelSummaryBar");
-      if (bar) bar.innerHTML = '<span class="meta-pill">🔒 登录后可检索云端永久商机库并加入团队客户库；「国别社媒与本地找客库」免登录可直接查</span>';
+      if (bar) bar.innerHTML = '<span class="meta-pill">🔒 登录后可检索全球线索库并加入团队客户库；「各国找客网站」免登录可直接查</span>';
       return;
     }
     var r = await apiCall("GET", "/api/intel/summary");
@@ -423,7 +423,7 @@
 
   async function renderItemsTab(container) {
     if (!getAuthToken()) {
-      renderAuthGateCard(container, "登录后可按国家、工业品大类、项目阶段、有无邮箱秒级检索全部历史抓取商机，并一键认领进团队公海。");
+      renderAuthGateCard(container, "登录后可按国家、工业品大类、项目阶段、有无邮箱快速筛选全部历史商机，并一键转入团队客户库。");
       return;
     }
 
@@ -525,8 +525,8 @@
               if (waInfo && waInfo.ok) {
                 waHtml =
                   '<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="' + esc(waInfo.waUrl) + '" title="' +
-                  esc("母语直聊 WhatsApp（" + waInfo.langNameCn + " · " + waInfo.formatted + (waInfo.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
-                  '" style="min-height:26px;padding:2px 10px;font-size:12px">💬 母语直聊 WhatsApp</a>';
+                  esc("用当地语发 WhatsApp（" + waInfo.langNameCn + " · " + waInfo.formatted + (waInfo.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
+                  '" style="min-height:26px;padding:2px 10px;font-size:12px">💬 发 WhatsApp（当地语）</a>';
               }
             }
             return (
@@ -642,7 +642,7 @@
         return;
       }
       listEl.innerHTML =
-        '<div style="font-size:12px;color:var(--muted)">共聚合 <b>' + esc(res.data.total) + "</b> 家去重买家/设计院</div>" +
+        '<div style="font-size:12px;color:var(--muted)">共整理出 <b>' + esc(res.data.total) + "</b> 家买家与设计院</div>" +
         rows
           .map(function (b) {
             var repeatBadge =
@@ -665,8 +665,8 @@
               if (bWa && bWa.ok) {
                 buyerWaHtml =
                   '<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="' + esc(bWa.waUrl) + '" title="' +
-                  esc("母语直聊 WhatsApp（" + bWa.langNameCn + " · " + bWa.formatted + (bWa.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
-                  '" style="min-height:26px;padding:2px 10px;font-size:12px">💬 母语直聊 WhatsApp</a>';
+                  esc("用当地语发 WhatsApp（" + bWa.langNameCn + " · " + bWa.formatted + (bWa.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
+                  '" style="min-height:26px;padding:2px 10px;font-size:12px">💬 发 WhatsApp（当地语）</a>';
               }
             }
             return (
@@ -687,7 +687,7 @@
               '  <div class="pills" style="gap:6px">' +
               claimBtn +
               buyerWaHtml +
-              '    <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + liQ + '" style="min-height:26px;padding:2px 10px;font-size:12px">👔 挖采购/总工 LinkedIn</a>' +
+              '    <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + liQ + '" style="min-height:26px;padding:2px 10px;font-size:12px">👔 去 LinkedIn 找采购负责人</a>' +
               "  </div>" +
               "</div>"
             );
@@ -750,7 +750,7 @@
       btn.type = "button";
       btn.id = "btnOpenIntelWarehouse";
       btn.className = "pill";
-      btn.textContent = "🗄️ 商机沉淀总库 & 国别渠道";
+      btn.textContent = "🗄️ 打开全球线索库";
       btn.addEventListener("click", function () {
         openIntelWarehouse("items");
       });
@@ -760,7 +760,7 @@
       asBtn.type = "button";
       asBtn.id = "btnOpenAutoSocialPool";
       asBtn.className = "pill";
-      asBtn.textContent = "🔥 社媒全自动热盘";
+      asBtn.textContent = "🔥 看社媒询盘";
       asBtn.addEventListener("click", function () {
         if (typeof w.navigateTo === "function") {
           w.navigateTo("social-inbox-page");
@@ -778,7 +778,7 @@
       cBtn.id = "btnOpenCountryChannels";
       cBtn.className = "pill";
       cBtn.style.cssText = "min-height:28px;padding:2px 10px;font-size:12px";
-      cBtn.textContent = "🌍 国别社媒与官方找客库";
+      cBtn.textContent = "🌍 查各国找客网站";
       cBtn.addEventListener("click", function () {
         openIntelWarehouse("channels", "");
       });

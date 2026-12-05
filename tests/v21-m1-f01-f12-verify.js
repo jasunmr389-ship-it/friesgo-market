@@ -155,7 +155,7 @@ async function connectCdpTarget(wsUrl) {
       // Now check manual review -> allowed
       document.getElementById("fbManualCheckOk").checked = true;
       document.getElementById("btnFbCopyCard").click();
-      const allowedAfterCheck = window._lastFeedbackCardText.includes("【FriesGo 工作台改进反馈】");
+      const allowedAfterCheck = window._lastFeedbackCardText.includes("【FriesGo 使用反馈】");
       document.getElementById("btnCloseFeedback").click();
       return { modalText, preview, warnVisible, warnTxt, checkVisible, blockedCopy, blockedSaveCnt, allowedAfterCheck };
     })()`);

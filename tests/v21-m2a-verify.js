@@ -364,7 +364,7 @@ async function launchChrome() {
       return { dryTxt, commitTxt, localCountPreserved: (localAfter.activeLeads || []).length };
     })()`);
     assert.ok(migCheck.dryTxt.includes("将新建 1 家"));
-    assert.ok(migCheck.commitTxt.includes("新建主档 1 家"));
+    assert.ok(migCheck.commitTxt.includes("新建客户 1 家"));
     assert.ok(migCheck.localCountPreserved >= 1, "Migration MUST NOT wipe local IndexedDB");
     console.log("PASS 6: 6-step lossless IndexedDB -> Cloud migration wizard verified (local DB preserved)");
 

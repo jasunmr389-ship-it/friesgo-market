@@ -604,7 +604,7 @@ async function launchChrome() {
     assert.equal(loopRes.qcVal, "cloud:" + d01d02.cid2);
     assert.equal(loopRes.pcVal, "cloud:" + d01d02.cid2);
     assert.ok(loopRes.noteSaved.includes("已核实高压闸阀采购需求"), "Prior sales note must be preserved after DD sync");
-    assert.ok(loopRes.noteSaved.includes("[背调 "), "DD summary must be appended to cloud note");
+    assert.ok(loopRes.noteSaved.includes("[背景核查 "), "DD summary must be appended to cloud note");
     assert.equal(loopRes.complianceStatus, "approved", "D09/S01: DD save must update cloud compliance_status to approved");
     assert.ok(loopRes.contactsCount >= 1, "S05: Added contact must persist to D1");
     assert.ok(loopRes.quotesCount >= 1, "D09/S01: Saved quote must persist to cloud D1 quote_records");

@@ -367,7 +367,7 @@ print("PY_V6_GATES_OK")
   const cronToml = fs.readFileSync(path.join(ROOT, "workers/friesgo-cron-dispatcher/wrangler.example.toml"), "utf8");
   assert.ok(Buffer.byteLength(indexHtml, "utf8") < 320 * 1024, "index.html must stay < 320 KB");
   assert.ok(!/href=["']mailto:/i.test(indexHtml), "index.html must contain zero mailto: hrefs");
-  assert.ok(swJs.includes("friesgo-shell-v6.") && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6.x modules");
+  assert.ok(/friesgo-shell-v(?:6|7)\./.test(swJs) && swJs.includes("fg-playbooks-v6.js"), "sw.js must precache V6+/V7 modules");
   assert.ok(swJs.includes("isLiveData") && swJs.includes("Network-First"), "sw.js must use Network-First for /data/* live feeds");
   assert.ok(fgAutoSocialJs.includes("telegram") && fgAutoSocialJs.includes("linkedin"), "fg-auto-social.js must expose Telegram & LinkedIn filters");
   assert.ok(fgV6HubJs.includes("social_telegram") && fgV6HubJs.includes("social_linkedin") && fgV6HubJs.includes("social_kept_hot_inbox"), "fg-v6-crm-hub.js must expose Telegram/LinkedIn filters & hot-inbox feedback");

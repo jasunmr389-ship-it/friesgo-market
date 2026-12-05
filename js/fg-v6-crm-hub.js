@@ -47,14 +47,14 @@
       + '  <div class="pills fg-pill-scroll-row" id="v6CloudBucketPills" style="margin:0;gap:5px;flex:1 1 320px;max-width:100%">'
       + '    <button type="button" class="pill" data-v6-bucket="" aria-pressed="true" style="min-height:28px;padding:2px 9px;font-size:12px">🌐 全部 <span id="v6CntTotal"></span></button>'
       + '    <button type="button" class="pill" data-v6-bucket="raw" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">📥 待筛选 <span id="v6CntRaw"></span></button>'
-      + '    <button type="button" class="pill" data-v6-bucket="pool" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🌊 团队公海 <span id="v6CntPool"></span></button>'
+      + '    <button type="button" class="pill" data-v6-bucket="pool" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🌊 待分配客户 <span id="v6CntPool"></span></button>'
       + '    <button type="button" class="pill" data-v6-bucket="mine" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🎯 跟进中 <span id="v6CntActive"></span></button>'
-      + '    <button type="button" class="pill" data-v6-bucket="plan_b" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">📌 Plan B <span id="v6CntPlanB"></span></button>'
+      + '    <button type="button" class="pill" data-v6-bucket="plan_b" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">📌 后续备选 <span id="v6CntPlanB"></span></button>'
       + '    <button type="button" class="pill" data-v6-bucket="peer" aria-pressed="false" style="min-height:28px;padding:2px 9px;font-size:12px">🚫 同行 <span id="v6CntPeer"></span></button>'
       + '  </div>'
       + '  <div class="pills" style="margin:0;gap:5px;flex:0 0 auto">'
-      + '    <button type="button" class="pill" id="btnV6SyncSources" style="min-height:28px;padding:2px 9px;font-size:11.5px;border-color:color-mix(in srgb,var(--orange) 40%,var(--line));color:var(--high)">⚡ 汇入线索</button>'
-      + '    <button type="button" class="pill" id="btnV6CloudViewToggle" style="min-height:28px;padding:2px 9px;font-size:11.5px">📊 漏斗</button>'
+      + '    <button type="button" class="pill" id="btnV6SyncSources" style="min-height:28px;padding:2px 9px;font-size:11.5px;border-color:color-mix(in srgb,var(--orange) 40%,var(--line));color:var(--high)">⚡ 同步最新线索</button>'
+      + '    <button type="button" class="pill" id="btnV6CloudViewToggle" style="min-height:28px;padding:2px 9px;font-size:11.5px">📊 进度看板</button>'
       + '  </div>'
       + '</div>'
       + '<div id="v6SyncSummaryMsg" hidden class="src-ok" style="font-size:11.5px;margin-top:6px"></div>'
@@ -75,13 +75,13 @@
     var resetAdvBtn = document.getElementById("btnPoolResetAdvFilters");
     var advHtml =
       '<select id="v6CloudTierFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">'
-      + '  <option value="all">全部级别 (S/A/B/C)</option><option value="S">🔴 S级 (热线索/中标带号)</option><option value="A">🟠 A级 (高意向/可联系)</option><option value="B">🟡 B级 (常规待验证)</option><option value="C">⚪ C级 (低优先)</option>'
+      + '  <option value="all">全部级别 (S/A/B/C)</option><option value="S">🔴 S级（中标且带联系方式）</option><option value="A">🟠 A级（高意向可联系）</option><option value="B">🟡 B级（常规待核实）</option><option value="C">⚪ C级（低优先）</option>'
       + '</select>'
       + '<select id="v6CloudSourceFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">'
-      + '  <option value="all">全部来源渠道</option><option value="intel_buyer">🏛️ 全球线索库买家</option><option value="social_youtube">▶️ YouTube 社媒</option><option value="social_tiktok">🎵 TikTok 社媒</option><option value="social_facebook">📘 Facebook 社媒</option><option value="social_instagram">📸 Instagram 社媒</option><option value="social_reddit">💬 Reddit 社区</option><option value="social_telegram">✈️ Telegram 采购</option><option value="social_linkedin">👔 LinkedIn 动态</option><option value="manual">✍️ 手工建档</option><option value="osm">🗺️ OSM 核实转入</option>'
+      + '  <option value="all">全部来源渠道</option><option value="intel_buyer">🏛️ 全球线索库买家</option><option value="social_youtube">▶️ YouTube</option><option value="social_tiktok">🎵 TikTok</option><option value="social_facebook">📘 Facebook</option><option value="social_instagram">📸 Instagram</option><option value="social_reddit">💬 Reddit</option><option value="social_telegram">✈️ Telegram</option><option value="social_linkedin">👔 LinkedIn</option><option value="manual">✍️ 手动录入</option><option value="osm">🗺️ 免费地图转入</option>'
       + '</select>'
       + '<select id="v6CloudBuyerTypeFilter" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;max-width:100%;min-width:0">'
-      + '  <option value="all">全部客户类型</option><option value="epc_contractor">🏗️ EPC总包商</option><option value="mep_subcontractor">🔧 机电/管道分包商</option><option value="utility_owner">🏛️ 市政水务/能源业主</option><option value="distributor_importer">📦 工程分销商/进口商</option><option value="industrial_end_user">🏭 工业终端工厂</option>'
+      + '  <option value="all">全部客户类型</option><option value="epc_contractor">🏗️ EPC（工程总包）</option><option value="mep_subcontractor">🔧 机电/管道分包商</option><option value="utility_owner">🏛️ 市政水务/能源业主</option><option value="distributor_importer">📦 工程分销商/进口商</option><option value="industrial_end_user">🏭 工业终端工厂</option>'
       + '</select>';
     if (advWrap) {
       var tmpAdv = document.createElement("div");
@@ -172,7 +172,7 @@
     if (viewBtn) {
       viewBtn.addEventListener("click", function () {
         global._fgV6CloudFilter.viewMode = global._fgV6CloudFilter.viewMode === "funnel" ? "list" : "funnel";
-        viewBtn.textContent = global._fgV6CloudFilter.viewMode === "funnel" ? "📋 列表" : "📊 漏斗";
+        viewBtn.textContent = global._fgV6CloudFilter.viewMode === "funnel" ? "📋 列表" : "📊 进度看板";
         if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(false);
       });
     }
@@ -197,7 +197,7 @@
         try {
           while (hasMore && loops < 20) {
             loops++;
-            syncBtn.textContent = loops === 1 ? "⏳ 正在去重汇入…" : ("⏳ 正在汇入第 " + loops + " 批…");
+            syncBtn.textContent = loops === 1 ? "⏳ 正在同步去重…" : ("⏳ 正在同步第 " + loops + " 批…");
             var r = await global.FG_CLOUD.syncUnifiedSources({
               include_intel: true,
               include_social: true,
@@ -206,9 +206,9 @@
               social_cursor: socialCursor,
             });
             if (!r.ok) {
-              toast("❌ 汇入失败：" + ((r.data && r.data.error) || ("HTTP " + r.status)));
+              toast("❌ 同步失败：" + ((r.data && r.data.error) || ("网络错误 " + r.status)));
               syncBtn.disabled = false;
-              syncBtn.textContent = "⚡ 汇入线索";
+              syncBtn.textContent = "⚡ 同步最新线索";
               return;
             }
             var s = (r.data && r.data.synced) || {};
@@ -223,8 +223,8 @@
             socialCursor = s.next_social_cursor || socialCursor;
           }
           syncBtn.disabled = false;
-          syncBtn.textContent = "⚡ 汇入线索";
-          var msg = "✅ 汇入完成：商机买家 +" + totIntelIns + "（跳过重复 " + totIntelSkip + "）｜社媒线索 +" + totSocIns + "（跳过 " + totSocSkip + (totSocHot ? "，留热盘待私信 " + totSocHot : "") + "）｜当前统一大池共 " + totalNow + " 家！";
+          syncBtn.textContent = "⚡ 同步最新线索";
+          var msg = "✅ 同步完成：全球线索库 +" + totIntelIns + "（跳过重复 " + totIntelSkip + "）｜社媒询盘 +" + totSocIns + "（跳过 " + totSocSkip + (totSocHot ? "，留在社媒询盘待私信 " + totSocHot : "") + "）｜当前团队客户库共 " + totalNow + " 家！";
           toast(msg);
           var sm = document.getElementById("v6SyncSummaryMsg");
           if (sm) {
@@ -234,8 +234,8 @@
           if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
         } catch (err) {
           syncBtn.disabled = false;
-          syncBtn.textContent = "⚡ 汇入线索";
-          toast("❌ 汇入异常：" + ((err && err.message) || "网络错误"));
+          syncBtn.textContent = "⚡ 同步最新线索";
+          toast("❌ 同步异常：" + ((err && err.message) || "网络错误"));
         }
       });
     }
@@ -263,7 +263,7 @@
       if (staleCnt > 0 || (global._fgV6CloudFilter && global._fgV6CloudFilter.stale_only)) {
         staleBanner.hidden = false;
         staleBanner.style.display = "flex";
-        staleText.textContent = "⏰ 27天未跟进提醒：当前有 " + staleCnt + " 家跟进中客户已超过 27 天无新联系记录（仅提醒，暂不自动回收公海）";
+        staleText.textContent = "⏰ 27天未跟进提醒：当前有 " + staleCnt + " 家跟进中客户已超过 27 天无新联系记录（仅提醒，暂不自动退回待分配）";
         if (staleBtn) {
           staleBtn.textContent = (global._fgV6CloudFilter && global._fgV6CloudFilter.stale_only) ? "↩️ 返回全部客户" : ("查看这 " + staleCnt + " 家");
         }
@@ -285,20 +285,20 @@
     drawer.style.cssText = "margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)";
     drawer.innerHTML =
       '<summary style="padding:10px 14px;font-weight:800;font-size:13.5px;color:var(--brown);cursor:pointer">'
-      + '🛡️ V6.0 买家入库 5 道门控质检仪（物理级别一票否决 · 3类同行鉴别 · 域名+手机后9位去重 · 涉俄/白俄合规）'
+      + '🛡️ 新客户入库前快速筛查（防零售散户 · 辨别同行 · 自动查重 · 查制裁合规）'
       + '</summary>'
       + '<div style="padding:12px 14px;border-top:1px dashed var(--line)">'
-      + '  <div class="flag-note" style="margin:0 0 10px">支持全部 <b>9 大产品线</b>（自动读取顶部所选产品画像）。贴入任意候选客户信息，30 秒完成入库前 5 道门控核验，防止民用五金店、纯同行和重复号污染公海库。</div>'
+      + '  <div class="flag-note" style="margin:0 0 10px">支持全部 <b>9 大产品线</b>（自动按顶部「主推产品」判断）。贴入候选客户信息，30 秒完成入库前 5 项筛查，避免把民用五金店、纯同行或重复号码录进团队客户库。</div>'
       + '  <div class="form-grid-4" style="gap:8px;margin-bottom:8px">'
       + '    <input id="v6QcCompany" type="text" placeholder="候选公司名（如 Too KazTeploMontazh）" style="min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
       + '    <input id="v6QcCountry" type="text" placeholder="国家英文（如 Kazakhstan / Belarus / UAE）" style="min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <input id="v6QcWebEmail" type="text" placeholder="官网 URL 或 公开邮箱" style="min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <input id="v6QcPhone" type="text" placeholder="公开手机号 / WhatsApp（自动取后9位去重）" style="min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '    <input id="v6QcWebEmail" type="text" placeholder="官网网址 或 公开邮箱" style="min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '    <input id="v6QcPhone" type="text" placeholder="公开手机号 / WhatsApp（自动取后9位查重）" style="min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
       + '  </div>'
-      + '  <textarea id="v6QcDesc" rows="2" placeholder="贴入官网主营业务、IG/2GIS 简介或项目描述（例如：Производство БТП и ИТП, Danfoss MSV-F2 DN100 PN16...）" style="width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;resize:vertical"></textarea>'
+      + '  <textarea id="v6QcDesc" rows="2" placeholder="贴入官网主营业务、Instagram/2GIS 简介或项目描述（例如：Производство БТП и ИТП, Danfoss MSV-F2 DN100 PN16...）" style="width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;resize:vertical"></textarea>'
       + '  <div class="pills" style="margin-top:8px;gap:6px">'
-      + '    <button type="button" class="pill primary" id="btnV6RunQc" style="min-height:30px;padding:3px 12px;font-size:12.5px">🔍 执行 5 道门控质检</button>'
-      + '    <button type="button" class="pill good-btn" id="btnV6QcSaveLead" style="min-height:30px;padding:3px 12px;font-size:12.5px" disabled>✅ 质检通过并建档入池</button>'
+      + '    <button type="button" class="pill primary" id="btnV6RunQc" style="min-height:30px;padding:3px 12px;font-size:12.5px">🔍 开始 5 项筛查</button>'
+      + '    <button type="button" class="pill good-btn" id="btnV6QcSaveLead" style="min-height:30px;padding:3px 12px;font-size:12.5px" disabled>✅ 筛查通过，存入客户库</button>'
       + '  </div>'
       + '  <div id="v6QcResultBox" style="margin-top:10px"></div>'
       + '</div>';
@@ -345,14 +345,14 @@
 
         outBox.innerHTML =
           '<div class="v2-guard-bar ' + (hardBlocked ? "lv-red" : "lv-green") + '" style="margin-bottom:8px">'
-          + '<b>' + (hardBlocked ? "⛔ 门控未通过（建议拦截，不要污染公海）" : "✅ 5 道门控核验通过（可入库开发）") + '</b> · 当前产品画像：' + esc(pbApi.getPlaybook(profKey).shortLabel)
+          + '<b>' + (hardBlocked ? "⛔ 筛查未通过（建议跳过，不要录入团队客户库）" : "✅ 5 项筛查通过（可录入开发）") + '</b> · 当前主推产品：' + esc(pbApi.getPlaybook(profKey).shortLabel)
           + '</div>'
           + '<div style="display:grid;gap:6px;font-size:12.5px">'
-          + '  <div class="fb-log-item"><b>门控 1 · 物理级别筛查：</b><span class="' + (clsMap[g1.color] || "") + '">' + esc(g1.label) + '</span> — ' + esc(g1.summary) + '</div>'
-          + '  <div class="fb-log-item"><b>门控 2 · 3类同行鉴别：</b>' + esc(g2.label) + ' — ' + esc(g2.reason) + '</div>'
-          + '  <div class="fb-log-item"><b>门控 3 · 制裁与涉俄/白俄合规：</b>' + esc(g3.label) + ' — ' + esc(g3.guidance) + '</div>'
-          + '  <div class="fb-log-item"><b>门控 4 · 域名+手机号后9位程序化去重：</b>' + (g4 && g4.duplicate ? ('<span class="mx-bad">⛔ ' + esc(g4.reason) + '</span>') : ('<span class="mx-ok">✅ 零重复通过</span>' + (g4 && g4.phoneLast9 ? ('（后9位 …' + esc(g4.phoneLast9) + '）') : ''))) + '</div>'
-          + '  <div class="fb-log-item"><b>门控 5 · 邮箱与官网真实性：</b>' + (email ? (g5EmailOk ? '✅ 邮箱格式有效，发送前请确认来自官网/名片实证而非猜测' : '⚠️ 公共免费邮箱或缺少官网核验，建议优先用 WhatsApp / 官网实证') : '⚪ 未填邮箱（如走 WhatsApp/Telegram 直连则无需编造邮箱）') + '</div>'
+          + '  <div class="fb-log-item"><b>① 客户规模与行业判断：</b><span class="' + (clsMap[g1.color] || "") + '">' + esc(g1.label) + '</span> — ' + esc(g1.summary) + '</div>'
+          + '  <div class="fb-log-item"><b>② 是否为同行：</b>' + esc(g2.label) + ' — ' + esc(g2.reason) + '</div>'
+          + '  <div class="fb-log-item"><b>③ 制裁与转口合规检查：</b>' + esc(g3.label) + ' — ' + esc(g3.guidance) + '</div>'
+          + '  <div class="fb-log-item"><b>④ 官网与手机号后 9 位查重：</b>' + (g4 && g4.duplicate ? ('<span class="mx-bad">⛔ ' + esc(g4.reason) + '</span>') : ('<span class="mx-ok">✅ 无重复记录</span>' + (g4 && g4.phoneLast9 ? ('（后9位 …' + esc(g4.phoneLast9) + '）') : ''))) + '</div>'
+          + '  <div class="fb-log-item"><b>⑤ 邮箱与官网核实：</b>' + (email ? (g5EmailOk ? '✅ 邮箱格式有效，发信前请确认来自官网或名片而非猜测' : '⚠️ 免费邮箱或缺少官网核实，建议优先联系 WhatsApp 或查看官网') : '⚪ 未填邮箱（若直接用 WhatsApp/Telegram 联系可不填）') + '</div>'
           + '</div>';
 
         lastQcPayload = hardBlocked ? null : {
@@ -381,7 +381,7 @@
           global.FG_CLOUD.createCompany(Object.assign({ source_type: "manual", source_channel: "qc_gate", pool_stage: "verified_pool" }, lastQcPayload)).then(function (r) {
             btnSave.disabled = false;
             if (!r.ok) { toast("❌ 云端建档失败：" + ((r.data && r.data.error) || ("HTTP " + r.status))); return; }
-            toast("✅ 已通过 5 道门控并写入团队云端统一公海！");
+            toast("✅ 筛查通过，已存入团队客户库！");
             lastQcPayload = null;
             btnSave.disabled = true;
             if (global._fgV6CloudBridge) global._fgV6CloudBridge.reload(true);
@@ -395,9 +395,9 @@
             phone: lastQcPayload.phone,
             product: lastQcPayload.product_summary,
             note: lastQcPayload.note,
-            source: "V6质检建档",
+            source: "入库筛查录入",
           });
-          toast("✅ 已通过 5 道门控并写入本地客户库！");
+          toast("✅ 筛查通过，已存入本机客户库！");
           lastQcPayload = null;
           btnSave.disabled = true;
         }
@@ -423,10 +423,10 @@
       + '  <button type="button" class="pill" data-lb="contacted" aria-pressed="false" style="min-height:26px;padding:2px 8px;font-size:11.5px">已联系</button>'
       + '  <button type="button" class="pill" data-lb="interested" aria-pressed="false" style="min-height:26px;padding:2px 8px;font-size:11.5px">🔥有意向/推进中</button>'
       + '  <button type="button" class="pill" data-lb="quoted" aria-pressed="false" style="min-height:26px;padding:2px 8px;font-size:11.5px">已报价/成交</button>'
-      + '  <button type="button" class="pill" data-lb="plan_b" aria-pressed="false" style="min-height:26px;padding:2px 8px;font-size:11.5px">📌Plan B</button>'
-      + '  <button type="button" class="pill" data-lb="peer" aria-pressed="false" style="min-height:26px;padding:2px 8px;font-size:11.5px">🚫同行过滤</button>'
+      + '  <button type="button" class="pill" data-lb="plan_b" aria-pressed="false" style="min-height:26px;padding:2px 8px;font-size:11.5px">📌 后续备选</button>'
+      + '  <button type="button" class="pill" data-lb="peer" aria-pressed="false" style="min-height:26px;padding:2px 8px;font-size:11.5px">🚫 同行</button>'
       + '</div>'
-      + '<button type="button" class="pill" id="btnV6LocalFunnelToggle" style="min-height:26px;padding:2px 9px;font-size:11.5px">📊 切到漏斗看板</button>';
+      + '<button type="button" class="pill" id="btnV6LocalFunnelToggle" style="min-height:26px;padding:2px 9px;font-size:11.5px">📊 切到进度看板</button>';
 
     splitWrap.parentNode.insertBefore(bar, splitWrap);
 
@@ -448,7 +448,7 @@
     if (togBtn) {
       togBtn.addEventListener("click", function () {
         localViewMode = localViewMode === "funnel" ? "table" : "funnel";
-        togBtn.textContent = localViewMode === "funnel" ? "📋 切回客户表格" : "📊 切到漏斗看板";
+        togBtn.textContent = localViewMode === "funnel" ? "📋 切回客户表格" : "📊 切到进度看板";
         applyLocalEnhancements(typeof global._fgV6GetLocalLeads === "function" ? global._fgV6GetLocalLeads() : []);
       });
     }
@@ -482,7 +482,7 @@
         { k: "contacted", title: "📤 已联系/已建联", items: [] },
         { k: "interested", title: "🔥 有意向/推进中", items: [] },
         { k: "quoted", title: "📄 已报价/成交", items: [] },
-        { k: "plan_b", title: "📌 Plan B / 同行", items: [] },
+        { k: "plan_b", title: "📌 后续备选 / 同行", items: [] },
       ];
       list.slice(0, 300).forEach(function (l) {
         if (matchLocalBucket(l, "peer") || matchLocalBucket(l, "plan_b")) cols[4].items.push(l);
@@ -502,7 +502,7 @@
                   + '<div class="pills" style="margin-top:5px;gap:4px">'
                   + '<button type="button" class="pill good-btn" data-ltri-id="' + esc(l.id) + '" data-ltri-act="interested" style="min-height:22px;padding:1px 6px;font-size:11px">有意向</button>'
                   + '<button type="button" class="pill" data-ltri-id="' + esc(l.id) + '" data-ltri-act="quoted" style="min-height:22px;padding:1px 6px;font-size:11px">已报价</button>'
-                  + '<button type="button" class="pill" data-ltri-id="' + esc(l.id) + '" data-ltri-act="plan_b" style="min-height:22px;padding:1px 6px;font-size:11px">Plan B</button>'
+                  + '<button type="button" class="pill" data-ltri-id="' + esc(l.id) + '" data-ltri-act="plan_b" style="min-height:22px;padding:1px 6px;font-size:11px">后续备选</button>'
                   + '</div></div>';
               }).join("") + '</div>'
             : '<div class="src-ok" style="text-align:center;padding:12px">暂无</div>')
@@ -542,7 +542,7 @@
         + '<button type="button" class="pill good-btn" data-ltri-id="' + esc(lid) + '" data-ltri-act="interested" style="min-height:22px;padding:0 6px;font-size:10.5px">有意向</button>'
         + '<button type="button" class="pill" data-ltri-id="' + esc(lid) + '" data-ltri-act="in_progress" style="min-height:22px;padding:0 6px;font-size:10.5px">推进中</button>'
         + '<button type="button" class="pill" data-ltri-id="' + esc(lid) + '" data-ltri-act="no_intent" style="min-height:22px;padding:0 6px;font-size:10.5px">无意向</button>'
-        + '<button type="button" class="pill" data-ltri-id="' + esc(lid) + '" data-ltri-act="plan_b" style="min-height:22px;padding:0 6px;font-size:10.5px">Plan B</button>'
+        + '<button type="button" class="pill" data-ltri-id="' + esc(lid) + '" data-ltri-act="plan_b" style="min-height:22px;padding:0 6px;font-size:10.5px">90天后再跟</button>'
         + '<button type="button" class="pill danger" data-ltri-id="' + esc(lid) + '" data-ltri-act="direct_peer" style="min-height:22px;padding:0 6px;font-size:10.5px">同行</button>';
       strip.addEventListener("click", function (ev) {
         var btn = ev.target.closest("[data-ltri-id]");

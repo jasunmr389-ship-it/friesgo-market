@@ -160,7 +160,7 @@
   var PRODUCT_PLAYBOOKS = {
     all: {
       key: "all",
-      label: "🌐 全品类通用工业获客引擎（反推下游 + 生态宿主）",
+      label: "🌐 全品类通用工业获客方向（下游买家 + 配套设备厂商）",
       shortLabel: "全品类通用",
       logisticsMode: "weight",
       logisticsNote: "按产品密度自动区分重货（按吨/20GP）与泡货（按 CBM/40HQ）核算落地价",
@@ -188,7 +188,7 @@
       factoryFactsNote: "请在【个人名片与工厂档案】填入当前推广品类的实证认证、交期与案例，严禁编造未经核实的工厂参数。",
       outreachAngles: {
         track1: {
-          title: "轨道一 · 直连采购 / 老板（IM 短打：30秒破冰不推销）",
+          title: "轨道一 · 直连采购 / 老板（WhatsApp 短消息：30秒打招呼不推销）",
           focus: "直接针对目标公司主营项目或成套设备切入，强调短交期与 BOM 降本，不附大文件、不首轮报价",
         },
         track2: {
@@ -209,7 +209,7 @@
       logisticsMode: "weight",
       logisticsNote: "铸铁/球铁重型法兰阀门属重货（按吨/木箱包装核算海运或中欧班列/霍尔果斯汽运 DAP）",
       hostFactories: [
-        "T0 生态宿主：工业板式换热器厂 (ПТО) & 工业泵站成套厂（自产主设备但不造平衡阀，零竞争冲突）",
+        "重点配套厂商：工业板式换热器厂 (ПТО) & 工业泵站成套厂（自产主设备但不造平衡阀，零竞争冲突）",
         "T0 组装厂：БТП / ИТП 撬装热力站厂 & 兆瓦级撬装锅炉房厂 (БМК)（每台撬块必配整套法兰平衡阀）",
         "T0 区域供冷：中东 ETS 能源转换站 / 冷冻水管网 MEP 总包（主干管 DN200–700 + 冷水机旁通保护）",
       ],
@@ -589,24 +589,24 @@
     var pb = getPlaybook(profileKey);
     var hay = String(text || "");
     if (!hay.trim()) {
-      return { grade: "unverified", label: "⚪ 待核实物理级别", color: "muted", summary: pb.physicalGate.brandLitmus };
+      return { grade: "unverified", label: "⚪ 待核实客户规模", color: "muted", summary: pb.physicalGate.brandLitmus };
     }
     var hasAccept = pb.physicalGate.acceptRe.test(hay);
     var hasReject = pb.physicalGate.rejectRe.test(hay);
     if (hasReject && !hasAccept) {
       return {
         grade: "retail_reject",
-        label: "❌ 物理级别一票否决（疑似民用/零售）",
+        label: "❌ 疑似民用零售散户（建议剔除）",
         color: "danger",
-        summary: "命中民用/零售淘汰词且未见工业承压/工程规格，建议直接剔除以免浪费精力。",
+        summary: "命中民用/零售词且未见工业承压或工程规格，建议直接跳过，避免浪费精力。",
       };
     }
     if (hasAccept) {
       return {
         grade: "industrial",
-        label: "✅ 工业/工程级真买家",
+        label: "✅ 工业/工程真实买家",
         color: "good",
-        summary: "命中工业规格/工程场景关键词，符合 " + pb.shortLabel + " 目标买家物理门槛。",
+        summary: "命中工业规格或工程场景关键词，符合 " + pb.shortLabel + " 目标买家门槛。",
       };
     }
     return {
@@ -626,17 +626,17 @@
     if (pb.peerRules.directPeerRe.test(hay)) {
       return {
         peerClass: "direct_peer",
-        label: "🚫 直接同行（剔除并喂负样本）",
+        label: "🚫 直接同行（建议跳过）",
         badgeColor: "danger",
-        reason: "命中同品类源头制造商/出口同行特征，禁止开发并可一键反哺负向规则",
+        reason: "命中同品类制造厂或出口同行特征，避免误开发",
       };
     }
     if (pb.peerRules.partnerRe.test(hay)) {
       return {
         peerClass: "buyer",
-        label: "🏆 生态宿主 / 工程真买家",
+        label: "🏆 下游成套厂 / 工程真实买家",
         badgeColor: "good",
-        reason: "命中下游成套厂、施工总包或大宗进口商画像，零竞争冲突",
+        reason: "命中下游成套厂、施工总包或大宗进口商特征，无竞争冲突",
       };
     }
     if (pb.peerRules.suspectRe.test(hay)) {
@@ -682,7 +682,7 @@
       level: "clear",
       russiaReexportRisk: "clear",
       label: "🟢 常规合规放行",
-      guidance: "常规贸易国别，出正式报价前仍按流程完成企业背调与收款银行核验。",
+      guidance: "常规贸易国家，出正式报价前仍按流程完成公司背景核查与收款银行核验。",
     };
   }
 
@@ -854,7 +854,7 @@
       global.open(url, "_blank", "noopener,noreferrer");
     }
     if (typeof global.toast === "function") {
-      global.toast("🌐 已复制内容并打开 " + getWebmailProviderLabel(provider) + "（禁用 mailto，正文已自动去 Telegram）");
+      global.toast("🌐 已复制邮件内容并打开 " + getWebmailProviderLabel(provider) + "（已自动移除 Telegram）");
     }
     return url;
   }
@@ -1017,16 +1017,16 @@
     var peerRate = total ? Number(((peerCount / total) * 100).toFixed(1)) : 0;
     var diagnostics = [];
     if (peerRate > 5) {
-      diagnostics.push("🟡 同行率 " + peerRate + "% 超过 5% 警戒线：请立即启用【物理级别一票否决】并用竞品工程型号反搜，减少泛词抓到五金/同行！");
+      diagnostics.push("🟡 同行比例 " + peerRate + "% 超过 5% 提醒线：建议启用入库前筛查，并用同行工程型号精准反查，减少抓到五金零售或同行！");
     }
     if (contacted >= 10 && replyRate < 10) {
-      diagnostics.push("🟡 有效回复率偏低（" + replyRate + "%）：建议停用群发式推销信，改用【轨道二·零推销痛点提问】或【轨道三·一句话快筛】，并确保首轮不报价、不附大 PDF。");
+      diagnostics.push("🟡 有效回复率偏低（" + replyRate + "%）：建议停用群发式推销信，改用「场景2 · 纯技术问题开场」或「场景3 · 一句话快速确认」，首轮不乱报价。");
     }
     if (qualified >= 3 && quoted === 0) {
-      diagnostics.push("💡 已有 " + qualified + " 家有效询盘尚未转报价：请用【24h BOQ 对照表 + 落地价红线校验】加速首次报价输出。");
+      diagnostics.push("💡 已有 " + qualified + " 家有效询盘尚未转报价：请用「型号对照表 + 当地落地价对比」加速出第一版报价。");
     }
     if (!diagnostics.length) {
-      diagnostics.push("✅ 当前漏斗健康：持续坚持【先查生态宿主/中标72h总包 → 5道门控质检 → 3轨道建联 → Plan B 季度唤醒】闭环。");
+      diagnostics.push("✅ 当前跟进节奏健康：继续保持「先找下游成套厂与中标总包 → 入库前筛查 → 精准联系 → 90天后备选跟进」。");
     }
 
     var matrix = Object.keys(byBucket)

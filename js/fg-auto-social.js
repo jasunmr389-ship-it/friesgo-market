@@ -15,25 +15,54 @@
   };
 
   var PLAT_SHORT = {
-    youtube: "▶️ YT",
-    tiktok: "🎵 TT",
-    facebook: "📘 FB",
-    instagram: "📸 IG",
-    linkedin: "👔 LI",
-    reddit: "🟠 RD",
-    telegram: "✈️ TG",
+    youtube: "▶️ YouTube",
+    tiktok: "🎵 TikTok",
+    facebook: "📘 Facebook",
+    instagram: "📸 Instagram",
+    linkedin: "👔 LinkedIn",
+    reddit: "🟠 Reddit",
+    telegram: "✈️ Telegram",
   };
 
   var GRADE_LABELS = {
-    A: "A级热盘",
-    B: "B级潜在",
-    C: "C级噪音",
+    A: "高意向线索",
+    B: "潜在客户",
+    C: "无效内容",
   };
+
+  var GRADE_SHORT = {
+    A: "高意向",
+    B: "潜在",
+    C: "无效",
+  };
+
+  var WATCHLIST_SOURCE_LABELS = {
+    apify_linkedin: "LinkedIn 自动收集",
+    scrapecreators_tiktok: "TikTok 自动收集",
+    apify_tiktok: "TikTok 自动收集",
+    apify_facebook: "Facebook 自动收集",
+    apify_instagram: "Instagram 自动收集",
+    apify_youtube: "YouTube 自动收集",
+  };
+
+  function formatWatchlistChip(rawHandle, platform) {
+    var h = String(rawHandle || "").trim();
+    if (!h) return "";
+    var low = h.toLowerCase();
+    if (WATCHLIST_SOURCE_LABELS[low]) {
+      return '<span class="fg-chip-soft">📌 来源：' + esc(WATCHLIST_SOURCE_LABELS[low]) + "</span>";
+    }
+    if (/^(apify|scrapecreators|auto|scraper|crawler|harvester)[_-]/i.test(low)) {
+      var platTxt = PLAT_LABELS[platform] ? PLAT_LABELS[platform].replace(/^[^\w]+/, "") : "社媒";
+      return '<span class="fg-chip-soft">📌 来源：' + esc(platTxt) + " 自动收集</span>";
+    }
+    return '<span class="fg-chip-soft">👁️ 同行：' + esc(h) + "</span>";
+  }
 
   var REPLY_VARIANT_LABELS = {
     spec_expert: "🧪 参数切入型",
     factory_direct: "🧪 工厂直发价型",
-    pain_switcher: "🧪 痛点替代型",
+    pain_switcher: "🧪 替代同行型",
   };
 
   function esc(s) {
@@ -144,7 +173,7 @@
       if (showVal > 0) {
         el.textContent = String(showVal);
         el.hidden = false;
-        el.title = "7天内社媒热盘：A级 " + aCnt + " 条 / B级 " + Number((summary && summary.gradeB) || 0) + " 条";
+        el.title = "7天内社媒询盘：高意向 " + aCnt + " 条 / 潜在客户 " + Number((summary && summary.gradeB) || 0) + " 条";
       } else {
         el.hidden = true;
       }
@@ -183,14 +212,14 @@
     else if (ld.contact_website) chips.push('<span class="fg-chip-soft">🌐 官网</span>');
     if (ld.product_category === "valve_pipe") chips.push('<span class="fg-chip-soft hi">🔧 阀门/PE管道</span>');
     if (meta.replyCount === 0) chips.push('<span class="fg-chip-soft ok">⚡ 未回复</span>');
-    if (ld.claimed_company_id) chips.push('<span class="fg-chip-soft ok">✅ 已认领</span>');
+    if (ld.claimed_company_id) chips.push('<span class="fg-chip-soft ok">✅ 已入库</span>');
     else if (ld.feedback_status === "valid") chips.push('<span class="fg-chip-soft ok">👍 有效</span>');
 
     return (
       '<div class="fg-inbox-row' + (isActive ? " active" : "") + '" data-sh-select="' + esc(ld.lead_uid) + '" role="button" tabindex="0">' +
       '  <div class="fg-inbox-row-top">' +
       '    <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap">' +
-      '      <span class="fg-grade-dot grade-' + esc(grade) + '">' + esc(grade) + " · " + esc(ld.intent_score || 0) + "</span>" +
+      '      <span class="fg-grade-dot grade-' + esc(grade) + '">' + esc(GRADE_SHORT[grade] || grade) + " · " + esc(ld.intent_score || 0) + "分</span>" +
       "      <span>" + esc(PLAT_SHORT[ld.platform] || ld.platform) + "</span>" +
       '      <span style="font-weight:700;color:var(--ink)">' + esc(ld.country_cn || ld.country_en || "海外") + "</span>" +
       "    </div>" +
@@ -211,8 +240,8 @@
       return (
         '<div style="text-align:center;padding:44px 16px;color:var(--muted)">' +
         '  <div style="font-size:28px;margin-bottom:8px">📥</div>' +
-        '  <div style="font-weight:800;color:var(--brown);margin-bottom:4px">点击左侧任意社媒热盘查看详情</div>' +
-        '  <div style="font-size:12.5px">支持母语直聊 WhatsApp、一键认领进团队公海、或按 J / K 键快速质检过筛。</div>' +
+        '  <div style="font-weight:800;color:var(--brown);margin-bottom:4px">点击左侧任意社媒询盘查看详情</div>' +
+        '  <div style="font-size:12.5px">支持直接发当地语 WhatsApp、一键转入团队客户库，或标记有效/无效帮系统越筛越准。</div>' +
         "</div>"
       );
     }
@@ -235,14 +264,14 @@
         var waHref = "https://wa.me/" + wi.digits + "?text=" + encodeURIComponent(msgUse);
         waHtml =
           '<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="' + esc(waHref) + '" data-sh-wa-track="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" title="' +
-          esc("母语直聊 WhatsApp（" + wi.formatted + (wi.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
-          '" style="padding:7px 14px;border-radius:10px">💬 母语直聊 WhatsApp</a>';
+          esc("用当地语发 WhatsApp（" + wi.formatted + (wi.autoAddedCc ? " · 已自动补国际区号" : "") + "）") +
+          '" style="min-height:36px;padding:7px 14px;border-radius:var(--r-sm)">💬 发 WhatsApp（当地语）</a>';
       }
     }
 
     var claimBtn = ld.claimed_company_id
-      ? '<span class="fg-chip-soft ok" style="padding:6px 12px;font-size:13px">✅ 已认领进公海</span>'
-      : '<button type="button" class="pill primary" data-sh-claim="' + esc(ld.lead_uid) + '">📥 一键认领进公海</button>';
+      ? '<span class="fg-chip-soft ok" style="min-height:36px;padding:7px 14px;font-size:13px;border-radius:var(--r-sm)">✅ 已在客户库</span>'
+      : '<button type="button" class="pill primary" data-sh-claim="' + esc(ld.lead_uid) + '" style="min-height:36px;padding:7px 14px;border-radius:var(--r-sm)">📥 转入客户库</button>';
 
     var postTitleZh = meta.postTitleZh || "";
     var postDisplay = postTitleZh
@@ -252,8 +281,11 @@
     var signalChips = [];
     if (ld.product_category === "valve_pipe") signalChips.push('<span class="fg-chip-soft hi">🔧 阀门/PE管道优先</span>');
     if (meta.replyCount === 0) signalChips.push('<span class="fg-chip-soft ok">⚡ 原厂家未回复</span>');
-    if (meta.signalKind === "pain_point") signalChips.push('<span class="fg-chip-soft" style="color:var(--danger);background:var(--danger-bg)">🎯 痛点撬墙角</span>');
-    if (ld.watchlist_handle) signalChips.push('<span class="fg-chip-soft">👁️ 竞品：' + esc(ld.watchlist_handle) + "</span>");
+    if (meta.signalKind === "pain_point") signalChips.push('<span class="fg-chip-soft" style="color:var(--danger);background:var(--danger-bg)">🎯 对同行不满意</span>');
+    if (ld.watchlist_handle) {
+      var wlChip = formatWatchlistChip(ld.watchlist_handle, ld.platform);
+      if (wlChip) signalChips.push(wlChip);
+    }
 
     var contactRows = [];
     if (rawPhone) {
@@ -265,7 +297,7 @@
         : ("https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(ld.contact_email));
       contactRows.push(
         '<div><span style="color:var(--muted)">📧 邮箱：</span><a target="_blank" rel="noopener noreferrer" href="' + esc(webmailHref) + '"><b>' + esc(ld.contact_email) + " ↗</b></a>" +
-        (meta.emailMxValid ? ' <span class="fg-chip-soft ok" style="margin-left:4px">✅ MX验活</span>' : "") + "</div>"
+        (meta.emailMxValid ? ' <span class="fg-chip-soft ok" style="margin-left:4px">✅ 邮箱有效（MX）</span>' : "") + "</div>"
       );
     }
     var safeWebHref = safeHref(ld.contact_website);
@@ -277,8 +309,8 @@
       contactRows.push('<div><span style="color:var(--muted)">🌐 官网：</span><span>' + esc(ld.contact_website) + "</span></div>");
     }
     var enrichChips = [];
-    if (meta.bioEnriched) enrichChips.push('<span class="fg-chip-soft ok">🔗 主页Bio已挖号</span>');
-    if (meta.websiteEnriched) enrichChips.push('<span class="fg-chip-soft">🌐 官网已自动背调</span>');
+    if (meta.bioEnriched) enrichChips.push('<span class="fg-chip-soft ok">🔗 主页已提取号码</span>');
+    if (meta.websiteEnriched) enrichChips.push('<span class="fg-chip-soft">🌐 已核查官网信息</span>');
 
     var customRfqBase = "";
     try { customRfqBase = safeHref(localStorage.getItem("friesgo_custom_rfq_base_v1") || ""); } catch (e) {}
@@ -302,34 +334,34 @@
     var buyerQuery = ((ld.author_name || ld.author_handle || "").replace(/^[@u/]+/, "") + " " + (ld.country_en && ld.country_en !== "Global" ? ld.country_en : "") + " valve OR HDPE pipe").trim();
     var safeTrackedRfqHref = safeHref(trackedRfqUrl);
     var reverseLookupHtml =
-      '<div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">暂未提取公开电话/邮箱 — 可一键反向引流到追踪报价页，或快速反查买家公司触点：</div>' +
+      '<div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">暂未提取到公开电话/邮箱 — 可发带追踪的询价页链接引流，或快速查对方公司联系方式：</div>' +
       '<div class="pills" style="margin:0;gap:6px">' +
       '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + encodeURIComponent(buyerQuery + " email OR whatsapp") + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🔎 Google反查公司/邮箱</a>' +
       '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(buyerQuery) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">👔 LinkedIn找采购</a>' +
       '  <a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/' + encodeURIComponent(buyerQuery) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🗺️ 地图查官网电话</a>' +
-      (safeTrackedRfqHref ? ('  <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(safeTrackedRfqHref) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🎯 预览追踪报价页</a>') : '') +
+      (safeTrackedRfqHref ? ('  <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(safeTrackedRfqHref) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">🎯 预览询价页（RFQ）</a>') : '') +
       "</div>";
 
     var waGuardHtml = "";
     if (w.FG_WA_GUARD && typeof w.FG_WA_GUARD.getDailyStats === "function") {
       var wg = w.FG_WA_GUARD.getDailyStats();
       var wgCls = wg.level === "red" ? "color:var(--danger);background:var(--danger-bg)" : wg.level === "yellow" ? "color:var(--med);background:var(--med-bg)" : "";
-      waGuardHtml = '<span class="fg-chip-soft' + (wg.level === "green" ? " ok" : "") + '" id="fgShWaGuardPill" style="padding:4px 9px;' + wgCls + '">' + esc(wg.badgeText) + "</span>";
+      waGuardHtml = '<span class="fg-chip-soft' + (wg.level === "green" ? " ok" : "") + '" id="fgShWaGuardPill" style="min-height:36px;padding:6px 12px;border-radius:var(--r-sm);font-size:12.5px;' + wgCls + '">' + esc(wg.badgeText) + "</span>";
     }
 
     var fbHtml =
       ld.feedback_status === "valid"
-        ? '<span class="fg-chip-soft ok" style="padding:4px 10px">👍 已标有效（已反哺AI词库）</span>'
+        ? '<span class="fg-chip-soft ok" style="padding:4px 10px">👍 已标记为真实需求</span>'
         : ld.feedback_status && ld.feedback_status.indexOf("noise_") === 0
-        ? '<span class="fg-chip-soft" style="padding:4px 10px">🔇 已折叠噪音（已反哺去噪）</span>'
+        ? '<span class="fg-chip-soft" style="padding:4px 10px">🔇 已标记为无效内容</span>'
         : '<div class="pills" style="margin:0;gap:6px">' +
-          '  <button type="button" class="pill" data-sh-fb="' + esc(ld.lead_uid) + '" data-fb-val="valid" style="min-height:30px;padding:3px 10px;font-size:12px">👍 有效</button>' +
+          '  <button type="button" class="pill" data-sh-fb="' + esc(ld.lead_uid) + '" data-fb-val="valid" style="min-height:30px;padding:3px 10px;font-size:12px">👍 真实需求</button>' +
           '  <button type="button" class="pill" data-sh-fb="' + esc(ld.lead_uid) + '" data-fb-val="noise_competitor" style="min-height:30px;padding:3px 10px;font-size:12px">👎 同行</button>' +
-          '  <button type="button" class="pill" data-sh-fb="' + esc(ld.lead_uid) + '" data-fb-val="noise_retail" style="min-height:30px;padding:3px 10px;font-size:12px">👎 零售</button>' +
+          '  <button type="button" class="pill" data-sh-fb="' + esc(ld.lead_uid) + '" data-fb-val="noise_retail" style="min-height:30px;padding:3px 10px;font-size:12px">👎 零售散户</button>' +
           "</div>";
 
     return (
-      '<button type="button" class="pill fg-mobile-back-list" data-sh-back-list="1" style="margin-bottom:10px;min-height:30px;padding:3px 10px;font-size:12px">↑ 返回热盘列表</button>' +
+      '<button type="button" class="pill fg-mobile-back-list" data-sh-back-list="1" style="margin-bottom:10px;min-height:30px;padding:3px 10px;font-size:12px">↑ 返回询盘列表</button>' +
       '<div class="fg-detail-top">' +
       '  <div style="min-width:0;flex:1">' +
       '    <div class="fg-detail-buyer">' + esc(ld.author_name || "海外采购买家") + "</div>" +
@@ -363,7 +395,7 @@
       "</div>" +
 
       '<div class="fg-detail-box">' +
-      '  <div class="fg-detail-box-lbl"><span>📇 直联触点 &amp; 自动背调</span>' + (enrichChips.length ? '<span style="display:flex;gap:5px;flex-wrap:wrap">' + enrichChips.join("") + "</span>" : "") + "</div>" +
+      '  <div class="fg-detail-box-lbl"><span>📇 联系方式与官网信息</span>' + (enrichChips.length ? '<span style="display:flex;gap:5px;flex-wrap:wrap">' + enrichChips.join("") + "</span>" : "") + "</div>" +
       (contactRows.length
         ? '<div style="display:grid;gap:5px;font-size:13px">' + contactRows.join("") + "</div>"
         : reverseLookupHtml) +
@@ -372,11 +404,11 @@
       (ld.suggested_reply
         ? '<div class="fg-detail-box" style="background:var(--orange-soft);border-color:color-mix(in srgb,var(--orange) 26%,var(--line))">' +
           '  <div class="fg-detail-box-lbl">' +
-          '    <span style="color:var(--high)">✨ AI 推荐母语破冰首句' + (rvKey && REPLY_VARIANT_LABELS[rvKey] ? " · " + esc(REPLY_VARIANT_LABELS[rvKey]) : "") + "</span>" +
+          '    <span style="color:var(--high)">✨ 建议首条联系消息（当地语）' + (rvKey && REPLY_VARIANT_LABELS[rvKey] ? " · " + esc(REPLY_VARIANT_LABELS[rvKey]) : "") + "</span>" +
           '    <div style="display:flex;gap:5px;flex-wrap:wrap">' +
-          '      <button type="button" class="pill" data-sh-spintax="1" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">🎲 防重改写</button>' +
-          '      <button type="button" class="pill" data-sh-copy="' + esc(ld.suggested_reply) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">📋 复制首句</button>' +
-          '      <button type="button" class="pill primary" data-sh-copy-rfq="' + esc(trackedRfqUrl) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">🔗 复制首句 + 追踪报价页</button>' +
+          '      <button type="button" class="pill" data-sh-spintax="1" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">🔄 换一种说法</button>' +
+          '      <button type="button" class="pill" data-sh-copy="' + esc(ld.suggested_reply) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">📋 复制消息</button>' +
+          '      <button type="button" class="pill primary" data-sh-copy-rfq="' + esc(trackedRfqUrl) + '" data-sh-rv="' + esc(rvKey) + '" data-sh-lang="' + esc(rvLang) + '" style="min-height:26px;padding:2px 9px;font-size:11.5px">🔗 复制消息 + 询价页链接</button>' +
           "    </div>" +
           "  </div>" +
           '  <div id="fgShReplyBody" style="font-size:13px;color:var(--ink);line-height:1.55;white-space:pre-wrap">' + esc(ld.suggested_reply) + "</div>" +
@@ -384,7 +416,7 @@
         : "") +
 
       '<div class="fg-detail-triage">' +
-      '  <span style="font-size:12px;color:var(--muted);font-weight:700">质检反哺 AI 词库：</span>' +
+      '  <span style="font-size:12px;color:var(--muted);font-weight:700">标记是否有效（帮系统越筛越准）：</span>' +
       fbHtml +
       "</div>"
     );
@@ -392,7 +424,7 @@
 
   /* ==================== Settings & Watchlists Panel (Used in AI Ops Tab 3 & Modal Drawer) ==================== */
   async function renderConfigDrawer(hostEl, refreshAll) {
-    hostEl.innerHTML = '<div class="card" style="padding:18px;color:var(--muted);font-size:13px">正在加载 T1/T2 国家调度与竞品监控名单…</div>';
+    hostEl.innerHTML = '<div class="card" style="padding:18px;color:var(--muted);font-size:13px">正在加载重点国家调度与同行关注名单…</div>';
     var [cfgRes, wlRes, outRes] = await Promise.all([
       apiCall("GET", "/api/social-harvest/config"),
       apiCall("GET", "/api/social-harvest/watchlists"),
@@ -414,58 +446,61 @@
     hostEl.innerHTML =
       '<div class="fg-aiops-grid">' +
       '  <div class="card">' +
-      '    <h3 style="margin:0 0 10px">⚙️ 自动抓取调度 · 预算熔断 · 独立品牌落地页</h3>' +
+      '    <h3 style="margin:0 0 10px">⚙️ 自动收集计划与费用上限</h3>' +
       '    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;font-size:13px">' +
-      '      <label class="chk-row" style="padding:8px 10px;margin:0"><input type="checkbox" id="shCfgEnabled"' + (cfg.enabled ? " checked" : "") + "> <span><b>启用 6 小时全自动抓取</b><br>每 6 小时自动截流 7 天内新评</span></label>" +
-      '      <label class="chk-row" style="padding:8px 10px;margin:0"><input type="checkbox" id="shCfgPush"' + (cfg.pushplusSTierEnabled ? " checked" : "") + "> <span><b>S级热盘推送个人微信</b><br>通过 PushPlus 实时提醒</span></label>" +
+      '      <label class="chk-row" style="padding:8px 10px;margin:0"><input type="checkbox" id="shCfgEnabled"' + (cfg.enabled ? " checked" : "") + "> <span><b>每 6 小时自动收集</b><br>自动寻找 7 天内新询价评论</span></label>" +
+      '      <label class="chk-row" style="padding:8px 10px;margin:0"><input type="checkbox" id="shCfgPush"' + (cfg.pushplusSTierEnabled ? " checked" : "") + "> <span><b>高意向线索推送个人微信</b><br>有高质量询盘立即微信提醒</span></label>" +
       "    </div>" +
       '    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;font-size:12.5px">' +
-      '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">月度 Apify 硬熔断 (USD)</label><input id="shCfgBudget" type="number" step="1" min="0" max="500" value="' + esc(cfg.monthlyApifyBudgetUsd) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
-      '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">单日评论扫描上限</label><input id="shCfgMaxC" type="number" step="50" min="20" max="5000" value="' + esc(cfg.dailyMaxComments) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
+      '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">每月自动收集费用上限（超额自动暂停，USD）</label><input id="shCfgBudget" type="number" step="1" min="0" max="500" value="' + esc(cfg.monthlyApifyBudgetUsd) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
+      '      <div><label style="display:block;font-weight:700;color:var(--muted);margin-bottom:4px">每天最多扫描评论条数</label><input id="shCfgMaxC" type="number" step="50" min="20" max="5000" value="' + esc(cfg.dailyMaxComments) + '" style="width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>' +
       "    </div>" +
-      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">启用抓取平台（YT / Reddit / Telegram / LinkedIn 完全 0 费用）：</div><div style="display:flex;gap:12px;flex-wrap:wrap">' +
+      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">开启自动收集的平台（YouTube / Reddit / Telegram / LinkedIn 免费）：</div><div style="display:flex;gap:12px;flex-wrap:wrap">' +
       ["youtube", "reddit", "telegram", "linkedin", "tiktok", "facebook", "instagram"]
         .map(function (pl) {
           return '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" class="shCfgPlat" value="' + pl + '"' + (plats.indexOf(pl) >= 0 ? " checked" : "") + "> " + esc(PLAT_LABELS[pl]) + "</label>";
         })
         .join("") +
       "    </div></div>" +
-      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">T1 每日高频抓取国家（当前 ' + (cfg.t1Countries || []).length + " 国，英文逗号分隔）：</div>" +
+      '    <div style="font-size:12.5px;margin-bottom:12px"><div style="font-weight:700;color:var(--muted);margin-bottom:5px">每日重点收集国家（当前 ' + (cfg.t1Countries || []).length + " 国，英文逗号分隔）：</div>" +
       '      <textarea id="shCfgT1" rows="3" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' + esc(t1Text) + "</textarea>" +
       "    </div>" +
-      '    <div style="font-size:12.5px;margin-bottom:12px;padding:10px;border:1px dashed var(--line);border-radius:9px;background:var(--surface2)">' +
-      '      <div style="font-weight:700;color:var(--brown);margin-bottom:4px">🌐 独立品牌 RFQ 落地页域名（选填，留空默认使用 GitHub Pages）</div>' +
-      '      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
-      '        <input id="shCustomRfqBase" type="url" value="' + esc(customRfqBase) + '" placeholder="例如：https://rfq.yourbrand.com/rfq.html" style="flex:1;min-width:180px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">' +
-      '        <button type="button" class="pill" id="btnSaveCustomRfqBase" style="min-height:30px;padding:2px 10px;font-size:12px">保存域名</button>' +
-      "      </div>" +
-      '      <div style="font-size:11.5px;color:var(--muted)">副域名发信引擎（Resend / Brevo）：' +
+      '    <details class="adv-drawer" style="margin-bottom:12px;border:1px dashed var(--line);border-radius:9px;background:var(--surface2)">' +
+      '      <summary style="padding:9px 10px;font-size:12.5px;font-weight:700;color:var(--brown);cursor:pointer">⚙️ 管理员高级设置（自定义询价页网址与发信接口）</summary>' +
+      '      <div style="padding:8px 10px 10px;border-top:1px dashed var(--line);font-size:12.5px">' +
+      '        <div style="font-weight:700;color:var(--brown);margin-bottom:4px">🌐 自定义客户询价页（RFQ）网址（选填，留空使用系统默认地址）</div>' +
+      '        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
+      '          <input id="shCustomRfqBase" type="url" value="' + esc(customRfqBase) + '" placeholder="例如：https://rfq.yourbrand.com/rfq.html" style="flex:1;min-width:180px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px">' +
+      '          <button type="button" class="pill" id="btnSaveCustomRfqBase" style="min-height:30px;padding:2px 10px;font-size:12px">保存网址</button>' +
+      "        </div>" +
+      '        <div style="font-size:11.5px;color:var(--muted)">备用发信邮箱接口（Resend / Brevo）：' +
       (outConfigured
-        ? '<b style="color:var(--good)">✅ 已激活（' + esc(outRes.data.provider || "HTTP") + " · 今日额度 " + esc(outRes.data.dailyUsed || 0) + "/" + esc(outRes.data.dailyLimit || 20) + "）</b>"
-        : '<b style="color:var(--med)">⏳ 待配置 Worker 密钥（配好 OUTREACH_PROVIDER + 副域名即可工作台直发并追踪打开率）</b>') +
+        ? '<b style="color:var(--good)">✅ 已启用（' + esc(outRes.data.provider || "接口") + " · 今日已发 " + esc(outRes.data.dailyUsed || 0) + "/" + esc(outRes.data.dailyLimit || 20) + " 封）</b>"
+        : '<b style="color:var(--med)">⏳ 未配置（管理员在服务器配置备用发信域名与密钥后即可站内直发并看打开率）</b>') +
       "</div>" +
-      "    </div>" +
+      "      </div>" +
+      "    </details>" +
       '    <div class="pills" style="gap:8px;margin-top:4px">' +
-      '      <button type="button" class="pill primary" id="btnShSaveCfg">💾 保存调度与预算配置（仅管理员）</button>' +
-      '      <span class="meta-pill">本月 Apify 已用：<b>$' + esc(Number(budget.monthApifySpendUsd || 0).toFixed(2)) + "</b> / $" + esc(cfg.monthlyApifyBudgetUsd) + "</span>" +
+      '      <button type="button" class="pill primary" id="btnShSaveCfg">💾 保存设置（仅管理员）</button>' +
+      '      <span class="meta-pill">本月自动收集已花：<b>$' + esc(Number(budget.monthApifySpendUsd || 0).toFixed(2)) + "</b> / $" + esc(cfg.monthlyApifyBudgetUsd) + "</span>" +
       "    </div>" +
       "  </div>" +
 
       '  <div class="card">' +
       '    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
-      '      <h3 style="margin:0">👁️ 竞品 / 同行自动监控主页清单（' + wls.length + "）</h3>" +
-      '      <button type="button" class="pill primary" id="btnShSeedValvePack" style="min-height:30px;padding:3px 11px;font-size:12px">⚡ 一键导入 24 家阀门/PE管头部竞品</button>' +
+      '      <h3 style="margin:0">👁️ 关注的同行主页清单（' + wls.length + "）</h3>" +
+      '      <button type="button" class="pill primary" id="btnShSeedValvePack" style="min-height:30px;padding:3px 11px;font-size:12px">⚡ 一键导入 24 家阀门/PE管头部同行</button>' +
       "    </div>" +
       '    <div style="display:grid;gap:8px;margin-bottom:12px">' +
       '      <div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '        <select id="shWlPlat" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
       '          <option value="youtube">▶️ YouTube（免费）</option><option value="telegram">✈️ Telegram 频道（免费）</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option>' +
       "        </select>" +
-      '        <input id="shWlName" type="text" placeholder="竞品名称（如 XX Valve Factory）" style="flex:1;min-width:140px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
+      '        <input id="shWlName" type="text" placeholder="同行名称（如 XX Valve Factory）" style="flex:1;min-width:140px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
       "      </div>" +
       '      <div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '        <input id="shWlUrl" type="url" placeholder="粘贴主页/视频/帖子链接 https://..." style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
-      '        <button type="button" class="pill primary" id="btnShAddWl" style="min-height:34px;padding:4px 12px;font-size:12.5px">＋ 添加盯防</button>' +
+      '        <button type="button" class="pill primary" id="btnShAddWl" style="min-height:34px;padding:4px 12px;font-size:12.5px">＋ 添加关注</button>' +
       "      </div>" +
       "    </div>" +
       '    <div id="shWlList" style="display:grid;gap:6px;font-size:12.5px;max-height:380px;overflow-y:auto">' +
@@ -483,7 +518,7 @@
               );
             })
             .join("")
-        : '<div style="color:var(--muted);padding:10px 0">暂未添加定向竞品主页 — 点击右上角「⚡ 一键导入 24 家阀门/PE管头部竞品」立即激活 YT / TT / FB / IG 四平台评论截流！</div>') +
+        : '<div style="color:var(--muted);padding:10px 0">暂未添加关注的同行主页 — 点击右上角「⚡ 一键导入 24 家阀门/PE管头部同行」即可开始关注 YouTube / TikTok / Facebook / Instagram 同行评论区！</div>') +
       "    </div>" +
       "  </div>" +
       "</div>";
@@ -501,7 +536,7 @@
           if (val) localStorage.setItem("friesgo_custom_rfq_base_v1", val);
           else localStorage.removeItem("friesgo_custom_rfq_base_v1");
         } catch (e) {}
-        if (w.showToast) w.showToast(val ? "✅ 已设置独立品牌 RFQ 落地页域名" : "已恢复默认 RFQ 落地页地址");
+        if (w.showToast) w.showToast(val ? "✅ 已保存自定义询价页（RFQ）网址" : "已恢复默认询价页网址");
       });
     }
 
@@ -513,7 +548,7 @@
         var resp = await apiCall("POST", "/api/social-harvest/watchlists/seed-valve-pipe");
         seedPackBtn.disabled = false;
         if (w.showToast) {
-          w.showToast(resp.ok ? ("✅ " + ((resp.data && resp.data.message) || "已导入 24 家阀门/PE管头部竞品")) : ("导入失败：" + ((resp.data && resp.data.error) || resp.status)));
+          w.showToast(resp.ok ? ("✅ " + ((resp.data && resp.data.message) || "已导入 24 家阀门/PE管头部同行")) : ("导入失败：" + ((resp.data && resp.data.error) || resp.status)));
         }
         if (resp.ok) renderConfigDrawer(hostEl, refreshAll);
       });
@@ -538,7 +573,7 @@
         });
         saveBtn.disabled = false;
         if (w.showToast) {
-          w.showToast(resp.ok ? "✅ 自动抓取配置与预算上限已保存" : ("保存失败：" + ((resp.data && resp.data.error) || resp.status)));
+          w.showToast(resp.ok ? "✅ 自动收集计划与费用上限已保存" : ("保存失败：" + ((resp.data && resp.data.error) || resp.status)));
         }
         if (resp.ok && typeof refreshAll === "function") refreshAll();
       });
@@ -551,14 +586,14 @@
         var nm = ((hostEl.querySelector("#shWlName") || {}).value || "").trim();
         var url = ((hostEl.querySelector("#shWlUrl") || {}).value || "").trim();
         if (!url) {
-          if (w.showToast) w.showToast("请先粘贴竞品主页或视频/帖子链接");
+          if (w.showToast) w.showToast("请先粘贴同行主页或视频/帖子链接");
           return;
         }
         addWlBtn.disabled = true;
         var resp = await apiCall("POST", "/api/social-harvest/watchlists", { platform: plat, handleOrName: nm, profileUrl: url, tier: "T1" });
         addWlBtn.disabled = false;
         if (w.showToast) {
-          w.showToast(resp.ok ? "✅ 已加入自动盯防名单" : ("添加失败：" + ((resp.data && resp.data.error) || resp.status)));
+          w.showToast(resp.ok ? "✅ 已加入关注同行名单" : ("添加失败：" + ((resp.data && resp.data.error) || resp.status)));
         }
         if (resp.ok) renderConfigDrawer(hostEl, refreshAll);
       });
@@ -577,10 +612,10 @@
 
   /* ==================== V5.0/V5.1 AI Self-Evolution Console (Bandit + Noise Shield + A/B + Watchlists) ==================== */
   async function renderEvolutionDrawer(hostEl, refreshAll) {
-    hostEl.innerHTML = '<div class="card" style="padding:18px;color:var(--muted);font-size:13px">正在加载 V5.0 AI 自进化引擎（Bandit 词库权重、动态去噪黑名单、竞品自动发现与话术 A/B 榜）…</div>';
+    hostEl.innerHTML = '<div class="card" style="padding:18px;color:var(--muted);font-size:13px">正在加载搜索关键词排行、屏蔽词清单与话术回复率数据…</div>';
     var res = await apiCall("GET", "/api/social-evolution/dashboard");
     if (!res.ok || !res.data || !res.data.ok) {
-      hostEl.innerHTML = '<div class="card" style="padding:16px;color:var(--danger);font-size:13px">加载 AI 进化控制台失败：' + esc((res.data && res.data.error) || res.status) + "</div>";
+      hostEl.innerHTML = '<div class="card" style="padding:16px;color:var(--danger);font-size:13px">加载词库优化数据失败：' + esc((res.data && res.data.error) || res.status) + "</div>";
       return;
     }
     var k = res.data.kpis || {};
@@ -590,31 +625,31 @@
     var wls = res.data.watchlists || [];
     var logs = res.data.logs || [];
 
-    var ARM_PLAT = { youtube: "▶️ YT", tiktok: "🎵 TT", facebook_ads: "📘 FB广告" };
-    var ARM_ORIGIN = { builtin: "内置", ai_mutant: "🧬 AI裂变", manual: "👤 人工" };
-    var ARM_STATUS = { pinned: "📌 置顶", active: "✅ 活跃", probation: "🧪 试跑", retired: "❄️ 冻结" };
+    var ARM_PLAT = { youtube: "▶️ YouTube", tiktok: "🎵 TikTok", facebook_ads: "📘 Facebook 广告" };
+    var ARM_ORIGIN = { builtin: "系统内置", ai_mutant: "✨ 系统推荐", manual: "👤 手动添加" };
+    var ARM_STATUS = { pinned: "📌 置顶", active: "✅ 启用中", probation: "🧪 测试中", retired: "❄️ 已停用" };
 
     hostEl.innerHTML =
       '<div class="fg-kpi-strip">' +
-      '  <div class="fg-kpi-card"><div class="k">🏆 活跃 / 置顶词</div><div class="v hi">' + esc(k.activeArms || 0) + '</div><div class="d">已置顶保护 ' + esc(k.pinnedArms || 0) + " 条</div></div>" +
-      '  <div class="fg-kpi-card"><div class="k">🧬 AI 裂变试跑词</div><div class="v">' + esc(k.probationMutants || 0) + '</div><div class="d">20% 预算自动探索新词</div></div>' +
-      '  <div class="fg-kpi-card"><div class="k">❄️ 自动淘汰低效词</div><div class="v">' + esc(k.retiredArms || 0) + '</div><div class="d">连跑无产出自动停损</div></div>' +
-      '  <div class="fg-kpi-card"><div class="k">🤖 自动收录竞品</div><div class="v ok">' + esc(k.autoDiscoveredWatchlists || 0) + '</div><div class="d">每 6 小时蹲守同行评论区</div></div>' +
-      '  <div class="fg-kpi-card"><div class="k">🛡️ 去噪黑名单</div><div class="v">' + esc(k.activeNegativeRules || 0) + '</div><div class="d">累计拦截噪音 ' + esc(k.totalNoiseBlocked || 0) + " 次</div></div>" +
-      '  <div class="fg-kpi-card"><div class="k">💵 单条有效成本</div><div class="v ok">$' + esc(Number(k.costPerAbLeadUsd || 0).toFixed(3)) + '</div><div class="d">Apify 实际单条 A/B 成本</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">🏆 启用 / 置顶关键词</div><div class="v hi">' + esc(k.activeArms || 0) + '</div><div class="d">已置顶保护 ' + esc(k.pinnedArms || 0) + " 条</div></div>" +
+      '  <div class="fg-kpi-card"><div class="k">✨ 系统试跑新词</div><div class="v">' + esc(k.probationMutants || 0) + '</div><div class="d">用少量预算自动测试新词</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">❄️ 自动停用低效词</div><div class="v">' + esc(k.retiredArms || 0) + '</div><div class="d">连续无线索自动停用</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">🤖 自动发现同行主页</div><div class="v ok">' + esc(k.autoDiscoveredWatchlists || 0) + '</div><div class="d">每 6 小时检查同行评论区</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">🛡️ 自动屏蔽词</div><div class="v">' + esc(k.activeNegativeRules || 0) + '</div><div class="d">累计过滤无效内容 ' + esc(k.totalNoiseBlocked || 0) + " 次</div></div>" +
+      '  <div class="fg-kpi-card"><div class="k">💵 单条有效成本</div><div class="v ok">$' + esc(Number(k.costPerAbLeadUsd || 0).toFixed(3)) + '</div><div class="d">每条有效询盘平均花费</div></div>' +
       "</div>" +
 
       '<div class="fg-aiops-grid">' +
       '  <div class="card">' +
-      '    <h3 style="margin:0 0 8px">🏆 Bandit 词库与 FB 广告库权重榜（前 25 条）</h3>' +
+      '    <h3 style="margin:0 0 8px">🏆 搜索关键词与 Facebook 广告词效果榜（前 25 条）</h3>' +
       '    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
       '      <select id="evoArmPlat" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px">' +
-      '        <option value="youtube">▶️ YouTube</option><option value="tiktok">🎵 TikTok</option><option value="facebook_ads">📘 FB广告库</option>' +
+      '        <option value="youtube">▶️ YouTube</option><option value="tiktok">🎵 TikTok</option><option value="facebook_ads">📘 Facebook 广告库</option>' +
       "      </select>" +
       '      <select id="evoArmType" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px">' +
       '        <option value="keyword">关键词</option><option value="hashtag">标签</option><option value="ad_keyword">广告词</option>' +
       "      </select>" +
-      '      <input id="evoArmQuery" type="text" placeholder="新增阀门/PE管道词（如 PE100 SDR11 pipe）" style="flex:1;min-width:150px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
+      '      <input id="evoArmQuery" type="text" placeholder="新增阀门/PE管道关键词（如 PE100 SDR11 pipe）" style="flex:1;min-width:150px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
       '      <input id="evoArmLang" type="text" value="en" placeholder="语种" style="width:46px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
       '      <button type="button" class="pill primary" id="btnEvoAddArm" style="min-height:32px;padding:4px 12px;font-size:12px">📌 新增并置顶</button>' +
       "    </div>" +
@@ -628,11 +663,11 @@
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface2)">' +
             '  <div style="min-width:0;flex:1">' +
             '    <div style="font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ARM_PLAT[a.platform] || a.platform) + " · " + esc(a.query_text) + "</div>" +
-            '    <div style="font-size:11.5px;color:var(--muted);margin-top:2px">' + esc(String(a.lang || "").toUpperCase()) + " · " + esc(ARM_ORIGIN[a.origin] || a.origin) + " · " + esc(ARM_STATUS[a.status] || a.status) + " ｜ 权重 <b>" + esc(a.bandit_score) + "</b> · 跑" + esc(a.runs_count) + "次 · AB=" + esc(a.ab_leads) + " · 有效=" + esc(a.valid_leads) + " · 噪=" + esc(a.noise_leads) + "</div>" +
+            '    <div style="font-size:11.5px;color:var(--muted);margin-top:2px">' + esc(String(a.lang || "").toUpperCase()) + " · " + esc(ARM_ORIGIN[a.origin] || a.origin) + " · " + esc(ARM_STATUS[a.status] || a.status) + " ｜ 效果分 <b>" + esc(a.bandit_score) + "</b> · 已跑" + esc(a.runs_count) + "次 · 线索=" + esc(a.ab_leads) + " · 有效=" + esc(a.valid_leads) + " · 无效=" + esc(a.noise_leads) + "</div>" +
             "  </div>" +
             '  <div style="display:flex;gap:4px;flex-shrink:0">' +
             (!isPinned ? '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="pinned" style="min-height:26px;padding:2px 8px;font-size:11.5px">置顶</button>' : '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="active" style="min-height:26px;padding:2px 8px;font-size:11.5px">取消置顶</button>') +
-            (!isRetired ? '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="retired" style="min-height:26px;padding:2px 8px;font-size:11.5px">冻结</button>' : '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="active" style="min-height:26px;padding:2px 8px;font-size:11.5px">恢复</button>') +
+            (!isRetired ? '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="retired" style="min-height:26px;padding:2px 8px;font-size:11.5px">停用</button>' : '<button type="button" class="pill" data-evo-arm="' + esc(a.arm_id) + '" data-evo-st="active" style="min-height:26px;padding:2px 8px;font-size:11.5px">恢复</button>') +
             "  </div>" +
             "</div>"
           );
@@ -643,7 +678,7 @@
 
       '  <div style="display:grid;gap:14px">' +
       '    <div class="card">' +
-      '      <h3 style="margin:0 0 8px">🛡️ 动态去噪黑名单（一键生效 / 回滚）</h3>' +
+      '      <h3 style="margin:0 0 8px">🛡️ 自动屏蔽词清单（随时开启 / 停用）</h3>' +
       '      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
       '        <input id="evoNegPat" type="text" placeholder="添加屏蔽词（如 aquarium / 汽车气门）" style="flex:1;min-width:140px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
       '        <input id="evoNegReason" type="text" placeholder="原因备注" style="width:120px;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">' +
@@ -657,7 +692,7 @@
           return (
             '<span class="fg-chip-soft" style="padding:3px 8px;gap:6px;' + (active ? "" : "opacity:.5") + '">' +
             "  <b>" + esc(r.pattern) + "</b>" +
-            '  <span style="color:var(--muted)">(' + esc(r.origin === "ai_evolved" ? "AI" : r.origin === "manual" ? "人工" : "内置") + " · 拦" + esc(r.hit_count) + "次)</span>" +
+            '  <span style="color:var(--muted)">(' + esc(r.origin === "ai_evolved" ? "自动" : r.origin === "manual" ? "手动" : "内置") + " · 已拦" + esc(r.hit_count) + "次)</span>" +
             '  <button type="button" class="pill" data-evo-neg="' + esc(r.rule_id) + '" data-evo-neg-st="' + (active ? "disabled" : "active") + '" style="min-height:20px;padding:0 6px;font-size:10.5px">' + (active ? "停用" : "启用") + "</button>" +
             "</span>"
           );
@@ -667,23 +702,23 @@
       "    </div>" +
 
       '    <div class="card">' +
-      '      <h3 style="margin:0 0 8px">🧪 破冰话术 A/B 胜率榜</h3>' +
+      '      <h3 style="margin:0 0 8px">🧪 不同开场白效果对比</h3>' +
       (variants.length
         ? variants
             .map(function (v) {
               return (
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:12.5px">' +
                 "  <b>" + esc(REPLY_VARIANT_LABELS[v.variant_key] || v.variant_key) + "</b>" +
-                '  <span style="color:var(--muted)">胜率 <b style="color:var(--orange)">' + esc(v.avg_win_score) + "</b> · 曝" + esc(v.impressions) + " / WA" + esc(v.wa_clicks) + " / 复" + esc(v.copy_clicks) + " / 领" + esc(v.claimed_count) + "</span>" +
+                '  <span style="color:var(--muted)">得分 <b style="color:var(--orange)">' + esc(v.avg_win_score) + "</b> · 展示 " + esc(v.impressions) + " / 点聊 " + esc(v.wa_clicks) + " / 复制 " + esc(v.copy_clicks) + " / 入库 " + esc(v.claimed_count) + "</span>" +
                 "</div>"
               );
             })
             .join("")
-        : '<div style="font-size:12.5px;color:var(--muted)">业务员点击 WhatsApp / 复制首句 / 认领后自动累计 A/B 胜率并动态收敛。</div>') +
+        : '<div style="font-size:12.5px;color:var(--muted)">业务员点击发 WhatsApp、复制消息或转入客户库后，这里会自动统计哪种开场白更好用。</div>') +
       "    </div>" +
 
       '    <div class="card">' +
-      '      <h3 style="margin:0 0 8px">🤖 自动收录竞品池（' + esc(wls.length) + "）</h3>" +
+      '      <h3 style="margin:0 0 8px">🤖 自动收录的同行主页（' + esc(wls.length) + "）</h3>" +
       (wls.length
         ? wls
             .slice(0, 8)
@@ -698,13 +733,13 @@
               );
             })
             .join("")
-        : '<div style="font-size:12.5px;color:var(--muted)">一旦命中高买盘视频或 FB 竞品广告，系统将自动收录同行主页每 6 小时蹲守。</div>') +
+        : '<div style="font-size:12.5px;color:var(--muted)">发现高质量行业视频或 Facebook 同行广告后，系统会自动收录并每 6 小时关注新评论。</div>') +
       "    </div>" +
       "  </div>" +
       "</div>" +
 
       (logs.length
-        ? '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 8px">📜 最近 AI 自进化周报日志</h3><div style="display:grid;gap:5px;font-size:12.5px;color:var(--muted)">' +
+        ? '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 8px">📜 最近系统优化周报</h3><div style="display:grid;gap:5px;font-size:12.5px;color:var(--muted)">' +
           logs
             .slice(0, 5)
             .map(function (lg) {
@@ -728,7 +763,7 @@
         addArmBtn.disabled = true;
         var r = await apiCall("POST", "/api/social-evolution/arms", { platform: plat, armType: atype, queryText: q, lang: lg, productCategory: "valve_pipe", pinned: true });
         addArmBtn.disabled = false;
-        if (w.showToast) w.showToast(r.ok ? "📌 已添加并置顶该高优抓取词" : ("添加失败：" + ((r.data && r.data.error) || r.status)));
+        if (w.showToast) w.showToast(r.ok ? "📌 已新增并置顶该关键词" : ("添加失败：" + ((r.data && r.data.error) || r.status)));
         if (r.ok) renderEvolutionDrawer(hostEl, refreshAll);
       });
     }
@@ -750,13 +785,13 @@
         var pat = ((hostEl.querySelector("#evoNegPat") || {}).value || "").trim();
         var reason = ((hostEl.querySelector("#evoNegReason") || {}).value || "").trim();
         if (!pat) {
-          if (w.showToast) w.showToast("请先输入噪声屏蔽词");
+          if (w.showToast) w.showToast("请先输入屏蔽词");
           return;
         }
         addNegBtn.disabled = true;
-        var r = await apiCall("POST", "/api/social-evolution/negative-rules", { scope: "both", pattern: pat, reason: reason || "人工添加防噪声屏蔽词" });
+        var r = await apiCall("POST", "/api/social-evolution/negative-rules", { scope: "both", pattern: pat, reason: reason || "手动添加屏蔽词" });
         addNegBtn.disabled = false;
-        if (w.showToast) w.showToast(r.ok ? "🛡️ 动态黑名单已立即生效" : ("添加失败：" + ((r.data && r.data.error) || r.status)));
+        if (w.showToast) w.showToast(r.ok ? "🛡️ 屏蔽词已立即生效" : ("添加失败：" + ((r.data && r.data.error) || r.status)));
         if (r.ok) renderEvolutionDrawer(hostEl, refreshAll);
       });
     }
@@ -794,38 +829,38 @@
       syncSidebarSocialBadge(null);
       renderAuthEmptyState(
         container,
-        "请先登录成员账号查看「社媒热盘收件箱」",
-        "登录后即可实时处理每 6 小时自动截流并翻译的 7 天内 YouTube / TikTok / Facebook / Instagram 询价评论，一键母语直聊 WhatsApp 或认领进团队公海防撞单。"
+        "请先登录成员账号查看「社媒询盘」",
+        "登录后即可查看每 6 小时自动收集并翻译的 7 天内 YouTube / TikTok / Facebook / Instagram / LinkedIn 询价评论，支持发当地语 WhatsApp 或一键转入团队客户库防撞单。"
       );
       return;
     }
 
     var drawerButtonsHtml = isFullPage
       ? ""
-      : '<button type="button" class="pill" id="btnShToggleEvo" style="min-height:32px;padding:4px 10px;font-size:12.5px">🧠 AI 进化控制台</button>' +
-        '<button type="button" class="pill" id="btnShToggleCfg" style="min-height:32px;padding:4px 10px;font-size:12.5px">⚙️ 调度与竞品名单</button>';
+      : '<button type="button" class="pill" id="btnShToggleEvo" style="min-height:32px;padding:4px 10px;font-size:12.5px">🧠 关键词与话术优化</button>' +
+        '<button type="button" class="pill" id="btnShToggleCfg" style="min-height:32px;padding:4px 10px;font-size:12.5px">⚙️ 自动收集与同行设置</button>';
 
     container.innerHTML =
       '<div id="fgShKpiBar" class="fg-kpi-strip">' +
-      '  <div class="fg-kpi-card"><div class="k">🔥 A级热盘</div><div class="v hi">…</div><div class="d">高意向优先跟进</div></div>' +
-      '  <div class="fg-kpi-card"><div class="k">⚡ B级潜在</div><div class="v">…</div><div class="d">有采购/参数意向</div></div>' +
-      '  <div class="fg-kpi-card"><div class="k">📱 含直联触点</div><div class="v ok">…</div><div class="d">WhatsApp / 邮箱 / 官网</div></div>' +
-      '  <div class="fg-kpi-card"><div class="k">👁️ 盯防竞品</div><div class="v">…</div><div class="d">自动+人工监控主页</div></div>' +
-      '  <div class="fg-kpi-card"><div class="k">💰 Apify 预算</div><div class="v">…</div><div class="d">本月实际消耗</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">🔥 高意向线索</div><div class="v hi">…</div><div class="d">优先联系</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">⚡ 潜在客户</div><div class="v">…</div><div class="d">有采购或产品意向</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">📱 有联系方式</div><div class="v ok">…</div><div class="d">含 WhatsApp / 邮箱 / 官网</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">👁️ 关注同行主页</div><div class="v">…</div><div class="d">自动+手动关注的主页</div></div>' +
+      '  <div class="fg-kpi-card"><div class="k">💰 本月收集费用</div><div class="v">…</div><div class="d">本月实际花费</div></div>' +
       "</div>" +
 
       '<div class="fg-inbox-toolbar">' +
-      '  <div class="fg-seg-group" role="tablist" aria-label="线索等级筛选">' +
-      '    <button type="button" class="fg-seg-btn' + (state.grade === "" ? " active" : "") + '" data-sh-grade="">A+B 有效</button>' +
-      '    <button type="button" class="fg-seg-btn' + (state.grade === "A" ? " active" : "") + '" data-sh-grade="A">🔥 仅 A 级</button>' +
-      '    <button type="button" class="fg-seg-btn' + (state.grade === "B" ? " active" : "") + '" data-sh-grade="B">⚡ 仅 B 级</button>' +
-      '    <button type="button" class="fg-seg-btn' + (state.grade === "C" ? " active" : "") + '" data-sh-grade="C">🔇 噪音审计</button>' +
+      '  <div class="fg-seg-group" role="tablist" aria-label="线索意向筛选">' +
+      '    <button type="button" class="fg-seg-btn' + (state.grade === "" ? " active" : "") + '" data-sh-grade="">全部有效</button>' +
+      '    <button type="button" class="fg-seg-btn' + (state.grade === "A" ? " active" : "") + '" data-sh-grade="A">🔥 高意向</button>' +
+      '    <button type="button" class="fg-seg-btn' + (state.grade === "B" ? " active" : "") + '" data-sh-grade="B">⚡ 潜在客户</button>' +
+      '    <button type="button" class="fg-seg-btn' + (state.grade === "C" ? " active" : "") + '" data-sh-grade="C">🔇 已过滤无效</button>' +
       "  </div>" +
       '  <select id="shFltPlat" aria-label="按平台筛选">' +
       '    <option value="">全部平台</option><option value="youtube">▶️ YouTube</option><option value="reddit">🟠 Reddit</option><option value="telegram">✈️ Telegram</option><option value="linkedin">👔 LinkedIn</option><option value="tiktok">🎵 TikTok</option><option value="facebook">📘 Facebook</option><option value="instagram">📸 Instagram</option>' +
       "  </select>" +
       '  <input id="shFltQ" type="text" value="' + esc(state.q) + '" placeholder="搜中文译文、原评论、手机号、国家…" style="flex:1;min-width:150px">' +
-      '  <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);font-weight:700;cursor:pointer;white-space:nowrap"><input type="checkbox" id="shFltContact"' + (state.hasContact ? " checked" : "") + " style=\"min-height:auto\"> 仅看有直联</label>" +
+      '  <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);font-weight:700;cursor:pointer;white-space:nowrap"><input type="checkbox" id="shFltContact"' + (state.hasContact ? " checked" : "") + " style=\"min-height:auto\"> 只看有电话/邮箱</label>" +
       '  <button type="button" class="pill primary" id="btnShSearch" style="min-height:34px;padding:4px 13px;font-size:12.5px">查询</button>' +
       '  <button type="button" class="pill" id="btnShReset" style="min-height:34px;padding:4px 10px;font-size:12.5px">重置</button>' +
       drawerButtonsHtml +
@@ -835,8 +870,8 @@
 
       '<div class="fg-inbox-split" id="fgShSplitWrap">' +
       '  <div class="fg-inbox-list-card">' +
-      '    <div class="fg-inbox-list-head"><span id="fgShCountLbl">正在加载 7 天内社媒热盘…</span><span>J / K 切换</span></div>' +
-      '    <div class="fg-inbox-rows" id="fgShLeadsList"><div style="padding:20px;color:var(--muted);text-align:center">正在拉取最新社媒热盘…</div></div>' +
+      '    <div class="fg-inbox-list-head"><span id="fgShCountLbl">正在加载近 7 天社媒询盘…</span><span>点击查看详情</span></div>' +
+      '    <div class="fg-inbox-rows" id="fgShLeadsList"><div style="padding:20px;color:var(--muted);text-align:center">正在加载最新社媒询盘…</div></div>' +
       "  </div>" +
       '  <div class="fg-inbox-detail" id="fgShDetailPane">' + renderInspectorHtml(null) + "</div>" +
       "</div>";
@@ -858,18 +893,18 @@
         btn.addEventListener("click", async function () {
           var uid = btn.getAttribute("data-sh-claim");
           btn.disabled = true;
-          btn.textContent = "认领中…";
+          btn.textContent = "转入中…";
           var cr = await apiCall("POST", "/api/social-harvest/leads/" + encodeURIComponent(uid) + "/claim");
           if (cr.ok) {
             state.leads.forEach(function (x) {
               if (x.lead_uid === uid) x.claimed_company_id = (cr.data && cr.data.companyId) || "claimed";
             });
-            if (w.showToast) w.showToast("✅ " + ((cr.data && cr.data.message) || "已认领进团队云端公海"));
+            if (w.showToast) w.showToast("✅ " + ((cr.data && cr.data.message) || "已转入团队客户库"));
             paintQueueAndInspector();
           } else {
             btn.disabled = false;
-            btn.textContent = "📥 一键认领进公海";
-            if (w.showToast) w.showToast("认领失败：" + ((cr.data && cr.data.error) || cr.status));
+            btn.textContent = "📥 转入客户库";
+            if (w.showToast) w.showToast("转入失败：" + ((cr.data && cr.data.error) || cr.status));
           }
         });
       });
@@ -882,7 +917,7 @@
           var fr = await apiCall("POST", "/api/social-harvest/leads/" + encodeURIComponent(uid) + "/feedback", { status: val });
           if (fr.ok) {
             if (w.showToast) {
-              w.showToast(val === "valid" ? "👍 已标记有效（已实时反哺 Bandit 词库加权）" : "🔇 已折叠该条噪音并反哺 AI 去噪学习");
+              w.showToast(val === "valid" ? "👍 已标记为真实需求，系统会优先找同类线索" : "🔇 已过滤该条无效内容，系统后续会自动少收同类信息");
             }
             // Auto-advance selection to next lead in queue for Superhuman/Apollo-speed triage
             var curIdx = state.leads.findIndex(function (x) { return x.lead_uid === uid; });
@@ -927,7 +962,7 @@
                 waLnk.href = u.toString();
               } catch (e) {}
             });
-            if (w.showToast) w.showToast("🎲 已智能改写母语首句并同步更新 WhatsApp 直聊内容");
+            if (w.showToast) w.showToast("🔄 已换一种说法并同步更新 WhatsApp 消息内容");
           }
         });
       });
@@ -939,7 +974,7 @@
           var rv = btn.getAttribute("data-sh-rv") || "";
           var lg = btn.getAttribute("data-sh-lang") || "en";
           if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "copy" }).catch(function () {});
-          _copySafe(txt, "✅ 已复制推荐母语首句（已记录话术 A/B 反馈）");
+          _copySafe(txt, "✅ 已复制建议首条消息");
         });
       });
 
@@ -952,7 +987,7 @@
           var lg = btn.getAttribute("data-sh-lang") || "en";
           var merged = (baseTxt ? baseTxt + "\n" : "") + "Factory Spec & 24h Quote: " + rfqUrl;
           if (rv) apiCall("POST", "/api/social-evolution/reply-track", { variantKey: rv, lang: lg, action: "copy" }).catch(function () {});
-          _copySafe(merged, "🔗 已复制「母语首句 + 专属追踪报价页链接」（买家点开停留≥10秒将微信实时提醒！）");
+          _copySafe(merged, "🔗 已复制「首条消息 + 询价页链接」（客户打开查看≥10秒将微信提醒您）");
         });
       });
 
@@ -962,7 +997,7 @@
             var curSt = w.FG_WA_GUARD.getDailyStats();
             if (curSt.level === "red") {
               var okGo = w.confirm(
-                "⚠️ 防封号提醒：今日已通过本设备外发 " + curSt.count + " 条 WhatsApp 陌生首句（建议单号每日 ≤ 15 条）。\n建议切换备用号码，或改用「🔗 复制首句 + 追踪报价页」引流。\n\n确认仍要直接打开 WhatsApp？"
+                "⚠️ 防封号提醒：今日已通过本设备发了 " + curSt.count + " 条 WhatsApp 新客首条消息（建议单号每日 ≤ 15 条）。\n建议切换备用号码，或改用「🔗 复制消息 + 询价页链接」引流。\n\n确认仍要直接打开 WhatsApp？"
               );
               if (!okGo) {
                 ev.preventDefault();
@@ -1000,7 +1035,7 @@
 
       if (!state.leads.length) {
         listEl.innerHTML =
-          '<div style="padding:26px 16px;color:var(--muted);text-align:center;font-size:13px">当前筛选条件下暂无社媒线索。<br>可切换等级/平台，或前往「🧠 复盘与 AI 进化」查看词库与竞品设置。</div>';
+          '<div style="padding:26px 16px;color:var(--muted);text-align:center;font-size:13px">当前筛选条件下暂无社媒线索。<br>可切换意向级别或平台，或前往「📊 数据复盘」查看关键词与同行设置。</div>';
         detailEl.innerHTML = renderInspectorHtml(null);
         return;
       }
@@ -1057,11 +1092,11 @@
         syncSidebarSocialBadge(s);
         var b = s.budget || {};
         kpi.innerHTML =
-          '<div class="fg-kpi-card"><div class="k">🔥 A级热盘</div><div class="v hi">' + esc(s.gradeA) + '</div><div class="d">高意向优先直聊</div></div>' +
-          '<div class="fg-kpi-card"><div class="k">⚡ B级潜在</div><div class="v">' + esc(s.gradeB) + '</div><div class="d">有采购/参数意向</div></div>' +
-          '<div class="fg-kpi-card"><div class="k">📱 含直联触点</div><div class="v ok">' + esc(s.withContact) + '</div><div class="d">含电话 / 邮箱 / 官网</div></div>' +
-          '<div class="fg-kpi-card"><div class="k">👁️ 盯防竞品</div><div class="v">' + esc(s.activeWatchlists) + '</div><div class="d">自动+人工监控主页</div></div>' +
-          '<div class="fg-kpi-card"><div class="k">💰 Apify 预算</div><div class="v">$' + esc(Number(b.monthApifySpendUsd || 0).toFixed(2)) + '</div><div class="d">熔断上限 $' + esc(b.monthlyCapUsd || 15) + (b.latestRunAt ? " · " + esc(String(b.latestRunAt).slice(5, 16).replace("T", " ")) : "") + "</div></div>";
+          '<div class="fg-kpi-card"><div class="k">🔥 高意向线索</div><div class="v hi">' + esc(s.gradeA) + '</div><div class="d">优先发 WhatsApp 或邮件</div></div>' +
+          '<div class="fg-kpi-card"><div class="k">⚡ 潜在客户</div><div class="v">' + esc(s.gradeB) + '</div><div class="d">有采购或产品意向</div></div>' +
+          '<div class="fg-kpi-card"><div class="k">📱 有联系方式</div><div class="v ok">' + esc(s.withContact) + '</div><div class="d">含电话 / 邮箱 / 官网</div></div>' +
+          '<div class="fg-kpi-card"><div class="k">👁️ 关注同行主页</div><div class="v">' + esc(s.activeWatchlists) + '</div><div class="d">自动+手动关注的主页</div></div>' +
+          '<div class="fg-kpi-card"><div class="k">💰 本月收集费用</div><div class="v">$' + esc(Number(b.monthApifySpendUsd || 0).toFixed(2)) + '</div><div class="d">月上限 $' + esc(b.monthlyCapUsd || 15) + (b.latestRunAt ? " · " + esc(String(b.latestRunAt).slice(5, 16).replace("T", " ")) : "") + "</div></div>";
       }
 
       var cntLbl = container.querySelector("#fgShCountLbl");
@@ -1083,7 +1118,7 @@
         opts.selectUid = "";
       }
       if (cntLbl) {
-        cntLbl.innerHTML = "共匹配 <b>" + esc(listRes.data.total || state.leads.length) + "</b> 条 7 天内热盘（意向分 + 直联优先）";
+        cntLbl.innerHTML = "共找到 <b>" + esc(listRes.data.total || state.leads.length) + "</b> 条近 7 天社媒询盘（高意向、有联系方式优先）";
       }
       paintQueueAndInspector(false);
     }
@@ -1189,17 +1224,17 @@
     if (!getAuthToken()) {
       renderAuthEmptyState(
         container,
-        "请先登录成员账号进入「复盘与 AI 进化中心」",
-        "登录后可管理 Bandit 高产词库、动态去噪黑名单、破冰话术 A/B 胜率、多平台/25 语种 ROI 复盘，以及 T1 国家调度与竞品监控主页。"
+        "请先登录成员账号进入「数据复盘」",
+        "登录后可查看搜索关键词效果、自动屏蔽词、开场白对比、各平台与语种的 ROI（投入产出比）统计，以及重点国家收集计划与同行关注名单。"
       );
       return;
     }
 
     container.innerHTML =
-      '<div class="fg-aiops-tabs" role="tablist" aria-label="AI 进化与复盘模块">' +
-      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "evolution" ? " active" : "") + '" data-aiops-tab="evolution">🧠 AI 自进化引擎</button>' +
-      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "roi" ? " active" : "") + '" data-aiops-tab="roi">📊 渠道与语种 ROI 复盘</button>' +
-      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "settings" ? " active" : "") + '" data-aiops-tab="settings">⚙️ 自动抓取与竞品设置</button>' +
+      '<div class="fg-aiops-tabs" role="tablist" aria-label="数据复盘模块">' +
+      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "evolution" ? " active" : "") + '" data-aiops-tab="evolution">🧠 关键词与话术优化</button>' +
+      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "roi" ? " active" : "") + '" data-aiops-tab="roi">📊 平台与语种 ROI（投入产出）</button>' +
+      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "settings" ? " active" : "") + '" data-aiops-tab="settings">⚙️ 自动收集与同行设置</button>' +
       "</div>" +
       '<div id="fgAiOpsBody"></div>';
 
@@ -1242,9 +1277,9 @@
       syncSidebarSocialBadge(null);
       container.innerHTML =
         '<div class="home-empty" style="padding:14px 8px 6px">' +
-        '  <b>7 天内社媒热盘已就绪</b>' +
-        '  <span>登录团队成员账号后，系统自动汇总最新 YouTube / TikTok / Facebook / Instagram 高意向阀门、PE管道及工业品询盘。</span>' +
-        '  <div class="home-empty-acts"><button type="button" class="pill primary" data-home-sh-login="1" style="min-height:32px;padding:4px 12px;font-size:12.5px">🔑 成员登录查看热盘</button></div>' +
+        '  <b>近 7 天社媒询盘已就绪</b>' +
+        '  <span>登录团队成员账号后，系统自动汇总最新 YouTube / TikTok / Facebook / Instagram / LinkedIn 高意向阀门、PE管道及工业品询盘。</span>' +
+        '  <div class="home-empty-acts"><button type="button" class="pill primary" data-home-sh-login="1" style="min-height:32px;padding:4px 12px;font-size:12.5px">🔑 登录查看社媒询盘</button></div>' +
         "</div>";
       var lb = container.querySelector("button[data-home-sh-login]");
       if (lb) {
@@ -1258,7 +1293,7 @@
 
     if (_homePreviewToken === tok && container.getAttribute("data-loaded") === "1") return;
     _homePreviewToken = tok;
-    container.innerHTML = '<div style="padding:10px 0;color:var(--muted);font-size:12.5px">正在拉取最新 7 天社媒热盘…</div>';
+    container.innerHTML = '<div style="padding:10px 0;color:var(--muted);font-size:12.5px">正在加载近 7 天社媒询盘…</div>';
 
     try {
       var [sumRes, listRes] = await Promise.all([
@@ -1278,8 +1313,8 @@
       var progressHtml = totalAb > 0
         ? '<div id="fgHomeFlywheelBar" style="margin-bottom:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);font-size:11.5px">' +
           '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px">' +
-          '    <span style="font-weight:700;color:var(--brown)">🎯 热盘清零 &amp; AI 飞轮喂料进度</span>' +
-          '    <span style="color:var(--muted)">已质检/认领 <b>' + esc(processed) + "/" + esc(totalAb) + "</b> (" + pct + "%)</span>" +
+          '    <span style="font-weight:700;color:var(--brown)">🎯 近 7 天社媒询盘处理进度</span>' +
+          '    <span style="color:var(--muted)">已处理 <b>' + esc(processed) + "/" + esc(totalAb) + "</b> (" + pct + "%)</span>" +
           "  </div>" +
           '  <div style="height:6px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--orange);transition:width .25s"></div></div>' +
           "</div>"
@@ -1287,7 +1322,7 @@
       if (!leads.length) {
         container.innerHTML =
           progressHtml +
-          '<div style="padding:12px 0;color:var(--muted);font-size:13px">暂无待处理社媒热盘（系统每 6 小时自动抓取 7 天内新评）。</div>';
+          '<div style="padding:12px 0;color:var(--muted);font-size:13px">暂无待处理社媒询盘（系统每 6 小时自动收集 7 天内新评论）。</div>';
         return;
       }
       container.innerHTML =
@@ -1300,10 +1335,10 @@
             '<div class="fg-home-social-item" data-home-open-uid="' + esc(ld.lead_uid) + '">' +
             '  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);flex-wrap:wrap">' +
             '    <div style="display:flex;align-items:center;gap:6px">' +
-            '      <span class="fg-grade-dot grade-' + esc(g) + '">' + esc(g) + " · " + esc(ld.intent_score || 0) + "</span>" +
+            '      <span class="fg-grade-dot grade-' + esc(g) + '">' + esc(GRADE_SHORT[g] || g) + " · " + esc(ld.intent_score || 0) + "分</span>" +
             "      <span>" + esc(PLAT_SHORT[ld.platform] || ld.platform) + "</span>" +
             '      <b style="color:var(--ink)">' + esc(ld.country_cn || ld.country_en || "海外") + "</b>" +
-            (hasC ? '<span class="fg-chip-soft ok">📱 含直联</span>' : "") +
+            (hasC ? '<span class="fg-chip-soft ok">📱 有联系方式</span>' : "") +
             "    </div>" +
             "    <span>" + esc(formatRelativeAge(ld.published_at || ld.first_seen_at)) + "</span>" +
             "  </div>" +
@@ -1322,7 +1357,7 @@
         });
       });
     } catch (e) {
-      container.innerHTML = '<div style="padding:10px 0;color:var(--muted);font-size:12.5px">暂未连接到云端社媒接口，点击右上角进入热盘重试。</div>';
+      container.innerHTML = '<div style="padding:10px 0;color:var(--muted);font-size:12.5px">暂未连接到云端社媒服务，点击右上角进入社媒询盘重试。</div>';
     }
   }
 

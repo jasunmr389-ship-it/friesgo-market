@@ -995,7 +995,7 @@ async function main() {
       assert.equal(radarCheck.degradedAttr, "worldbank", "Homepage radar must render V31-07 degraded banner for staleFallback source");
       assert.ok(radarCheck.bannerText.includes("世行招标沿用上期缓存"));
       assert.equal(radarCheck.valveCards, 1, "Valves product filter chip must narrow cards to 1");
-      assert.ok(radarCheck.btnTextAfter.includes("V3 线索池"), "Promote button must update state after real API call");
+      assert.ok(radarCheck.btnTextAfter.includes("代理协同"), "Promote button must update state after real API call");
 
       // 7b. Open V3 Growth Hub -> Tab 2: 4-in-1 Search Helper, Watchlist, Inline Effort Form (0 window.prompt!)
       await page.evalJs(`(async () => {
@@ -1078,8 +1078,8 @@ async function main() {
           previewHiddenAfterCancel,
           totalChks: allChks.length,
           checkedInitially,
-          hasSellerVisible: previewText.includes("suspected_seller_ad"),
-          hasObservedLabel: previewText.includes("Observed"),
+          hasSellerVisible: previewText.includes("疑似同行广告"),
+          hasObservedLabel: previewText.includes("原帖内容"),
           draftHasArabic: /[\\u0600-\\u06FF]/.test(draftTxt),
         };
       })()`);
@@ -1100,7 +1100,7 @@ async function main() {
         const hasWlCard = Boolean(document.getElementById("v3WatchlistFunnelCard"));
         return { scopeTxt, hasWlCard };
       })()`);
-      assert.ok(tab4Check.scopeTxt.includes("真实成交额与分佣 ROI 将于 Slice 2 接入"));
+      assert.ok(tab4Check.scopeTxt.includes("成交额与分佣 ROI（投入产出比）统计将在后续版本开放"));
       assert.equal(tab4Check.hasWlCard, true);
 
       // 7e. Mobile 360x800 Viewport Overflow Check across Tabs 2, 3, 4 & Radar!

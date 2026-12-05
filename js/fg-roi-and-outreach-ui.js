@@ -63,8 +63,50 @@
   }
 
   function platBadge(p) {
-    var map = { youtube: "▶️ YouTube", tiktok: "🎵 TikTok", facebook: "📘 Facebook", instagram: "📸 Instagram" };
-    return map[String(p || "").toLowerCase()] || esc(p || "other");
+    var map = {
+      youtube: "▶️ YouTube",
+      tiktok: "🎵 TikTok",
+      facebook: "📘 Facebook",
+      instagram: "📸 Instagram",
+      linkedin: "👔 LinkedIn",
+      reddit: "🟠 Reddit",
+      telegram: "✈️ Telegram",
+    };
+    return map[String(p || "").toLowerCase()] || esc(p || "其他");
+  }
+
+  function fmtWatchlistHandle(h) {
+    var s = String(h || "").trim();
+    var map = {
+      apify_linkedin: "LinkedIn 自动收集",
+      scrapecreators_tiktok: "TikTok 自动收集",
+      apify_tiktok: "TikTok 自动收集",
+      apify_facebook: "Facebook 自动收集",
+      apify_instagram: "Instagram 自动收集",
+      apify_youtube: "YouTube 自动收集",
+    };
+    return map[s.toLowerCase()] || s;
+  }
+
+  function fmtBjt(ts) {
+    if (!ts) return "—";
+    var dt = new Date(ts);
+    if (isNaN(dt.getTime())) return String(ts).slice(0, 16).replace("T", " ");
+    return new Date(dt.getTime() + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ");
+  }
+
+  function fmtSendStatus(st) {
+    var map = {
+      sent: "已发送",
+      delivered: "已送达",
+      opened: "客户已打开",
+      clicked: "客户已点击",
+      bounced: "退信",
+      complained: "被举报",
+      failed: "发送失败",
+      queued: "排队中",
+    };
+    return map[String(st || "").toLowerCase()] || String(st || "—");
   }
 
   function renderRoiTab(container) {
@@ -72,8 +114,8 @@
     if (!getAuthToken()) {
       container.innerHTML =
         '<div class="card" style="padding:18px;text-align:center;color:var(--muted)">' +
-        '  <div style="font-size:15px;font-weight:800;color:var(--brown);margin-bottom:6px">📊 渠道 / 语种 / 同行观察号 ROI 复盘看板</div>' +
-        '  <div>请先点击页面顶部 <b>🔒 成员登录</b>，即可按周/按月查看各平台、25 语种、重点国家与竞品账号的真实有效率、报价页回流与发信打开率。</div>' +
+        '  <div style="font-size:15px;font-weight:800;color:var(--brown);margin-bottom:6px">📊 平台与语种 ROI（投入产出比）复盘</div>' +
+        '  <div>请先点击页面顶部 <b>🔒 成员登录</b>，即可按周/按月查看各平台、25 语种、重点国家与同行主页的真实有效率、询价页（RFQ）访问与发信打开率。</div>' +
         "</div>";
       return;
     }
@@ -117,12 +159,12 @@
     var data = res.data;
     var t = data.totals || {};
     var kpis = [
-      { k: "社媒自动线索", v: String(t.socialLeads || 0), d: "A级热盘 " + (t.gradeALeads || 0) + " · 含号 " + (t.withContact || 0) },
-      { k: "已认领进公海", v: String(t.claimedLeads || 0), d: "有效率 " + fmtPct(t.usefulRate) + " (👍" + (t.usefulCount || 0) + "/👎" + (t.noiseCount || 0) + ")" },
-      { k: "报价页真人回流", v: String(t.rfqVisits || 0), d: "点WA " + (t.rfqWaClicks || 0) + " · 正式RFQ " + (t.rfqSubmitted || 0) },
-      { k: "副域名发信追踪", v: String(t.outreachSent || 0), d: "打开率 " + fmtPct(t.outreachOpenRate) + " · 退信 " + (t.outreachBounced || 0) },
-      { k: "Apify 区间花费", v: fmtUsd(t.apifySpendUsd || 0), d: "单条A级成本 " + fmtUsd(t.costPerGradeAUsd) },
-      { k: "永久商机归档", v: String(t.intelArchiveItems || 0), d: "近 " + (data.windowDays || 30) + " 天新增招采" },
+      { k: "社媒自动线索", v: String(t.socialLeads || 0), d: "高意向 " + (t.gradeALeads || 0) + " · 有号码 " + (t.withContact || 0) },
+      { k: "已转入客户库", v: String(t.claimedLeads || 0), d: "有效率 " + fmtPct(t.usefulRate) + " (👍" + (t.usefulCount || 0) + "/👎" + (t.noiseCount || 0) + ")" },
+      { k: "询价页访问人数", v: String(t.rfqVisits || 0), d: "点 WhatsApp " + (t.rfqWaClicks || 0) + " · 正式 RFQ（询价单）" + (t.rfqSubmitted || 0) },
+      { k: "备用邮箱发信", v: String(t.outreachSent || 0), d: "打开率 " + fmtPct(t.outreachOpenRate) + " · 退信 " + (t.outreachBounced || 0) },
+      { k: "自动收集花费", v: fmtUsd(t.apifySpendUsd || 0), d: "单条高意向成本 " + fmtUsd(t.costPerGradeAUsd) },
+      { k: "全球线索库新增", v: String(t.intelArchiveItems || 0), d: "近 " + (data.windowDays || 30) + " 天新增招投标" },
     ];
 
     var kpiHtml =
@@ -192,9 +234,9 @@
         return (
           "<tr>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line);font-weight:800">' + esc(String(x.lang || "en").toUpperCase()) + "</td>" +
-          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.socialLeads) + " / <b>" + esc(x.gradeA) + "A</b></td>" +
+          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.socialLeads) + " / <b>" + esc(x.gradeA) + "条高意向</b></td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(fmtPct(x.usefulRate)) + "</td>" +
-          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.rfqVisits) + " (WA " + esc(x.rfqWaClicks) + ")</td>" +
+          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.rfqVisits) + " (WhatsApp " + esc(x.rfqWaClicks) + ")</td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line);color:var(--good);font-weight:800">' + esc(x.rfqSubmitted) + "</td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.outreachSent) + " (" + esc(fmtPct(x.outreachOpenRate)) + ")</td>" +
           "</tr>"
@@ -207,7 +249,7 @@
         return (
           "<tr>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line);font-weight:700">' + esc(x.country) + "</td>" +
-          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.socialLeads) + " (<b>" + esc(x.gradeA) + "A</b>)</td>" +
+          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.socialLeads) + " (<b>" + esc(x.gradeA) + "高意向</b>)</td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.claimed) + "</td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.intelItems) + "</td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.rfqVisits) + " / <b>" + esc(x.rfqSubmitted) + "</b></td>" +
@@ -222,8 +264,8 @@
         return (
           "<tr>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + platBadge(x.platform) + "</td>" +
-          '<td style="padding:5px 6px;border-bottom:1px solid var(--line);font-weight:700">' + esc(x.handle) + (noisy ? ' <span style="color:var(--danger)">[高噪建议停用]</span>' : "") + "</td>" +
-          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.leads) + " / <b>" + esc(x.gradeA) + "A</b></td>" +
+          '<td style="padding:5px 6px;border-bottom:1px solid var(--line);font-weight:700">' + esc(fmtWatchlistHandle(x.handle)) + (noisy ? ' <span style="color:var(--danger)">[无效过多建议停用]</span>' : "") + "</td>" +
+          '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.leads) + " / <b>" + esc(x.gradeA) + "高意向</b></td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(x.claimed) + "</td>" +
           '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(fmtPct(x.usefulRate)) + " (👍" + esc(x.useful) + "/👎" + esc(x.noise) + ")</td>" +
           "</tr>"
@@ -234,10 +276,10 @@
     out.innerHTML =
       kpiHtml +
       recHtml +
-      makeTable("📱 社媒平台 ROI 对比", ["平台", "总线索", "A级热盘", "含联系方式", "已认领(率)", "有效率(👍/👎)"], platRows, "近 " + state.days + " 天暂无社媒自动抓取数据（配置自动抓取任务后即实时累计）") +
-      makeTable("🌐 25 语种转化效果榜", ["语种", "社媒线索/A级", "有效率", "报价页回流(WA)", "正式RFQ", "副域名发信(打开率)"], langRows, "暂无多语种转化样本，发出母语开发信并附带追踪报价链接后自动统计") +
-      makeTable("🌍 重点国家综合产出 Top 15", ["国家", "社媒线索(A级)", "认领进公海", "招采沉淀", "回流 / 正式RFQ"], countryRows, "暂无国家汇总数据") +
-      makeTable("🎯 同行观察账号含金量排行", ["平台", "观察账号", "线索/A级", "认领", "有效率(👍/👎)"], wlRows, "在「🤖 社媒全自动线索池」添加同行主页并标记 👍/👎 后，此处自动排出最出单的同行账号") +
+      makeTable("📱 各社媒平台 ROI（投入产出比）对比", ["平台", "总线索", "高意向", "有联系方式", "已入库(率)", "有效率(👍/👎)"], platRows, "近 " + state.days + " 天暂无社媒自动收集数据") +
+      makeTable("🌐 25 语种转化效果榜", ["语种", "线索/高意向", "有效率", "询价页访问(WhatsApp)", "正式 RFQ（询价单）", "备用邮箱发信(打开率)"], langRows, "暂无多语种转化记录，发出当地语开发信并附带询价页链接后自动统计") +
+      makeTable("🌍 重点国家综合产出 Top 15", ["国家", "社媒线索(高意向)", "转入客户库", "招投标归档", "访问 / 正式 RFQ"], countryRows, "暂无国家汇总数据") +
+      makeTable("🎯 关注同行主页效果排行", ["平台", "同行主页", "线索/高意向", "已入库", "有效率(👍/👎)"], wlRows, "在「🔥 社媒询盘」或「⚙️ 自动收集与同行设置」添加同行主页并标记 👍/👎 后，此处自动排出效果最好的同行") +
       '<div id="fgOutreachRecentWrap" style="margin-top:8px"></div>';
 
     // Load recent secondary-domain sends quietly if any exist
@@ -250,14 +292,14 @@
             "<tr>" +
             '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(s.to_email) + "</td>" +
             '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(String(s.lang || "en").toUpperCase()) + " · " + esc(s.country_en || "—") + "</td>" +
-            '<td style="padding:5px 6px;border-bottom:1px solid var(--line);font-weight:700">' + esc(s.status) + "</td>" +
-            '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">开 ' + esc(s.open_count || 0) + " · 点 " + esc(s.click_count || 0) + "</td>" +
-            '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(String(s.sent_at || "").slice(0, 16).replace("T", " ")) + "</td>" +
+            '<td style="padding:5px 6px;border-bottom:1px solid var(--line);font-weight:700">' + esc(fmtSendStatus(s.status)) + "</td>" +
+            '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">打开 ' + esc(s.open_count || 0) + " · 点击 " + esc(s.click_count || 0) + "</td>" +
+            '<td style="padding:5px 6px;border-bottom:1px solid var(--line)">' + esc(fmtBjt(s.sent_at)) + "</td>" +
             "</tr>"
           );
         })
         .join("");
-      recentHost.innerHTML = makeTable("📤 近期副域名 HTTP 发信与打开/退信追踪", ["收件人", "语种/国家", "状态", "打开/点击", "发送时间(UTC)"], sRows, "");
+      recentHost.innerHTML = makeTable("📤 近期备用邮箱直发记录与打开/退信追踪", ["收件人", "语种/国家", "状态", "打开/点击", "发送时间(北京时间)"], sRows, "");
     }
   }
 
@@ -284,7 +326,7 @@
     btn.id = "btnOutreachDirectSend";
     btn.className = "pill";
     btn.style.cssText = "min-height:28px;padding:2px 9px;font-size:12px";
-    btn.textContent = "📤 副域名直发 (可选)";
+    btn.textContent = "📤 备用邮箱直发（可选）";
     var statusSpan = d.getElementById("fgEnrichEmailStatus");
     if (statusSpan) {
       hostBar.insertBefore(btn, statusSpan);
@@ -301,11 +343,11 @@
     btn.addEventListener("click", async function () {
       if (!getAuthToken()) {
         panel.hidden = false;
-        panel.innerHTML = '<div style="color:var(--muted)">请先点击页面顶部 <b>🔒 成员登录</b> 后查看副域名直发状态（平时可直接用下方「复制全文」粘贴到企业邮箱发送）。</div>';
+        panel.innerHTML = '<div style="color:var(--muted)">请先点击页面顶部 <b>🔒 成员登录</b> 后查看备用邮箱直发状态（平时可直接点下方「复制」粘贴到自己企业邮箱发送）。</div>';
         return;
       }
       panel.hidden = false;
-      panel.innerHTML = '<div style="color:var(--muted)">正在检查副域名 HTTP 发信通道状态…</div>';
+      panel.innerHTML = '<div style="color:var(--muted)">正在检查备用邮箱直发通道状态…</div>';
       var stRes = await apiCall("GET", "/api/outreach/status");
       if (!stRes.ok || !stRes.data || !stRes.data.ok) {
         panel.innerHTML = '<div style="color:var(--danger)">无法读取发信配置：' + esc((stRes.data && stRes.data.error) || stRes.status) + "</div>";
@@ -314,12 +356,12 @@
       var st = stRes.data;
       if (!st.configured) {
         panel.innerHTML =
-          '<div style="font-weight:800;color:var(--brown);margin-bottom:4px">🛡️ 主域名零风险保护中 · 当前未启用云端副域名直发</div>' +
+          '<div style="font-weight:800;color:var(--brown);margin-bottom:4px">🛡️ 当前未启用站内一键直发（保护公司主域名安全）</div>' +
           '<div style="color:var(--ink);line-height:1.55">' +
-          "  团队当前默认推荐 <b>【复制开发信 → 用公司企业邮箱发送】</b>（并点旁边的「✅ 发前验真邮箱」防退信）。<br>" +
-          "  如后续想在工作台一键直发并追踪打开/退信，管理员只需购买一个独立副域名（绝不用主域名），在 Cloudflare Worker 配置 " +
-          "  <code>RESEND_API_KEY</code>（免费 3,000 封/月）或 <code>BREVO_API_KEY</code> + <code>OUTREACH_FROM_EMAIL</code> + <code>OUTREACH_BLOCKED_PRIMARY_DOMAINS</code> 即可自动激活。" +
+          "  日常推荐直接 <b>【复制开发信 → 用自己企业邮箱发送】</b>（发送前可点旁边「✅ 发前检查邮箱」防退信）。" +
           "</div>" +
+          '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;color:var(--muted);font-size:11.5px">⚙️ 管理员高级设置（开通站内直发接口说明）</summary>' +
+          '<div style="margin-top:4px;color:var(--muted);font-size:11.5px;line-height:1.5">管理员购买独立备用域名（勿用主域名）后，在服务器配置 Resend 或 Brevo 密钥及发件邮箱、主域名保护列表即可启用。</div></details>' +
           '<div style="margin-top:6px"><button type="button" class="pill" id="btnCloseOutreachPanel" style="min-height:26px;padding:2px 10px;font-size:11.5px">知道了</button></div>';
         var closeBtn = d.getElementById("btnCloseOutreachPanel");
         if (closeBtn) closeBtn.addEventListener("click", function () { panel.hidden = true; });
@@ -331,7 +373,7 @@
       var bodyText = readElText("emBodyOut");
       if (!toEmail || !subject || bodyText.length < 10) {
         panel.innerHTML =
-          '<div style="color:var(--danger)">请先填写收件人邮箱并生成完整的开发信主题与正文，然后再点「📤 副域名直发」。</div>' +
+          '<div style="color:var(--danger)">请先填写收件人邮箱并生成完整的开发信主题与正文，然后再点「📤 备用邮箱直发」。</div>' +
           '<div style="margin-top:6px"><button type="button" class="pill" id="btnCloseOutreachPanel" style="min-height:26px;padding:2px 10px;font-size:11.5px">关闭</button></div>';
         var cb1 = d.getElementById("btnCloseOutreachPanel");
         if (cb1) cb1.addEventListener("click", function () { panel.hidden = true; });
@@ -339,12 +381,12 @@
       }
 
       panel.innerHTML =
-        '<div style="font-weight:800;color:var(--brown);margin-bottom:4px">📤 确认通过独立副域名直接发送（' + esc(String(st.provider || "").toUpperCase()) + "）</div>" +
+        '<div style="font-weight:800;color:var(--brown);margin-bottom:4px">📤 确认通过独立备用邮箱直接发送</div>' +
         '<div style="line-height:1.6;color:var(--ink)">' +
-        "  <div><b>发件副域名：</b>" + esc(st.fromEmail) + "（今日已发 " + esc(st.dailyUsed) + "/" + esc(st.dailyLimit) + " 封）</div>" +
+        "  <div><b>发件邮箱：</b>" + esc(st.fromEmail) + "（今日已发 " + esc(st.dailyUsed) + "/" + esc(st.dailyLimit) + " 封）</div>" +
         "  <div><b>收件人：</b>" + esc(toEmail) + "</div>" +
         "  <div><b>主题：</b>" + esc(subject) + "</div>" +
-        '  <div style="color:var(--muted);font-size:11.5px">发送前系统将自动执行：① MX 验真防退信 ② 退订黑名单校验 ③ 历史硬退信拦截。</div>' +
+        '  <div style="color:var(--muted);font-size:11.5px">发送前系统会自动检查：① 邮箱能否收信（MX） ② 是否在拒收名单 ③ 是否曾经退信。</div>' +
         "</div>" +
         '<div class="pills" style="margin-top:8px;gap:6px">' +
         '  <button type="button" class="pill primary" id="btnConfirmOutreachSend" style="min-height:28px;padding:2px 12px;font-size:12px">✅ 确认立即发送</button>' +
@@ -376,9 +418,9 @@
           return;
         }
         panel.innerHTML =
-          '<div style="color:var(--good);font-weight:800">✅ 副域名直发成功！（今日已用 ' + esc(r.data.dailyUsed) + "/" + esc(r.data.dailyLimit) + " 封）</div>" +
-          '<div style="color:var(--muted);margin-top:2px">回执编号：' + esc(r.data.providerMsgId || r.data.id) + " · 后续打开/点击/退信将自动同步到「📊 渠道/语种 ROI 复盘」。</div>";
-        if (w.showToast) w.showToast("已通过副域名发送开发信，打开/退信将自动回传复盘看板");
+          '<div style="color:var(--good);font-weight:800">✅ 备用邮箱发送成功！（今日已用 ' + esc(r.data.dailyUsed) + "/" + esc(r.data.dailyLimit) + " 封）</div>" +
+          '<div style="color:var(--muted);margin-top:2px">回执编号：' + esc(r.data.providerMsgId || r.data.id) + " · 后续客户打开、点击或退信将自动同步到「📊 数据复盘」。</div>";
+        if (w.showToast) w.showToast("已通过备用邮箱发送开发信，打开和退信将自动记录到数据复盘");
       });
     });
   }

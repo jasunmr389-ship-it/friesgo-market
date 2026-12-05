@@ -129,16 +129,87 @@
 
   var POOL_STAGE_LABELS = {
     raw_pending: "待核实线索",
-    verified_pool: "有效公海",
+    verified_pool: "待分配客户",
     active: "跟进中",
   };
 
   var COMP_STATUS_LABELS = {
-    unchecked: "未背调",
+    unchecked: "未核查",
     review: "复核中",
     approved: "✅ 已审批通过",
-    blocked: "⛔ 合规阻断",
+    blocked: "⛔ 禁止交易",
   };
+
+  var CHANNEL_LABELS = {
+    email: "邮件",
+    whatsapp: "WhatsApp",
+    phone: "电话",
+    linkedin: "LinkedIn",
+    quote: "报价",
+    coordination: "内部协调",
+    manual: "手动记录",
+  };
+
+  var OUTCOME_LABELS = {
+    sent: "已发送",
+    no_answer: "未接通",
+    hung_up: "被挂断",
+    replied: "客户已回复",
+    inquiry: "获得询盘",
+    quote_sent: "已发报价单",
+    rejected: "客户拒绝",
+    unsubscribed: "要求退订",
+    coordinated: "已内部协调",
+  };
+
+  var VERIFY_LEVEL_LABELS = {
+    unverified: "待核实",
+    mx_valid: "邮箱有效（MX）",
+    verified: "已验证",
+    invalid: "无效邮箱",
+    bounced: "曾退信",
+  };
+
+  var SOURCE_TYPE_LABELS = {
+    manual: "手动录入",
+    osm: "免费地图",
+    customs_csv: "提单/表格导入",
+    worldbank: "招投标商机",
+    expo: "展会名录",
+    website: "官网录入",
+    social: "社媒询盘",
+    intel: "全球线索库",
+  };
+
+  function fmtChannel(ch) {
+    return CHANNEL_LABELS[String(ch || "").toLowerCase()] || String(ch || "记录");
+  }
+
+  function fmtOutcome(out) {
+    return OUTCOME_LABELS[String(out || "").toLowerCase()] || String(out || "");
+  }
+
+  function fmtVerifyLevel(lv) {
+    return VERIFY_LEVEL_LABELS[String(lv || "").toLowerCase()] || String(lv || "待核实");
+  }
+
+  function fmtCountsSummary(obj) {
+    if (!obj || typeof obj !== "object") return "完成";
+    var map = {
+      companies: "客户",
+      contacts: "联系人",
+      events: "跟进记录",
+      quotes: "报价记录",
+      compliance_logs: "发货自查记录",
+      raw_osm_pool: "免费地图待确认",
+      feedback: "反馈记录",
+      employees: "成员账号",
+    };
+    var parts = Object.keys(obj).map(function (k) {
+      return (map[k] || k) + " " + obj[k] + " 条";
+    });
+    return parts.length ? parts.join(" · ") : "完成";
+  }
 
   var FB_STATUS_LABELS = {
     open: { txt: "待评估", cls: "meta-pill" },
@@ -248,7 +319,7 @@
       '<div id="cloudAuthModal" class="fg-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cloudAuthTitle" hidden>'
       + '<div class="fg-modal-dialog">'
       + '  <div class="fg-modal-head">'
-      + '    <h3 id="cloudAuthTitle">🔐 FriesGo 团队工作台登录与安全</h3>'
+      + '    <h3 id="cloudAuthTitle">🔐 团队成员登录与账号安全</h3>'
       + '    <button type="button" class="pill" data-close-modal="cloudAuthModal" style="min-height:28px;padding:2px 9px;font-size:12px">× 关闭</button>'
       + '  </div>'
       + '  <div id="cloudAuthBody"></div>'
@@ -268,7 +339,7 @@
       + '<div id="cloudMigrateModal" class="fg-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cloudMigTitle" hidden>'
       + '<div class="fg-modal-dialog" style="max-width:680px">'
       + '  <div class="fg-modal-head">'
-      + '    <h3 id="cloudMigTitle">📤 本机历史客户 6 步安全迁入云端公海库</h3>'
+      + '    <h3 id="cloudMigTitle">📤 本机历史客户安全导入团队客户库（6 步）</h3>'
       + '    <button type="button" class="pill" data-close-modal="cloudMigrateModal" style="min-height:28px;padding:2px 9px;font-size:12px">× 关闭</button>'
       + '  </div>'
       + '  <div id="cloudMigrateBody"></div>'
@@ -325,12 +396,12 @@
       var nm = st.employee.display_name || st.employee.login_id;
       var shortNm = isNarrow && nm.length > 4 ? (nm.slice(0, 4) + "…") : nm;
       if (st.requireTotpSetup) {
-        fullTxt = "⚠️ 请绑定 2FA · " + nm;
-        txt = isNarrow ? ("⚠️ 绑2FA · " + shortNm) : fullTxt;
+        fullTxt = "⚠️ 请绑定 2FA（手机验证码） · " + nm;
+        txt = isNarrow ? ("⚠️ 绑验证码 · " + shortNm) : fullTxt;
         cls = "pill danger";
       } else if (st.restoreFrozen) {
-        fullTxt = "🔒 恢复冻结中 · " + nm;
-        txt = isNarrow ? "🔒 恢复冻结" : fullTxt;
+        fullTxt = "🔒 恢复备份中 · " + nm;
+        txt = isNarrow ? "🔒 恢复中" : fullTxt;
         cls = "pill danger";
       } else if (st.syncStatus === "syncing") {
         fullTxt = "🔄 同步中 · " + nm;
@@ -419,21 +490,21 @@
         : '';
 
       if (st.restoreFrozen) {
-        syncLine.innerHTML = '🔒 <b>系统恢复冻结保护中：</b>总负责人刚执行了云端备份恢复，正在等待「恢复后安全重核验」解冻（当前暂停业务写入，防止退订/停用数据回退）。'
+        syncLine.innerHTML = '🔒 <b>系统正在恢复备份（暂时只读）：</b>管理员刚执行了云端备份恢复，正在等待最终安全核验后解冻（当前暂停修改，防止数据回退）。'
           + (st.employee && st.employee.role === "super_admin"
-              ? ' <button type="button" class="pill danger" id="btnCloudOpenAdminUnfreeze" style="min-height:24px;padding:1px 8px;font-size:11.5px">🛡️ 去管理后台重核验解冻</button>'
+              ? ' <button type="button" class="pill danger" id="btnCloudOpenAdminUnfreeze" style="min-height:24px;padding:1px 8px;font-size:11.5px">🛡️ 去管理后台核验解冻</button>'
               : '');
       } else if (st.syncStatus === "offline") {
-        syncLine.innerHTML = '🟡 <b>当前离线</b>（本地待同步 <b>' + st.pendingCount + '</b>/' + (st.maxPendingQueue || 200) + ' 条，尚未写入云端库；离线期间禁止宣告防撞单锁成功）'
-          + ' <button type="button" class="pill" id="btnCloudRetrySync" style="min-height:24px;padding:1px 8px;font-size:11.5px">立即补传同步</button>'
+        syncLine.innerHTML = '🟡 <b>当前断网</b>（本机暂存 <b>' + st.pendingCount + '</b>/' + (st.maxPendingQueue || 200) + ' 条待上传；断网期间无法确认同事是否已联系）'
+          + ' <button type="button" class="pill" id="btnCloudRetrySync" style="min-height:24px;padding:1px 8px;font-size:11.5px">立即同步</button>'
           + failedBtn + pwdHintBtn;
       } else if (st.syncStatus === "error") {
         syncLine.innerHTML = '🔴 <b>同步待处理：</b>' + esc(st.lastError || "网络或云端异常")
-          + (st.pendingCount ? ('（本地已安全保留 <b>' + st.pendingCount + '</b> 条待传记录）') : '')
+          + (st.pendingCount ? ('（本机已安全保留 <b>' + st.pendingCount + '</b> 条待上传记录）') : '')
           + ' <button type="button" class="pill" id="btnCloudRetrySync" style="min-height:24px;padding:1px 8px;font-size:11.5px">点击重试同步</button>'
           + failedBtn + pwdHintBtn;
       } else {
-        syncLine.innerHTML = '🟢 <b>云端权威公海已同步</b>（最近同步 ' + esc(ts) + ' · 当前成员：' + esc(st.employee.display_name) + ' / ' + esc(roleLabel(st.employee.role)) + '）' + pwdHintBtn;
+        syncLine.innerHTML = '🟢 <b>团队客户库已同步</b>（最近同步 ' + esc(ts) + ' · 当前成员：' + esc(st.employee.display_name) + ' / ' + esc(roleLabel(st.employee.role)) + '）' + pwdHintBtn;
       }
 
       var retryBtn = document.getElementById("btnCloudRetrySync");
@@ -500,8 +571,8 @@
       + pageItems.map(function (f) {
           var ev = f.event || {};
           return '<div class="fb-log-item" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'
-            + '<div><b>[' + esc(ev.channel || "event") + ' / ' + esc(ev.action_outcome || "") + ']</b> ' + esc(ev.summary || "（无摘要）")
-            + '<div style="color:var(--danger);font-size:12px;margin-top:2px">原因 (HTTP ' + esc(f.status) + ')：' + esc(f.error) + '</div>'
+            + '<div><b>[' + esc(fmtChannel(ev.channel)) + (ev.action_outcome ? (' / ' + esc(fmtOutcome(ev.action_outcome))) : '') + ']</b> ' + esc(ev.summary || "（无备注）")
+            + '<div style="color:var(--danger);font-size:12px;margin-top:2px">原因：' + esc(f.error) + '</div>'
             + '<div class="src-ok">事件 ID：' + esc(ev.event_id) + ' · 失败于 ' + esc(fmtBjt(f.failedAt)) + '</div></div>'
             + '<button type="button" class="pill" data-dismiss-failed="' + esc(ev.event_id) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">移除此条</button>'
             + '</div>';
@@ -545,14 +616,14 @@
     // Case A: Logged in as super_admin who MUST complete mandatory 2FA enrollment
     if (st.loggedIn && st.requireTotpSetup) {
       body.innerHTML =
-        '<div class="v2-guard-bar lv-red"><b>🛡️ 总负责人强制双重身份验证（2FA）绑定：</b>按安全铁律，总负责人必须先在手机验证器 App（Google / Microsoft Authenticator 或 iPhone 密码）完成 6 位动态码绑定，才能访问公海库与管理权限。</div>'
-        + '<div class="pills" style="margin:8px 0"><button type="button" class="pill primary" id="btnStartTotpSetup">① 生成 2FA 密钥与 8 组应急恢复码</button></div>'
+        '<div class="v2-guard-bar lv-red"><b>🛡️ 管理员绑定 2FA（手机动态验证码）：</b>为保护客户数据安全，管理员首次登录需先在手机验证器 App（Google / Microsoft Authenticator 或 iPhone 密码）绑定 6 位动态验证码，绑定后即可管理团队客户库。</div>'
+        + '<div class="pills" style="margin:8px 0"><button type="button" class="pill primary" id="btnStartTotpSetup">① 生成验证密钥与 8 组备用恢复码</button></div>'
         + '<div id="totpSetupOutput"></div>'
         + '<div id="totpConfirmBox" hidden style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)">'
         + '  <label for="inpTotpConfirmCode" style="display:block;font-size:12px;font-weight:800;color:var(--brown);margin-bottom:4px">② 输入手机验证器当前显示的 6 位动态验证码：</label>'
         + '  <div style="display:flex;gap:8px;flex-wrap:wrap">'
         + '    <input id="inpTotpConfirmCode" type="text" inputmode="numeric" maxlength="6" placeholder="例如 123456" style="flex:1;min-width:140px;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">'
-        + '    <button type="button" class="pill primary" id="btnConfirmTotp">确认启用 2FA</button>'
+        + '    <button type="button" class="pill primary" id="btnConfirmTotp">确认启用手机验证码</button>'
         + '  </div>'
         + '</div>'
         + '<div style="margin-top:12px;text-align:right"><button type="button" class="pill" id="btnAuthLogout">退出登录</button></div>';
@@ -578,7 +649,7 @@
         var code = document.getElementById("inpTotpConfirmCode").value.trim();
         global.FG_CLOUD.totpConfirm(code).then(function (r) {
           if (!r.ok) { toast(r.data.error || "验证码不匹配"); return; }
-          toast("✅ 总负责人 2FA 已启用，欢迎进入 FriesGo 团队云端工作台！");
+          toast("✅ 手机动态验证码已启用，欢迎进入团队客户库！");
           document.getElementById("cloudAuthModal").hidden = true;
           loadCloudActiveTab();
           fetchCloudCompaniesForBinding(true);
@@ -604,9 +675,9 @@
         + (emp.must_reset_pwd ? '<div style="color:var(--brown);font-weight:800;margin-top:4px">💡 您当前使用的是初始密码，建议在下方修改为个人专属密码（不阻断当前业务使用）。</div>' : '')
         + '</div>'
         + '<div class="pills" style="margin:8px 0">'
-        + '  <button type="button" class="pill primary" id="btnOpenMigrateFromAuth">📤 6 步迁入本机历史客户</button>'
+        + '  <button type="button" class="pill primary" id="btnOpenMigrateFromAuth">📤 把本机老客户导入团队库</button>'
         + (isAdmin ? '  <button type="button" class="pill good-btn" id="btnOpenAdminFromAuth">🛡️ 成员权限 / 设备与备份管理</button>' : '')
-        + '  <button type="button" class="pill danger" id="btnAuthLogout">🚪 安全退出（清本机私有缓存）</button>'
+        + '  <button type="button" class="pill danger" id="btnAuthLogout">🚪 安全退出登录</button>'
         + '</div>'
         + '<details class="adv-drawer" style="margin-top:10px"' + (openPwdDrawer ? ' open' : '') + '>'
         + '  <summary>🔑 修改我的登录密码（修改后自动踢下线其他设备）</summary>'
@@ -642,7 +713,7 @@
       }
       document.getElementById("btnAuthLogout").addEventListener("click", function () {
         global.FG_CLOUD.logout().then(function () {
-          toast("已安全退出并清除本机私有缓存与会话令牌");
+          toast("已安全退出登录");
           document.getElementById("cloudAuthModal").hidden = true;
         });
       });
@@ -665,9 +736,9 @@
     var showTotp = Boolean(extraState && extraState.requireTotp);
     var preLoginId = (extraState && extraState.loginId) || "";
     body.innerHTML =
-      '<p class="flag-note" style="margin:0 0 10px">外部访客无需登录即可免费使用公开 146+ 国市场数据与本地工具（数据仅存访客自己浏览器）。团队成员请用管理员统一开通的<b>独立成员账号与密码</b>登录以接入团队云端公海库。</p>'
+      '<p class="flag-note" style="margin:0 0 10px">外部访客无需登录即可免费查看 146 国市场数据与常用工具（数据仅存自己电脑浏览器）。团队成员请用管理员开通的<b>独立账号和密码</b>登录，进入团队客户库。</p>'
       + '<form id="cloudLoginForm" style="display:grid;gap:8px">'
-      + '  <div><label for="inpCloudLoginId" style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px">成员登录名（管理员统一开通，不开放自注册）</label>'
+      + '  <div><label for="inpCloudLoginId" style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px">成员登录名（由管理员统一开通）</label>'
       + '    <input id="inpCloudLoginId" type="text" autocomplete="username" value="' + esc(preLoginId) + '" placeholder="例如：boss / zhangsan" style="width:100%;min-height:36px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></div>'
       + '  <div><label for="inpCloudPwd" style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px">登录密码</label>'
       + '    <div style="display:flex;gap:6px;align-items:center">'
@@ -675,12 +746,12 @@
       + '      <button type="button" class="pill" data-toggle-pwd="inpCloudPwd" style="min-height:36px;padding:4px 10px;font-size:12px;white-space:nowrap">👁️ 显示</button>'
       + '    </div></div>'
       + '  <div id="cloudLoginTotpWrap"' + (showTotp ? '' : ' hidden') + '>'
-      + '    <label for="inpCloudTotp" style="display:block;font-size:12px;font-weight:800;color:var(--brown);margin-bottom:3px">总负责人 2FA 动态验证码（6 位数字或一次性恢复码）</label>'
+      + '    <label for="inpCloudTotp" style="display:block;font-size:12px;font-weight:800;color:var(--brown);margin-bottom:3px">管理员 2FA（手机动态验证码，6 位数字或备用恢复码）</label>'
       + '    <input id="inpCloudTotp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="输入手机验证器 6 位动态码" style="width:100%;min-height:36px;padding:5px 10px;border:1px solid var(--orange);border-radius:8px;background:var(--surface);color:var(--ink)">'
       + '  </div>'
       + '  <div id="cloudLoginErr" style="font-size:12px;color:var(--danger);font-weight:700"></div>'
       + '  <div class="pills" style="margin-top:4px">'
-      + '    <button type="submit" class="pill primary" id="btnCloudDoLogin">🔓 登录 FriesGo 团队工作台</button>'
+      + '    <button type="submit" class="pill primary" id="btnCloudDoLogin">🔓 登录团队账号</button>'
       + '  </div>'
       + '</form>';
 
@@ -718,7 +789,7 @@
         if (r.data.employee && r.data.employee.must_reset_pwd) {
           toast("✅ 欢迎回来，" + empName + "！建议方便时点击右上角修改初始密码（不阻断业务）");
         } else {
-          toast("✅ 欢迎回来，" + empName + "！已接入团队云端公海库");
+          toast("✅ 欢迎回来，" + empName + "！已同步团队客户库");
         }
         document.getElementById("cloudAuthModal").hidden = true;
         global.FG_CLOUD.flushPendingQueue().then(function () {
@@ -764,7 +835,7 @@
     if (mode === "local") return;
     var body = document.getElementById("cloudPoolListBody");
     if (!body) return;
-    body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">🔄 正在从公司云端 D1 加载…</div>';
+    body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">🔄 正在加载团队客户数据…</div>';
 
     if (mode === "team") {
       global.FG_CLOUD.listRecentEvents(false).then(function (r) {
@@ -774,7 +845,7 @@
         }
         var evs = r.data.events || [];
         if (!evs.length) {
-          body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">暂无团队跟进记录，点开任意公海企业点击「⚡ 开始联系」后即可自动沉淀。</div>';
+          body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">暂无团队跟进记录，点开任意客户点击「⚡ 联系客户」后会自动记录在这里。</div>';
           return;
         }
         body.innerHTML = '<div class="fb-log-list" style="max-height:none">' + evs.map(function (ev) {
@@ -784,8 +855,8 @@
             + '  <div><b>' + esc(ev.canonical_name) + '</b> <span class="meta-pill" style="padding:1px 6px;font-size:11px">' + esc(ev.country_en) + '</span> <span class="' + stInfo.cls + '" style="font-size:11px">' + esc(stInfo.txt) + '</span></div>'
             + '  <span class="src-ok">' + esc(fmtBjt(ev.occurred_at)) + '</span>'
             + '</div>'
-            + '<div style="margin-top:4px">👤 <b>' + esc(ev.employee_name) + '</b> · [' + esc(ev.channel) + ' / ' + esc(ev.action_outcome) + '] ' + esc(ev.summary || "（无备注）") + '</div>'
-            + '<div style="margin-top:6px"><button type="button" class="pill" data-open-cloud-comp="' + esc(ev.company_id) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">📂 查看企业档案</button></div>'
+            + '<div style="margin-top:4px">👤 <b>' + esc(ev.employee_name) + '</b> · [' + esc(fmtChannel(ev.channel)) + (ev.action_outcome ? (' / ' + esc(fmtOutcome(ev.action_outcome))) : '') + '] ' + esc(ev.summary || "（无备注）") + '</div>'
+            + '<div style="margin-top:6px"><button type="button" class="pill" data-open-cloud-comp="' + esc(ev.company_id) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">📂 查看客户详情</button></div>'
             + '</div>';
         }).join("") + '</div>';
         bindPoolListActions(body);
@@ -797,20 +868,20 @@
       var ctry = (document.getElementById("cloudPoolCountry") || {}).value || "ALL";
       global.FG_CLOUD.listOsmPool(ctry).then(function (r) {
         if (!r.ok) {
-          body.innerHTML = '<div class="v2-guard-bar lv-red">加载 OSM 待核实池失败：' + esc((r.data && r.data.error) || "网络异常") + '</div>';
+          body.innerHTML = '<div class="v2-guard-bar lv-red">加载免费地图待确认名单失败：' + esc((r.data && r.data.error) || "网络异常") + '</div>';
           return;
         }
         var rows = r.data.items || [];
         if (!rows.length) {
-          body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">OSM 待核实线索池暂无记录（与公司正式企业主档物理隔离，遵守 ODbL 许可）。在「找客户 → 地图找客」用免费地图搜索后点「📥 存为客户」即可自动去重入池。</div>';
+          body.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted)">免费地图待确认名单暂无记录。在「找客户 → 地图找客」用免费地图搜索后，点「📥 存为客户」会自动暂存到这里等待核实。</div>';
           return;
         }
-        body.innerHTML = '<div class="flag-note" style="margin:0 0 8px">⚖️ 物理隔离表 <code>raw_osm_pool</code>（© OpenStreetMap contributors · ODbL 1.0）：人工核实有效后点击「核实转入正式公海」进入统一企业主库。</div>'
+        body.innerHTML = '<div class="flag-note" style="margin:0 0 8px">⚖️ 以下为免费地图（OpenStreetMap）找到的待确认企业：人工核实有效后，点「✓ 确认有效，转入客户库」即可正式跟进。</div>'
           + '<div class="fb-log-list" style="max-height:none">' + rows.map(function (it) {
             return '<div class="fb-log-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
               + '<div><b>' + esc(it.name) + '</b> <span class="meta-pill" style="padding:1px 6px;font-size:11px">' + esc(it.country_en) + (it.city ? (" · " + esc(it.city)) : "") + '</span>'
-              + '<div class="src-ok">' + esc(it.category || "OSM") + ' · 采集于 ' + esc(fmtBjt(it.collected_at, { dateOnly: true })) + '</div></div>'
-              + '<button type="button" class="pill primary" data-promote-osm="' + esc(it.id) + '" style="min-height:28px;padding:3px 10px;font-size:12px">✓ 核实转入正式公海</button>'
+              + '<div class="src-ok">' + esc(it.category || "免费地图") + ' · 收集于 ' + esc(fmtBjt(it.collected_at, { dateOnly: true })) + '</div></div>'
+              + '<button type="button" class="pill primary" data-promote-osm="' + esc(it.id) + '" style="min-height:28px;padding:3px 10px;font-size:12px">✓ 确认有效，转入客户库</button>'
               + '</div>';
           }).join("") + '</div>';
         body.querySelectorAll("[data-promote-osm]").forEach(function (b) {
@@ -818,7 +889,7 @@
             var oid = b.getAttribute("data-promote-osm");
             global.FG_CLOUD.promoteOsmLead(oid, {}).then(function (res) {
               if (!res.ok) { toast((res.data && res.data.error) || "转入失败"); return; }
-              toast("✅ 已核实转入正式公海主库！");
+              toast("✅ 已确认有效，转入团队客户库！");
               loadCloudActiveTab();
               fetchCloudCompaniesForBinding(true);
             });
@@ -848,7 +919,7 @@
     };
     global.FG_CLOUD.listCompanies(params).then(function (r) {
       if (!r.ok) {
-        body.innerHTML = '<div class="v2-guard-bar lv-red">拉取公海库失败：' + esc((r.data && r.data.error) || "请检查网络或重新登录") + '</div>';
+        body.innerHTML = '<div class="v2-guard-bar lv-red">加载团队客户库失败：' + esc((r.data && r.data.error) || "请检查网络或重新登录") + '</div>';
         return;
       }
       uiState.total = Number(r.data.total || 0);
@@ -882,7 +953,7 @@
     var pager = document.getElementById("cloudPoolPager");
     if (!body) return;
     if (!uiState.items.length) {
-      body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted)">当前筛选条件下公海库暂无企业记录。可点击上方「⚡ 一键汇入商机库+社媒热盘」或「＋ 新增公海企业」。</div>';
+      body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted)">当前筛选条件下暂无客户记录。可点击上方「⚡ 同步最新线索」或「＋ 新增」。</div>';
       if (pager) pager.innerHTML = "";
       return;
     }
@@ -893,7 +964,7 @@
         { key: "已建联", label: "📤 已联系/已建联", items: [] },
         { key: "有意向", label: "🔥 有意向/推进中", items: [] },
         { key: "已报价", label: "📄 已报价/成交", items: [] },
-        { key: "Plan B 备选", label: "📌 Plan B / 过滤", items: [] },
+        { key: "Plan B 备选", label: "📌 后续备选 / 同行", items: [] },
       ];
       uiState.items.forEach(function (c) {
         var st = String(c.stage || "待开发");
@@ -949,16 +1020,17 @@
       var buyerTypeZh = prof.buyer_type_zh || c.buyer_type || "待分类客户";
       var industryZh = prof.industry_zh || c.industry_type || "";
       var productsZh = prof.products_zh || c.product_summary || "";
-      var summaryZh = prof.summary_zh || c.note || "暂无中文详细简介（下次自动背调周期将联网补全）。";
-      var srcMap = { intel_buyer: "商机库", social_youtube: "YouTube", social_tiktok: "TikTok", social_facebook: "Facebook", social_instagram: "Instagram", social_reddit: "Reddit", social_telegram: "Telegram", social_linkedin: "LinkedIn", manual: "手工", osm: "OSM" };
+      var summaryZh = prof.summary_zh || c.note || "暂无中文简介（系统将定期联网补充）。";
+      var srcMap = { intel_buyer: "全球线索库", social_youtube: "YouTube", social_tiktok: "TikTok", social_facebook: "Facebook", social_instagram: "Instagram", social_reddit: "Reddit", social_telegram: "Telegram", social_linkedin: "LinkedIn", manual: "手动录入", osm: "免费地图" };
       var srcTag = pm.source_channel ? ('<span class="meta-pill" style="padding:1px 6px;font-size:11px">来源:' + esc(srcMap[pm.source_channel] || pm.source_channel) + '</span>') : '';
+      var stageDisplay = c.stage === "Plan B 备选" ? "后续备选" : (c.stage || "待开发");
       var extraBadges = '<span class="meta-pill" style="padding:1px 6px;font-size:11px;font-weight:800;color:' + tierColor + '">' + esc(tier) + '级</span> '
         + '<span class="meta-pill" style="padding:1px 6px;font-size:11px;font-weight:700;color:var(--brown)">🏷️ ' + esc(buyerTypeZh) + '</span> '
         + (industryZh ? ('<span class="meta-pill" style="padding:1px 6px;font-size:11px">🏭 ' + esc(industryZh) + '</span> ') : '')
         + (prof.scale_hint_zh ? ('<span class="meta-pill" style="padding:1px 6px;font-size:11px">📏 ' + esc(prof.scale_hint_zh) + '</span> ') : '')
-        + '<span class="meta-pill" style="padding:1px 6px;font-size:11px">阶段:' + esc(c.stage || "待开发") + '</span> '
+        + '<span class="meta-pill" style="padding:1px 6px;font-size:11px">阶段:' + esc(stageDisplay) + '</span> '
         + srcTag;
-      if (pm.plan_b_wake_at) extraBadges += ' <span class="meta-pill" style="padding:1px 6px;font-size:11px;color:var(--med)">📌 Plan B 唤醒:' + esc(pm.plan_b_wake_at) + '</span>';
+      if (pm.plan_b_wake_at) extraBadges += ' <span class="meta-pill" style="padding:1px 6px;font-size:11px;color:var(--med)">📌 备选提醒:' + esc(pm.plan_b_wake_at) + '</span>';
       if (pm.peer_class === "direct_peer") extraBadges += ' <span class="mx-bad" style="font-size:11px">🚫 直接同行</span>';
       else if (pm.peer_class === "potential_partner") extraBadges += ' <span class="mx-ok" style="font-size:11px">🤝 潜在合作方</span>';
       if (c.is_stale_27d) extraBadges += ' <span class="meta-pill" style="padding:1px 6px;font-size:11px;font-weight:800;color:#b45309;border-color:#f59e0b;background:rgba(245,158,11,0.14)">⏰ 已超 ' + esc(c.stale_days) + ' 天未跟进</span>';
@@ -966,10 +1038,10 @@
       if (pm.russia_reexport_risk === "suspect") extraBadges += ' <span class="mx-bad" style="font-size:11px">🔴 疑似涉俄转口</span>';
 
       var lastEv = c.last_event_summary && c.last_event_summary.employee_name
-        ? ('最近动态：<b>' + esc(c.last_event_summary.employee_name) + '</b> · ' + esc(c.last_event_summary.channel || "") + ' · ' + esc(c.last_event_summary.action_outcome || "") + '（' + esc(fmtBjt(c.last_event_summary.occurred_at, { dateOnly: true })) + '）' + (c.last_event_summary.summary ? (' — ' + esc(c.last_event_summary.summary.slice(0, 48))) : ''))
+        ? ('最近动态：<b>' + esc(c.last_event_summary.employee_name) + '</b> · ' + esc(fmtChannel(c.last_event_summary.channel)) + (c.last_event_summary.action_outcome ? (' · ' + esc(fmtOutcome(c.last_event_summary.action_outcome))) : '') + '（' + esc(fmtBjt(c.last_event_summary.occurred_at, { dateOnly: true })) + '）' + (c.last_event_summary.summary ? (' — ' + esc(c.last_event_summary.summary.slice(0, 48))) : ''))
         : '尚无团队联系记录（可优先跟进）';
       var lockLine = c.active_lock
-        ? '<div style="font-size:12px;color:var(--med);font-weight:800;margin-top:3px">🔒 同事 ' + esc(c.active_lock.employee_name) + ' 正在通过 ' + esc(c.active_lock.channel) + ' 处理本次联系（锁至 ' + esc(fmtBjt(c.active_lock.expires_at, { timeOnly: true })) + '）</div>'
+        ? '<div style="font-size:12px;color:var(--med);font-weight:800;margin-top:3px">🔒 同事 ' + esc(c.active_lock.employee_name) + ' 正在通过 ' + esc(fmtChannel(c.active_lock.channel)) + ' 联系（保护至 ' + esc(fmtBjt(c.active_lock.expires_at, { timeOnly: true })) + '）</div>'
         : '';
       var ctQuick = '';
       if (ct.email) {
@@ -979,7 +1051,7 @@
       if (ct.phone_e164) {
         var waNum = String(ct.phone_e164).replace(/\D+/g, "");
         if (waNum.length >= 8) {
-          ctQuick += ' <a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(waNum) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">💬 WA直连</a>';
+          ctQuick += ' <a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(waNum) + '" style="min-height:26px;padding:2px 8px;font-size:11.5px">💬 发 WhatsApp</a>';
         }
       }
 
@@ -995,18 +1067,18 @@
         + '</div>'
         + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0">' + extraBadges + '</div>'
         + '<div style="margin:5px 0;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);font-size:12px;line-height:1.5;color:var(--ink)">'
-        + '  <div><b>🇨🇳 企业画像：</b>' + esc(summaryZh) + (!prof.profile_v ? ' <span class="meta-pill" style="padding:0 5px;font-size:10.5px">待自动背调</span>' : '') + '</div>'
-        + (prof.pitch_angle_zh ? ('<div style="margin-top:3px;color:var(--brown)"><b>🎯 开发抓手：</b>' + esc(prof.pitch_angle_zh) + '</div>') : '')
+        + '  <div><b>🇨🇳 公司简介：</b>' + esc(summaryZh) + (!prof.profile_v ? ' <span class="meta-pill" style="padding:0 5px;font-size:10.5px">待补充简介</span>' : '') + '</div>'
+        + (prof.pitch_angle_zh ? ('<div style="margin-top:3px;color:var(--brown)"><b>🎯 建议切入点：</b>' + esc(prof.pitch_angle_zh) + '</div>') : '')
         + '</div>'
         + '<div class="ms-card-meta">'
-        + '  <div>' + webLinkHtml + (productsZh ? ('📦 ' + esc(productsZh) + ' ｜ ') : '') + (ct.email ? ('✉️ ' + esc(ct.email) + ' ｜ ') : '') + (ct.phone_e164 ? ('📱 +' + esc(ct.phone_e164) + ' ｜ ') : '') + '合规：' + esc(compLbl) + '</div>'
+        + '  <div>' + webLinkHtml + (productsZh ? ('📦 ' + esc(productsZh) + ' ｜ ') : '') + (ct.email ? ('✉️ ' + esc(ct.email) + ' ｜ ') : '') + (ct.phone_e164 ? ('📱 +' + esc(ct.phone_e164) + ' ｜ ') : '') + '背景核查：' + esc(compLbl) + '</div>'
         + '  <div>' + lastEv + '</div>'
         + lockLine
         + '</div>'
         + '<div class="pills" style="margin-top:8px;gap:5px">'
         + (isBlocked
             ? '<button type="button" class="pill danger" disabled style="min-height:28px;padding:2px 9px;font-size:11.5px;opacity:.75">⛔ 已禁发/退订</button>'
-            : '<button type="button" class="pill primary" data-cloud-lock="' + esc(c.id) + '" data-cloud-cname="' + esc(c.canonical_name) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">⚡ 防重锁联系</button>')
+            : '<button type="button" class="pill primary" data-cloud-lock="' + esc(c.id) + '" data-cloud-cname="' + esc(c.canonical_name) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">⚡ 联系客户（防撞单）</button>')
         + '  <button type="button" class="pill" data-open-cloud-comp="' + esc(c.id) + '" style="min-height:28px;padding:2px 9px;font-size:11.5px">📂 详情</button>'
         + (originHref
             ? ('  <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(originHref) + '" data-card-origin-link="1" style="min-height:28px;padding:2px 9px;font-size:11.5px;color:var(--orange);font-weight:700">🔗 ' + esc(originLbl) + ' ↗</a>')
@@ -1014,15 +1086,15 @@
         + ctQuick
         + '</div>'
         + '<div class="pills" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);gap:4px;align-items:center">'
-        + '  <span style="font-size:11px;color:var(--muted);font-weight:700">状态快标：</span>'
+        + '  <span style="font-size:11px;color:var(--muted);font-weight:700">快速标记：</span>'
         + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="follow_up" style="min-height:24px;padding:1px 7px;font-size:11px">待跟进</button>'
         + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="contacted" style="min-height:24px;padding:1px 7px;font-size:11px">已联系</button>'
         + '  <button type="button" class="pill good-btn" data-v6-triage="' + esc(c.id) + '" data-v6-act="interested" style="min-height:24px;padding:1px 7px;font-size:11px">🔥有意向</button>'
         + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="in_progress" style="min-height:24px;padding:1px 7px;font-size:11px">推进中</button>'
         + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="quoted" style="min-height:24px;padding:1px 7px;font-size:11px">已报价</button>'
         + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="no_intent" style="min-height:24px;padding:1px 7px;font-size:11px">无意向</button>'
-        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="plan_b" style="min-height:24px;padding:1px 7px;font-size:11px">📌Plan B(+90d)</button>'
-        + '  <button type="button" class="pill danger" data-v6-triage="' + esc(c.id) + '" data-v6-act="direct_peer" style="min-height:24px;padding:1px 7px;font-size:11px">🚫同行过滤</button>'
+        + '  <button type="button" class="pill" data-v6-triage="' + esc(c.id) + '" data-v6-act="plan_b" style="min-height:24px;padding:1px 7px;font-size:11px">📌 90天后再跟</button>'
+        + '  <button type="button" class="pill danger" data-v6-triage="' + esc(c.id) + '" data-v6-act="direct_peer" style="min-height:24px;padding:1px 7px;font-size:11px">🚫 同行</button>'
         + '</div>'
         + '</div>';
     }).join("") + '</div>';
@@ -1033,7 +1105,7 @@
       var start = uiState.pageOffset + 1;
       var end = Math.min(uiState.total, uiState.pageOffset + uiState.items.length);
       pager.innerHTML =
-        '<span class="src-ok">显示第 ' + start + '–' + end + ' 家 / 共 ' + uiState.total + ' 家公海企业（按索引分页拉取，不缓存全库）</span>'
+        '<span class="src-ok">显示第 ' + start + '–' + end + ' 家 / 共 ' + uiState.total + ' 家团队客户</span>'
         + '<div class="pills" style="margin:0">'
         + '<button type="button" class="pill" id="btnPoolPrev" ' + (uiState.pageOffset <= 0 ? 'disabled' : '') + ' style="min-height:28px;padding:2px 10px;font-size:12px">上一页</button>'
         + '<button type="button" class="pill" id="btnPoolNext" ' + (end >= uiState.total ? 'disabled' : '') + ' style="min-height:28px;padding:2px 10px;font-size:12px">下一页</button>'
@@ -1134,69 +1206,69 @@
       box.innerHTML =
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'
         + '  <div><h3 style="margin:0;color:var(--brown)">' + esc(c.canonical_name) + ' <span class="' + stInfo.cls + '" style="font-size:11.5px">' + esc(stInfo.txt) + '</span></h3>'
-        + '  <div class="src-ok" style="margin-top:3px;white-space:normal">' + esc(c.country_en) + (c.city ? (' · ' + esc(c.city)) : '') + (c.website ? (' · 🌐 ' + esc(c.website)) : '') + ' · v' + esc(c.version) + ' · 合规：' + esc(compLbl) + ' · 退订：' + esc(c.opt_out_status) + '</div>'
+        + '  <div class="src-ok" style="margin-top:3px;white-space:normal">' + esc(c.country_en) + (c.city ? (' · ' + esc(c.city)) : '') + (c.website ? (' · 🌐 ' + esc(c.website)) : '') + ' · 背景核查：' + esc(compLbl) + (c.opt_out_status && c.opt_out_status !== "none" ? ' · ⛔ 已拒绝联系' : '') + '</div>'
         + (c.note ? ('<div class="src-ok" style="margin-top:2px;white-space:normal">📝 备注：' + esc(c.note) + '</div>') : '')
         + '  </div>'
         + '  <div class="pills" style="margin:0">'
-        + (isBlocked ? '' : '<button type="button" class="pill primary" id="btnDetailAcquireLock" style="min-height:28px;padding:2px 10px;font-size:12px">⚡ 开始联系（锁客）</button>')
+        + (isBlocked ? '' : '<button type="button" class="pill primary" id="btnDetailAcquireLock" style="min-height:28px;padding:2px 10px;font-size:12px">⚡ 联系客户（防撞单）</button>')
         + (detailOriginHref ? ('    <a class="pill" target="_blank" rel="noopener noreferrer" href="' + esc(detailOriginHref) + '" style="min-height:28px;padding:2px 9px;font-size:12px;color:var(--orange);font-weight:700">🔗 ' + esc(detailOriginLbl) + ' ↗</a>') : '')
         + (firstEmail ? ('    <button type="button" class="pill" id="btnDetailCopyEmail" data-email="' + esc(firstEmail) + '" style="min-height:28px;padding:2px 9px;font-size:12px">📋 复制邮箱</button>') : '')
-        + '    <button type="button" class="pill" id="btnDetailToggleEdit" style="min-height:28px;padding:2px 9px;font-size:12px">✏️ 编辑资料</button>'
+        + '    <button type="button" class="pill" id="btnDetailToggleEdit" style="min-height:28px;padding:2px 9px;font-size:12px">✏️ 修改资料</button>'
         + '    <button type="button" class="pill" id="btnDetailToggleContact" style="min-height:28px;padding:2px 9px;font-size:12px">＋ 新增联系人</button>'
-        + (!isBlocked ? '<button type="button" class="pill danger" id="btnDetailOptOut" style="min-height:28px;padding:2px 10px;font-size:12px">⛔ 登记拒绝/退订</button>' : '')
+        + (!isBlocked ? '<button type="button" class="pill danger" id="btnDetailOptOut" style="min-height:28px;padding:2px 10px;font-size:12px">⛔ 标记拒绝联系</button>' : '')
         + '    <button type="button" class="pill" id="btnDetailClose" style="min-height:28px;padding:2px 8px;font-size:12px">× 收起</button>'
         + '  </div>'
         + '</div>'
 
         // 1-Click Cross-Module Workflow Bar (D09 + S05)
         + '<div class="pills" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">'
-        + '  <span class="src-ok" style="font-weight:800">一键衔接作业：</span>'
+        + '  <span class="src-ok" style="font-weight:800">快捷操作：</span>'
         + '  <button type="button" class="pill" id="btnDetailJumpEmail" style="min-height:26px;padding:2px 9px;font-size:11.5px">✉️ 写开发信</button>'
-        + '  <button type="button" class="pill" id="btnDetailJumpQuote" style="min-height:26px;padding:2px 9px;font-size:11.5px">🧮 去做报价</button>'
-        + '  <button type="button" class="pill" id="btnDetailJumpDd" style="min-height:26px;padding:2px 9px;font-size:11.5px">🛡️ 去做背调</button>'
-        + '  <button type="button" class="pill" id="btnDetailJumpPrecheck" style="min-height:26px;padding:2px 9px;font-size:11.5px">📦 逐单合规</button>'
+        + '  <button type="button" class="pill" id="btnDetailJumpQuote" style="min-height:26px;padding:2px 9px;font-size:11.5px">🧮 算报价</button>'
+        + '  <button type="button" class="pill" id="btnDetailJumpDd" style="min-height:26px;padding:2px 9px;font-size:11.5px">🛡️ 查公司背景</button>'
+        + '  <button type="button" class="pill" id="btnDetailJumpPrecheck" style="min-height:26px;padding:2px 9px;font-size:11.5px">📦 发货自查</button>'
         + (isMgrOrSuper ? '<button type="button" class="pill" id="btnDetailToggleMerge" style="min-height:26px;padding:2px 9px;font-size:11.5px">🔀 合并重复</button>' : '')
         + (isSuper && uiState.lastMergeAuditId ? '<button type="button" class="pill" id="btnDetailUndoMerge" style="min-height:26px;padding:2px 9px;font-size:11.5px">↩️ 撤销上次合并</button>' : '')
-        + '<button type="button" class="pill" id="btnDetailReqProfile" style="min-height:26px;padding:2px 9px;font-size:11.5px">✨ 标记优先刷新背调</button>'
+        + '<button type="button" class="pill" id="btnDetailReqProfile" style="min-height:26px;padding:2px 9px;font-size:11.5px">✨ 更新公司简介</button>'
         + '</div>'
 
         // V6.5 Structured Chinese Business Intelligence Panel
         + '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);font-size:12.5px;line-height:1.55">'
-        + '  <div style="font-weight:800;color:var(--brown);margin-bottom:4px">🇨🇳 企业中文背调画像 · 客户类型：' + esc(ddProf.buyer_type_zh || c.buyer_type || "待分类") + ' ｜ 细分行业：' + esc(ddProf.industry_zh || c.industry_type || "综合工业工程") + (ddProf.scale_hint_zh ? (' ｜ 规模定位：' + esc(ddProf.scale_hint_zh)) : '') + '</div>'
-        + '  <div><b>主营与背景：</b>' + esc(ddProf.summary_zh || c.note || "暂无详细中文背调，点击右上角「✨ 标记优先刷新背调」后将在下次自动周期联网补全。") + '</div>'
-        + '  <div style="margin-top:3px"><b>适配我司产品：</b>' + esc(ddProf.products_zh || c.product_summary || "待补充") + (ddProf.fit_reason_zh ? (' — ' + esc(ddProf.fit_reason_zh)) : '') + '</div>'
-        + (ddProf.pitch_angle_zh ? ('<div style="margin-top:3px;color:var(--brown)"><b>🎯 建议跟进抓手：</b>' + esc(ddProf.pitch_angle_zh) + '</div>') : '')
+        + '  <div style="font-weight:800;color:var(--brown);margin-bottom:4px">🇨🇳 公司中文简介 · 客户类型：' + esc(ddProf.buyer_type_zh || c.buyer_type || "待分类") + ' ｜ 所属行业：' + esc(ddProf.industry_zh || c.industry_type || "综合工业工程") + (ddProf.scale_hint_zh ? (' ｜ 规模：' + esc(ddProf.scale_hint_zh)) : '') + '</div>'
+        + '  <div><b>主营与背景：</b>' + esc(ddProf.summary_zh || c.note || "暂无中文简介，点击上方「✨ 更新公司简介」后系统将在下次自动联网补充。") + '</div>'
+        + '  <div style="margin-top:3px"><b>适合推荐的产品：</b>' + esc(ddProf.products_zh || c.product_summary || "待补充") + (ddProf.fit_reason_zh ? (' — ' + esc(ddProf.fit_reason_zh)) : '') + '</div>'
+        + (ddProf.pitch_angle_zh ? ('<div style="margin-top:3px;color:var(--brown)"><b>🎯 建议切入点：</b>' + esc(ddProf.pitch_angle_zh) + '</div>') : '')
         + (Array.isArray(ddProf.source_urls) && ddProf.source_urls.length
             ? (function () {
                 var safeSrcLinks = ddProf.source_urls.slice(0, 3).map(function (u) {
                   var su = safeHref(u);
                   return su ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(su) + '">' + esc(su.slice(0, 60)) + '</a>' : '';
                 }).filter(Boolean);
-                return safeSrcLinks.length ? ('<div class="src-ok" style="margin-top:4px;white-space:normal">🔎 背调依据：' + safeSrcLinks.join(" · ") + '</div>') : '';
+                return safeSrcLinks.length ? ('<div class="src-ok" style="margin-top:4px;white-space:normal">🔎 参考网址：' + safeSrcLinks.join(" · ") + '</div>') : '';
               }())
             : '')
         + '</div>'
 
         // Inline Edit Company Form (optimistic locking with expected_version)
         + '<div id="detailEditWrap" hidden style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);display:grid;gap:8px">'
-        + '  <div style="font-size:12.5px;font-weight:800;color:var(--brown)">✏️ 编辑企业主档（含乐观锁 version=' + esc(c.version) + ' 并发保护）</div>'
+        + '  <div style="font-size:12.5px;font-weight:800;color:var(--brown)">✏️ 修改客户资料（多人同时编辑防覆盖保护）</div>'
         + '  <div class="form-grid-3" style="gap:8px">'
         + '    <input id="edCompName" type="text" value="' + esc(c.canonical_name) + '" placeholder="企业名称" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
         + '    <input id="edCompCity" type="text" value="' + esc(c.city || "") + '" placeholder="城市" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
-        + '    <input id="edCompWeb" type="text" value="' + esc(c.website || "") + '" placeholder="官网 URL" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
+        + '    <input id="edCompWeb" type="text" value="' + esc(c.website || "") + '" placeholder="官网网址" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
         + '  </div>'
         + '  <div class="form-grid-3" style="gap:8px">'
         + '    <input id="edCompProd" type="text" value="' + esc(c.product_summary || "") + '" placeholder="主营/意向设备" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
         + '    <select id="edCompPoolStage" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
         + '      <option value="raw_pending"' + (c.pool_stage === "raw_pending" ? " selected" : "") + '>待核实线索</option>'
-        + '      <option value="verified_pool"' + (c.pool_stage === "verified_pool" ? " selected" : "") + '>有效公海</option>'
+        + '      <option value="verified_pool"' + (c.pool_stage === "verified_pool" ? " selected" : "") + '>待分配客户</option>'
         + '      <option value="active"' + (c.pool_stage === "active" ? " selected" : "") + '>跟进中</option>'
         + '    </select>'
         + '    <select id="edCompCompliance" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
-        + '      <option value="unchecked"' + (c.compliance_status === "unchecked" ? " selected" : "") + '>未背调 (unchecked)</option>'
-        + '      <option value="review"' + (c.compliance_status === "review" ? " selected" : "") + '>复核中 (review)</option>'
-        + '      <option value="approved"' + (c.compliance_status === "approved" ? " selected" : "") + '>✅ 审批通过 (approved)</option>'
-        + '      <option value="blocked"' + (c.compliance_status === "blocked" ? " selected" : "") + '>⛔ 合规阻断 (blocked)</option>'
+        + '      <option value="unchecked"' + (c.compliance_status === "unchecked" ? " selected" : "") + '>未核查</option>'
+        + '      <option value="review"' + (c.compliance_status === "review" ? " selected" : "") + '>复核中</option>'
+        + '      <option value="approved"' + (c.compliance_status === "approved" ? " selected" : "") + '>✅ 审核通过</option>'
+        + '      <option value="blocked"' + (c.compliance_status === "blocked" ? " selected" : "") + '>⛔ 禁止交易</option>'
         + '    </select>'
         + '  </div>'
         + '  <input id="edCompNote" type="text" value="' + esc(c.note || "") + '" placeholder="备注（采购需求/付款习惯等）" style="width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
@@ -1218,10 +1290,10 @@
         // Inline Merge Panel (Manager / Super Admin)
         + (isMgrOrSuper
             ? ('<div id="detailMergeWrap" hidden style="margin-top:10px;padding:10px;border:1px dashed var(--orange);border-radius:10px;background:var(--surface2);display:grid;gap:8px">'
-                + '  <div style="font-size:12px;font-weight:800;color:var(--brown)">🔀 将当前企业合并到已有主档（所有联系人、时间线、报价与退订状态自动无损转移，总负责人可撤销）：</div>'
+                + '  <div style="font-size:12px;font-weight:800;color:var(--brown)">🔀 将这家客户合并到另一家（联系人、跟进记录、报价自动合并过去，管理员可撤销）：</div>'
                 + '  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
                 + '    <select id="selMergeTarget" style="flex:1;min-width:180px;max-width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
-                + '      <option value="">请选择合并目标主档企业…</option>'
+                + '      <option value="">请选择要合并到哪家客户…</option>'
                 + mergeTargets.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.canonical_name) + ' (' + esc(t.country_en) + ')</option>'; }).join("")
                 + '    </select>'
                 + '    <button type="button" class="pill danger" id="btnDetailDoMerge" style="min-height:32px;padding:3px 12px;font-size:12px">确认合并</button>'
@@ -1230,52 +1302,53 @@
             : '')
 
         + '<div style="margin-top:10px;display:grid;gap:10px">'
-        + '  <div><b>👥 企业联系人（' + contacts.length + '）：</b>'
+        + '  <div><b>👥 客户联系人（' + contacts.length + '）：</b>'
         + (contacts.length
-            ? contacts.map(function (ct) { return '<div class="src-ok" style="white-space:normal">• ' + esc(ct.name || "未填姓名") + (ct.role ? (' (' + esc(ct.role) + ')') : '') + (ct.email ? (' · ' + esc(ct.email) + ' [' + esc(ct.email_verify_level) + ']') : '') + (ct.phone_e164 ? (' · +' + esc(ct.phone_e164)) : '') + '</div>'; }).join("")
+            ? contacts.map(function (ct) { return '<div class="src-ok" style="white-space:normal">• ' + esc(ct.name || "未填姓名") + (ct.role ? (' (' + esc(ct.role) + ')') : '') + (ct.email ? (' · ' + esc(ct.email) + ' [' + esc(fmtVerifyLevel(ct.email_verify_level)) + ']') : '') + (ct.phone_e164 ? (' · +' + esc(ct.phone_e164)) : '') + '</div>'; }).join("")
             : '<span class="src-ok">暂无联系人（点上方「＋ 新增联系人」补充）</span>')
         + '  </div>'
-        + '  <div><b>📜 团队联系与业务事件时间线（不可覆盖，共 ' + events.length + ' 条）：</b>'
+        + '  <div><b>📜 团队跟进记录（共 ' + events.length + ' 条）：</b>'
         + '    <div class="fb-log-list">'
         + (events.length
             ? events.map(function (ev) {
-                return '<div class="fb-log-item"><b>' + esc(ev.employee_name) + '</b> · [' + esc(ev.channel) + ' / ' + esc(ev.action_outcome) + '] · ' + esc(fmtBjt(ev.occurred_at)) + '<br>' + esc(ev.summary || "（无备注）") + '</div>';
+                return '<div class="fb-log-item"><b>' + esc(ev.employee_name) + '</b> · [' + esc(fmtChannel(ev.channel)) + (ev.action_outcome ? (' / ' + esc(fmtOutcome(ev.action_outcome))) : '') + '] · ' + esc(fmtBjt(ev.occurred_at)) + '<br>' + esc(ev.summary || "（无备注）") + '</div>';
               }).join("")
             : '<div class="src-ok">暂无联系记录</div>')
         + '    </div>'
         + '  </div>'
-        + '  <div><b>🧮 云端报价版本记录（共 ' + quotes.length + ' 条，跨成员共享）：</b>'
+        + '  <div><b>🧮 历史报价记录（共 ' + quotes.length + ' 条，团队共享）：</b>'
         + (quotes.length
             ? '<div class="fb-log-list">' + quotes.map(function (q) {
                 var p = {};
                 try { p = typeof q.payload_json === "string" ? JSON.parse(q.payload_json) : (q.payload || {}); } catch (_) {}
-                var tierLbl = q.quote_tier === "formal" ? "✅ 正式报价 (Formal)" : "📋 估算参考 (Indicative)";
-                var amt = p.cifTotal ? ("CIF \$" + p.cifTotal) : (p.fobTotal ? ("FOB \$" + p.fobTotal) : (p.summary || ""));
+                var tierLbl = q.quote_tier === "formal" ? "✅ 正式报价单" : "📋 估算参考价";
+                var amt = p.cifTotal ? ("CIF $" + p.cifTotal) : (p.fobTotal ? ("FOB $" + p.fobTotal) : (p.summary || ""));
                 return '<div class="fb-log-item"><b>' + esc(q.ref_no || q.quote_id) + '</b> · ' + esc(tierLbl) + (amt ? (' · ' + esc(amt)) : '') + (q.sent_confirmed ? ' · <span class="mx-ok">已发客户</span>' : '')
                   + '<div class="src-ok">' + esc(fmtBjt(q.created_at)) + (p.note ? (' · ' + esc(p.note)) : '') + '</div></div>';
               }).join("") + '</div>'
-            : '<div class="src-ok">暂无云端报价记录（点击上方「🧮 去做报价」可直接关联此企业并存档）</div>')
+            : '<div class="src-ok">暂无报价记录（点上方「🧮 算报价」可直接关联此客户并保存）</div>')
         + '  </div>'
-        + '  <div><b>📦 逐单合规自查台账（共 ' + compLogs.length + ' 条，跨成员共享）：</b>'
+        + '  <div><b>📦 发货自查记录（共 ' + compLogs.length + ' 条，团队共享）：</b>'
         + (compLogs.length
             ? '<div class="fb-log-list">' + compLogs.map(function (cl) {
-                return '<div class="fb-log-item"><b>单号 ' + esc(cl.order_ref || cl.log_id) + '</b> · 结论：<b>' + esc(cl.decision) + '</b> · 复核人：' + esc(cl.reviewer || "成员")
+                return '<div class="fb-log-item"><b>单号 ' + esc(cl.order_ref || cl.log_id) + '</b> · 结论：<b>' + esc(COMP_STATUS_LABELS[cl.decision] || cl.decision) + '</b> · 复核人：' + esc(cl.reviewer || "成员")
                   + '<div class="src-ok">' + esc(fmtBjt(cl.saved_at || cl.created_at)) + '</div></div>';
               }).join("") + '</div>'
-            : '<div class="src-ok">暂无逐单合规台账（点击上方「📦 逐单合规」可直接存档）</div>')
+            : '<div class="src-ok">暂无发货自查记录（点上方「📦 发货自查」可直接归档）</div>')
         + '  </div>'
         + (function () {
             var originHref = safeHref(c.origin_url || (r.data.origin && r.data.origin.origin_url) || (r.data.pool_meta && r.data.pool_meta.evidence_url) || "");
             var originLbl = c.origin_label || (r.data.origin && r.data.origin.origin_label) || "查看来源原文";
             var evItems = sources.map(function (s) {
               var sHref = safeHref(s && s.source_url);
-              var sTag = esc(String((s && s.source_type) || "manual") + "(" + String((s && s.license_class) || "independent") + ")");
+              var sType = SOURCE_TYPE_LABELS[String((s && s.source_type) || "manual").toLowerCase()] || String((s && s.source_type) || "手动录入");
+              var sTag = esc(sType);
               return sHref ? (sTag + ': <a target="_blank" rel="noopener noreferrer" href="' + esc(sHref) + '">' + esc(sHref.slice(0, 72)) + '</a>') : sTag;
             });
             return (originHref
-              ? ('  <div style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);font-size:12.5px"><b>🔗 线索原文溯源：</b><a target="_blank" rel="noopener noreferrer" href="' + esc(originHref) + '" style="color:var(--orange);font-weight:800">' + esc(originLbl) + ' ↗</a> <span class="src-ok" style="margin-left:6px">' + esc(originHref.slice(0, 88)) + '</span></div>')
-              : '  <div class="src-ok"><b>🔗 线索原文溯源：</b>暂无外部原文链接</div>')
-              + '  <div class="src-ok" style="white-space:normal"><b>独立来源记录：</b>' + (evItems.length ? evItems.join(" · ") : "手工建档") + '</div>';
+              ? ('  <div style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);font-size:12.5px"><b>🔗 线索来源链接：</b><a target="_blank" rel="noopener noreferrer" href="' + esc(originHref) + '" style="color:var(--orange);font-weight:800">' + esc(originLbl) + ' ↗</a> <span class="src-ok" style="margin-left:6px">' + esc(originHref.slice(0, 88)) + '</span></div>')
+              : '  <div class="src-ok"><b>🔗 线索来源链接：</b>暂无外部原文链接</div>')
+              + '  <div class="src-ok" style="white-space:normal"><b>录入来源：</b>' + (evItems.length ? evItems.join(" · ") : "手动录入") + '</div>';
           }())
         + '</div>';
 
@@ -1340,7 +1413,7 @@
             phone: document.getElementById("edCtPhone").value.trim(),
           }).then(function (res) {
             if (!res.ok) { toast((res.data && res.data.error) || "新增联系人失败"); return; }
-            toast("✅ 已新增联系人并同步至团队公海");
+            toast("✅ 已新增联系人并同步到团队客户库");
             openCloudCompanyDetail(c.id);
           });
         });
@@ -1376,7 +1449,7 @@
           global.FG_CLOUD.requestCompanyProfile(c.id).then(function (res) {
             bReqProf.disabled = false;
             if (!res.ok) { toast((res.data && res.data.error) || "标记失败"); return; }
-            toast("✨ 已加入优先联网背调队列，下次自动周期或手动运行后即更新中文画像！");
+            toast("✨ 已标记优先更新，下次自动联网后将更新中文公司简介！");
           });
         });
       }
@@ -1385,11 +1458,11 @@
       if (bDoMerge) {
         bDoMerge.addEventListener("click", function () {
           var tgtId = (document.getElementById("selMergeTarget") || {}).value || "";
-          if (!tgtId) { toast("请先选择合并目标主档企业"); return; }
+          if (!tgtId) { toast("请先选择要合并到哪家客户"); return; }
           global.FG_CLOUD.mergeCompanies(c.id, tgtId).then(function (res) {
             if (!res.ok) { toast((res.data && res.data.error) || "合并失败"); return; }
             uiState.lastMergeAuditId = res.data.auditId || "";
-            toast("✅ 已无损合并重复企业（可随时撤销），已跳转到主档");
+            toast("✅ 已合并重复客户（可随时撤销）");
             loadCloudActiveTab();
             fetchCloudCompaniesForBinding(true);
             openCloudCompanyDetail(tgtId);
@@ -1442,7 +1515,7 @@
     var modal = document.getElementById("cloudLockModal");
     var body = document.getElementById("cloudLockBody");
     modal.hidden = false;
-    body.innerHTML = '<div style="padding:14px;color:var(--muted)">🔒 正在向云端申请防撞单短时锁并核对团队联系历史…</div>';
+    body.innerHTML = '<div style="padding:14px;color:var(--muted)">🔒 正在核对同事联系记录并开启防撞单保护…</div>';
 
     global.FG_CLOUD.acquireLock(companyId, "email").then(function (r) {
       if (!r.ok) {
@@ -1452,7 +1525,7 @@
           + (r.data && r.data.history && r.data.history.length
               ? '<div style="margin-top:8px"><b>团队近期联系历史：</b><div class="fb-log-list">'
                 + r.data.history.map(function (h) {
-                    return '<div class="fb-log-item"><b>' + esc(h.employee_name) + '</b> · ' + esc(h.channel) + ' / ' + esc(h.action_outcome) + ' · ' + esc(fmtBjt(h.occurred_at)) + '<br>' + esc(h.summary || "") + '</div>';
+                    return '<div class="fb-log-item"><b>' + esc(h.employee_name) + '</b> · ' + esc(fmtChannel(h.channel)) + ' / ' + esc(fmtOutcome(h.action_outcome)) + ' · ' + esc(fmtBjt(h.occurred_at)) + '<br>' + esc(h.summary || "") + '</div>';
                   }).join("")
                 + '</div></div>'
               : '')
@@ -1479,13 +1552,13 @@
         : '';
 
       body.innerHTML =
-        '<div class="v2-guard-bar lv-green"><b>🔒 已为「' + esc(companyName) + '」锁定短时操作权</b>（非永久归属 · 锁标识 <code>' + esc(lk.lock_id) + '</code> · 自动释放 ' + esc(fmtBjt(lk.expires_at, { timeOnly: true })) + '）</div>'
+        '<div class="v2-guard-bar lv-green"><b>🔒 已为「' + esc(companyName) + '」开启短时防撞单保护</b>（自动释放时间 ' + esc(fmtBjt(lk.expires_at, { timeOnly: true })) + '）</div>'
         + colHtml
         + '<div style="display:grid;gap:8px;margin-top:8px">'
         + '  <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px">'
         + '    <div><label style="font-size:12px;font-weight:700;color:var(--muted)">联系渠道</label>'
         + '      <select id="inpEvChannel" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">'
-        + '        <option value="email">邮件 (Email)</option><option value="whatsapp">WhatsApp</option><option value="phone">电话 (Phone)</option><option value="linkedin">领英 (LinkedIn)</option><option value="quote">正式报价</option>'
+        + '        <option value="email">邮件 (Email)</option><option value="whatsapp">WhatsApp</option><option value="phone">电话</option><option value="linkedin">LinkedIn</option><option value="quote">正式报价</option>'
         + '      </select></div>'
         + '    <div><label style="font-size:12px;font-weight:700;color:var(--muted)">真实业务结果</label>'
         + '      <select id="inpEvOutcome" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)">'
@@ -1498,8 +1571,8 @@
         + '    <input id="inpEvNextDate" type="date" style="min-height:34px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></div>'
         + '</div>'
         + '<div class="pills" style="margin-top:12px">'
-        + '  <button type="button" class="pill primary" id="btnLockSaveEvent">✅ 确认保存真实结果并释放锁</button>'
-        + '  <button type="button" class="pill" id="btnLockCancelRelease">取消本次联系并立即释放锁</button>'
+        + '  <button type="button" class="pill primary" id="btnLockSaveEvent">✅ 保存联系结果并结束保护</button>'
+        + '  <button type="button" class="pill" id="btnLockCancelRelease">取消本次联系</button>'
         + '</div>';
 
       document.getElementById("btnLockSaveEvent").addEventListener("click", function () {
@@ -1533,15 +1606,15 @@
           });
         }).then(function (res) {
           if (res.ok) {
-            toast("✅ 已同步真实业务记录到公司云端并释放防重锁！");
+            toast("✅ 已同步联系记录到团队客户库！");
             modal.hidden = true;
             loadCloudActiveTab();
             fetchCloudCompaniesForBinding(true);
             if (uiState.selectedCompanyId === companyId) openCloudCompanyDetail(companyId);
           } else if (res.queueFull || res.storageFull) {
-            toast((res.data && res.data.error) || "⚠️ 本地待同步队列已满或空间不足，无法暂存！");
+            toast((res.data && res.data.error) || "⚠️ 本机待同步记录已满，请先联网同步！");
           } else if (res.queuedOffline) {
-            toast((res.data && res.data.message) || "🟡 当前断网，记录已暂存待同步队列（恢复联网将幂等补传）");
+            toast((res.data && res.data.message) || "🟡 当前断网，记录已暂存本机（联网后自动补传，不会重复）");
             modal.hidden = true;
           } else {
             toast((res.data && res.data.error) || "保存失败");
@@ -1578,11 +1651,11 @@
       var compLogs = (st && Array.isArray(st.complianceLogs)) ? st.complianceLogs : [];
       uiState.migLocalData = { leads: leads, complianceLogs: compLogs };
       body.innerHTML =
-        '<div class="v2-guard-bar lv-yellow"><b>🛡️ 6 步安全无损迁移原则：</b>严禁自动清空本机库！必须先导出一份带时间戳的本地 JSON 快照备份 → 在线查重预演 → 人工确认疑似重复项 → 携带稳定 ID 幂等导入 → 核对迁移前后数量报告 → 抽检重点客户。</div>'
-        + '<div class="fb-log-item" style="margin-bottom:10px">当前本机 IndexedDB 扫描到：<b>' + leads.length + '</b> 家活跃客户档案 ｜ <b>' + compLogs.length + '</b> 条逐单合规台账。</div>'
+        '<div class="v2-guard-bar lv-yellow"><b>🛡️ 安全导入 6 步流程：</b>不会清空本机原有数据！先下载一份本机备份文件 → 在线预览查重 → 确认疑似重复客户 → 防重复正式导入 → 核对导入结果 → 抽查重点客户。</div>'
+        + '<div class="fb-log-item" style="margin-bottom:10px">当前本机共找到：<b>' + leads.length + '</b> 家客户档案 ｜ <b>' + compLogs.length + '</b> 条发货自查记录。</div>'
         + '<div class="pills">'
-        + '  <button type="button" class="pill primary" id="btnMigStep1Backup">第 1 步：强制导出本机原始快照备份</button>'
-        + '  <button type="button" class="pill" id="btnMigStep2DryRun" disabled>第 2 步：在线查重预演（不写库）</button>'
+        + '  <button type="button" class="pill primary" id="btnMigStep1Backup">第 1 步：导出本机备份文件</button>'
+        + '  <button type="button" class="pill" id="btnMigStep2DryRun" disabled>第 2 步：在线查重预览（暂不写入）</button>'
         + '</div>'
         + '<div id="migPreviewArea" style="margin-top:10px"></div>';
 
@@ -1604,7 +1677,7 @@
 
       document.getElementById("btnMigStep2DryRun").addEventListener("click", function () {
         var prev = document.getElementById("migPreviewArea");
-        prev.innerHTML = '<div class="src-ok">🔄 正在执行云端 Dry-Run 查重预演…</div>';
+        prev.innerHTML = '<div class="src-ok">🔄 正在在线查重预览…</div>';
         global.FG_CLOUD.migrateDryRun(leads, compLogs).then(function (r) {
           if (!r.ok) {
             prev.innerHTML = '<div class="v2-guard-bar lv-red">预演失败：' + esc((r.data && r.data.error) || "错误") + '</div>';
@@ -1632,7 +1705,7 @@
                     }).join("")
                   + '</div></div>'
                 : '')
-            + '<div class="pills" style="margin-top:10px"><button type="button" class="pill primary" id="btnMigStep4Commit">第 4 步：执行幂等正式迁入（保留本机原库）</button></div>'
+            + '<div class="pills" style="margin-top:10px"><button type="button" class="pill primary" id="btnMigStep4Commit">第 4 步：正式防重复导入（保留本机原件）</button></div>'
             + '<div id="migCommitReport" style="margin-top:10px"></div>';
 
           document.getElementById("btnMigStep4Commit").addEventListener("click", function () {
@@ -1645,20 +1718,20 @@
             });
             var batchId = "mig_" + Date.now().toString(36);
             var repBox = document.getElementById("migCommitReport");
-            repBox.innerHTML = '<div class="src-ok">🔄 正在按稳定 ID 幂等写入公司云端 D1…</div>';
+            repBox.innerHTML = '<div class="src-ok">🔄 正在导入团队客户库（自动防重复）…</div>';
             global.FG_CLOUD.migrateCommit(batchId, leads, compLogs, decisions).then(function (cr) {
               if (!cr.ok) {
-                repBox.innerHTML = '<div class="v2-guard-bar lv-red">迁入失败：' + esc((cr.data && cr.data.error) || "错误") + '</div>';
+                repBox.innerHTML = '<div class="v2-guard-bar lv-red">导入失败：' + esc((cr.data && cr.data.error) || "错误") + '</div>';
                 return;
               }
               var rp = cr.data.report;
               repBox.innerHTML =
                 '<div class="v2-guard-bar lv-green">'
-                + '<b>✅ 第 5–6 步迁移核对报告（批次 ' + esc(rp.batchId) + '）：</b><br>'
-                + '新建主档 <b>' + rp.companiesCreated + '</b> 家 ｜ 合并主档 <b>' + rp.companiesMerged + '</b> 家 ｜ 跳过 ' + rp.companiesSkipped + ' 家 ｜ 联系人 ' + rp.contactsInserted + ' 条 ｜ 历史时间线 ' + rp.eventsInserted + ' 条 ｜ 报价 ' + rp.quotesUpserted + ' 条 ｜ 逐单合规台账 ' + rp.complianceLogsUpserted + ' 条。<br>'
-                + '<b>请抽查 5–10 家重点客户确认历史与报价无损；本机原 IndexedDB 已完整保留未清空。</b>'
+                + '<b>✅ 导入完成核对报告：</b><br>'
+                + '新建客户 <b>' + rp.companiesCreated + '</b> 家 ｜ 合并重复 <b>' + rp.companiesMerged + '</b> 家 ｜ 跳过 ' + rp.companiesSkipped + ' 家 ｜ 联系人 ' + rp.contactsInserted + ' 条 ｜ 跟进记录 ' + rp.eventsInserted + ' 条 ｜ 报价 ' + rp.quotesUpserted + ' 条 ｜ 发货自查 ' + rp.complianceLogsUpserted + ' 条。<br>'
+                + '<b>请抽查 5–10 家重点客户确认记录完整；本机原有数据已完整保留，未做删除。</b>'
                 + '</div>';
-              toast("✅ 历史客户已安全幂等迁入公司云端！");
+              toast("✅ 历史客户已安全导入团队客户库！");
               loadCloudActiveTab();
               fetchCloudCompaniesForBinding(true);
             });
@@ -1729,20 +1802,20 @@
     if (tab === "backup") {
       box.innerHTML =
         '<div style="display:grid;gap:10px">'
-        + (st.restoreFrozen ? '<div class="v2-guard-bar lv-red"><b>🔒 当前处于备份恢复冻结期！</b>所有成员业务写入已自动暂停，请完成下方「③ 恢复后强制安全重核验」以核查退订/停用保护并解冻系统。</div>' : '')
-        + '<div class="fb-log-item"><b>① 导出公司云端全量逻辑备份（JSON）</b><div class="src-ok" style="white-space:normal">含全部企业主档、联系人、时间线、报价、合规台账、OSM 隔离池与反馈板（自动剔除密码哈希与 2FA 密钥；请存至公司私密网盘/硬盘，严禁上传公开仓库）。</div>'
-        + '<button type="button" class="pill primary" id="btnAdminExportBak" style="margin-top:6px">💾 验证 2FA 并下载云端备份</button></div>'
-        + '<div class="fb-log-item"><b>② 导入并恢复 JSON 逻辑备份快照（自动冻结写入 + 保留最新退订/阻断名单）</b>'
-        + '<div class="src-ok" style="white-space:normal">选择之前导出的 JSON 备份文件并输入确认短语 <code>RESTORE_CONFIRM</code>。恢复期间服务端自动冻结全员业务接口（503），且不会让已退订或合规阻断的客户复活。</div>'
+        + (st.restoreFrozen ? '<div class="v2-guard-bar lv-red"><b>🔒 当前处于备份恢复只读保护期！</b>已暂停团队修改，请完成下方「③ 恢复后安全核验」解除保护。</div>' : '')
+        + '<div class="fb-log-item"><b>① 下载公司云端完整备份</b><div class="src-ok" style="white-space:normal">包含全部客户资料、联系人、跟进记录、报价、发货自查、免费地图待确认名单与反馈记录（不含密码和验证码密钥；请妥善存至公司私密网盘或硬盘）。</div>'
+        + '<button type="button" class="pill primary" id="btnAdminExportBak" style="margin-top:6px">💾 验证手机动态码并下载备份</button></div>'
+        + '<div class="fb-log-item"><b>② 从备份文件恢复数据（自动暂停写入，不会覆盖最新拒收/禁发名单）</b>'
+        + '<div class="src-ok" style="white-space:normal">选择之前导出的备份文件，输入确认词 <code>RESTORE_CONFIRM</code> 即可恢复。恢复期间系统自动只读，已标记拒绝联系的客户不会被重新放开。</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">'
         + '  <input id="inpAdminRestoreFile" type="file" accept=".json,application/json" style="font-size:12px;max-width:230px">'
         + '  <input id="inpAdminRestorePhrase" type="text" placeholder="输入 RESTORE_CONFIRM" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);width:170px">'
-        + '  <button type="button" class="pill danger" id="btnAdminDoRestore" style="min-height:30px;padding:3px 10px;font-size:12px">📥 验证 2FA 并执行恢复</button>'
+        + '  <button type="button" class="pill danger" id="btnAdminDoRestore" style="min-height:30px;padding:3px 10px;font-size:12px">📥 验证动态码并恢复</button>'
         + '</div></div>'
-        + '<div class="fb-log-item"><b>③ 数据库恢复后强制安全重核验并解除冻结</b><div class="src-ok" style="white-space:normal">重核验已停用成员状态、全量重建退订/合规阻断单调保护，并吊销其他设备旧会话要求重登；若最近一次恢复作业失败或未对账完成，服务端将拒绝解冻（409）。</div>'
-        + '<button type="button" class="pill danger" id="btnAdminPostRestore" style="margin-top:6px">🔒 验证 2FA 并执行安全重核验（解冻）</button></div>'
+        + '<div class="fb-log-item"><b>③ 恢复后安全核验并解除只读保护</b><div class="src-ok" style="white-space:normal">核查已停用成员状态、确认拒收/禁发名单无误，并让其他设备重新登录；核验通过后恢复正常使用。</div>'
+        + '<button type="button" class="pill danger" id="btnAdminPostRestore" style="margin-top:6px">🔒 验证动态码并解除只读保护</button></div>'
         + '<div id="adminBackupOut"></div>'
-        + '<div id="adminRestoreJobsBox"><div class="src-ok">加载最近恢复作业台账…</div></div></div>';
+        + '<div id="adminRestoreJobsBox"><div class="src-ok">加载最近恢复记录…</div></div></div>';
 
       function refreshRestoreJobsBox() {
         var jBox = document.getElementById("adminRestoreJobsBox");
@@ -1777,7 +1850,7 @@
           if (typeof global.downloadFile === "function") {
             global.downloadFile("friesgo-cloud-d1-backup-" + fmtBjt(new Date().toISOString(), { dateOnly: true }) + ".json", JSON.stringify(r.data, null, 2), "application/json;charset=utf-8");
           }
-          document.getElementById("adminBackupOut").innerHTML = '<div class="v2-guard-bar lv-green">✅ 已导出逻辑备份（SHA-256: <code>' + esc((r.data.snapshotSha256 || "").slice(0, 16)) + '…</code>）：' + esc(JSON.stringify(r.data.counts)) + '</div>';
+          document.getElementById("adminBackupOut").innerHTML = '<div class="v2-guard-bar lv-green">✅ 已下载完整备份：' + esc(fmtCountsSummary(r.data.counts)) + '</div>';
         });
       });
 
@@ -1806,12 +1879,11 @@
               return;
             }
             document.getElementById("adminBackupOut").innerHTML =
-              '<div class="v2-guard-bar lv-yellow"><b>✅ 快照已原子恢复并通过逐 ID 对账（作业 ' + esc(r.data.jobId || "") + '），已进入安全冻结期！</b><br>'
-              + '快照摘要：<code>' + esc((r.data.snapshotSha256 || "").slice(0, 16)) + '…</code><br>'
-              + '恢复行数：' + esc(JSON.stringify(r.data.restoredCounts)) + '<br>'
-              + '自动保留最新退订/阻断保护：<b>' + esc((r.data.preservedProtections || []).length) + '</b> 家。<br>'
-              + '<b>请立即点击上方「③ 执行安全重核验（解冻）」完成闭环！</b></div>';
-            toast("✅ 备份已恢复并对账通过，请立刻执行步骤 ③ 安全重核验解冻！");
+              '<div class="v2-guard-bar lv-yellow"><b>✅ 备份已恢复并核对通过，当前处于安全只读期！</b><br>'
+              + '已恢复数据：' + esc(fmtCountsSummary(r.data.restoredCounts)) + '<br>'
+              + '已自动保留拒收/禁发保护：<b>' + esc((r.data.preservedProtections || []).length) + '</b> 家。<br>'
+              + '<b>请立即点击上方「③ 验证动态码并解除只读保护」恢复正常使用！</b></div>';
+            toast("✅ 备份已恢复，请立刻点击步骤 ③ 解除只读保护！");
           });
         };
         reader.readAsText(fileInp.files[0]);
@@ -1825,7 +1897,7 @@
             toast((r.data && r.data.error) || "校验失败");
             return;
           }
-          document.getElementById("adminBackupOut").innerHTML = '<div class="v2-guard-bar lv-green">✅ 恢复后安全重核验已完成并解除冻结：' + esc(JSON.stringify(r.data.report)) + '</div>';
+          document.getElementById("adminBackupOut").innerHTML = '<div class="v2-guard-bar lv-green">✅ 安全核验通过，已解除只读保护，团队可恢复正常使用！</div>';
           toast("✅ 重核验通过，团队云端服务已恢复正常！");
           loadCloudActiveTab();
         });
@@ -1853,7 +1925,7 @@
             + '    <input id="admNewLogin" data-f="login" type="text" placeholder="登录名（如 lisi）" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
             + '    <input id="admNewName" data-f="name" type="text" placeholder="真实姓名（如 李四）" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
             + '    <input id="admNewPwd" data-f="pwd" type="password" placeholder="初始密码（8位+字母数字）" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
-            + '    <select id="admNewRole" data-f="role" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"><option value="staff">业务成员 (staff)</option><option value="manager">业务主管 (manager)</option></select>'
+            + '    <select id="admNewRole" data-f="role" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"><option value="staff">业务成员</option><option value="manager">业务主管</option></select>'
             + '  </div>'
             + '</div>'
             + '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
@@ -1907,7 +1979,7 @@
           + '<input data-f="name" type="text" placeholder="真实姓名" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
           + '<input data-f="pwd" type="' + (pwdShowing ? "text" : "password") + '" placeholder="初始密码（8位+字母数字）" style="min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
           + '<div style="display:flex;gap:4px;align-items:center">'
-          + '  <select data-f="role" style="flex:1;min-width:0;min-height:32px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"><option value="staff">业务成员 (staff)</option><option value="manager">业务主管 (manager)</option></select>'
+          + '  <select data-f="role" style="flex:1;min-width:0;min-height:32px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"><option value="staff">业务成员</option><option value="manager">业务主管</option></select>'
           + '  <button type="button" class="pill" data-rm-row="1" title="移除此行" style="min-height:30px;padding:2px 7px;font-size:12px">×</button>'
           + '</div>';
         row.querySelector("[data-rm-row]").addEventListener("click", function () { row.remove(); });
@@ -2028,8 +2100,8 @@
           dr.innerHTML =
             '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
             + '  <select id="admEditRole_' + esc(eid) + '" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
-            + '    <option value="staff"' + (curRole === "staff" ? " selected" : "") + '>业务成员 (staff)</option>'
-            + '    <option value="manager"' + (curRole === "manager" ? " selected" : "") + '>业务主管 (manager)</option>'
+            + '    <option value="staff"' + (curRole === "staff" ? " selected" : "") + '>业务成员</option>'
+            + '    <option value="manager"' + (curRole === "manager" ? " selected" : "") + '>业务主管</option>'
             + '  </select>'
             + '  <label style="font-size:12px;color:var(--muted)">Google月额度（0=禁用，上限950）：</label>'
             + '  <input id="admEditCap_' + esc(eid) + '" type="number" min="0" max="950" step="1" value="' + esc(curCap) + '" style="width:90px;min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">'
@@ -2177,7 +2249,7 @@
       source_type: srcType,
     }).then(function (r) {
       if (r.ok) {
-        toast("☁️ 已直接保存至公司云端公海库（团队立即可见）");
+        toast("☁️ 已直接保存到团队客户库（团队立即可见）");
         loadCloudActiveTab();
         fetchCloudCompaniesForBinding(true);
       } else if (r.status === 409 && r.data && r.data.code === "DUPLICATE_HIGH_MATCH") {
@@ -2185,7 +2257,7 @@
       } else if (r.status === 409 && r.data && r.data.code === "DUPLICATE_SUSPECT_REVIEW") {
         toast("⚠️ " + r.data.error);
       } else {
-        toast((r.data && r.data.error) || "保存云端公海失败");
+        toast((r.data && r.data.error) || "保存到团队客户库失败");
       }
       return r;
     });
@@ -2233,9 +2305,9 @@
         var badgeHtml = "";
         if (d.status === "high_match" && d.match) {
           var si = STATUS_LABELS[d.match.derived_contact_status] || STATUS_LABELS.uncontacted;
-          badgeHtml = ' <span class="' + si.cls + '" style="font-size:11px" title="' + esc(d.reason) + '">公海已有·' + esc(si.txt) + '</span>';
+          badgeHtml = ' <span class="' + si.cls + '" style="font-size:11px" title="' + esc(d.reason) + '">客户库已有·' + esc(si.txt) + '</span>';
         } else if (d.status === "suspect_duplicate") {
-          badgeHtml = ' <span class="mx-warn" style="font-size:11px" title="' + esc(d.reason) + '">⚠️ 公海疑似重复</span>';
+          badgeHtml = ' <span class="mx-warn" style="font-size:11px" title="' + esc(d.reason) + '">⚠️ 客户库疑似重复</span>';
         }
         if (!badgeHtml) return;
         if (trs[d.index] && trs[d.index].firstElementChild) {
@@ -2423,7 +2495,7 @@
             toast((r.data && r.data.error) || "建档失败");
             return;
           }
-          toast("✅ 已建档到公司云端公海库（团队立即可见）");
+          toast("✅ 已保存到团队客户库（团队立即可见）");
           ["cloudNewCompName", "cloudNewCompCity", "cloudNewCompWeb", "cloudNewCompEmail", "cloudNewCompProd"].forEach(function (id) {
             var x = document.getElementById(id);
             if (x) x.value = "";
@@ -2444,8 +2516,8 @@
         var list = btnOsmIng._osmLeads || [];
         if (!list.length) return;
         global.FG_CLOUD.ingestOsmPool(list).then(function (r) {
-          if (!r.ok) { toast((r.data && r.data.error) || "沉淀失败"); return; }
-          toast("✅ 已沉淀 " + (r.data.ingested || 0) + " 家至 OSM 待核实线索池（ODbL 物理隔离表）");
+          if (!r.ok) { toast((r.data && r.data.error) || "暂存失败"); return; }
+          toast("✅ 已暂存 " + (r.data.ingested || 0) + " 家至「免费地图待确认」名单");
         });
       });
     }
@@ -2471,7 +2543,7 @@
         }).then(function (r) {
           if (!r.ok) { toast((r.data && r.data.error) || "云端提交失败"); return; }
           if (msgEl) msgEl.value = "";
-          toast("🚀 已提交至团队云端共建整改榜（自动脱敏）");
+          toast("🚀 已提交给团队管理员（已自动隐藏敏感信息）");
           loadCloudFeedbackBoard();
         });
       });

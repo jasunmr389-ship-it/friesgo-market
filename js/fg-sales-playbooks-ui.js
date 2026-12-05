@@ -150,17 +150,17 @@
   var LIVE_REPLY_PLAYBOOKS = [
     {
       id: "sc1_email_drop",
-      group: "8大实战回复拆弹",
+      group: "8大常见回复处理",
       title: "场景1 · 对方秒甩邮箱（含 mail.ru 防进垃圾箱回执）",
-      rule: "⚠️ 严禁群发式大段推销！发完纯文本精简信后，在原 WhatsApp/TG 立刻发 1 句轻回执提醒查收（特别是 @mail.ru / @yandex.ru 极易进垃圾箱）。",
+      rule: "⚠️ 严禁群发式大段推销！发完纯文本精简信后，在原 WhatsApp / Telegram 立刻发 1 句简短提醒查收（特别是 @mail.ru / @yandex.ru 极易进垃圾箱）。",
       en: "Sent the 1-page cross-reference to your email just now (Subject: Technical Cross-Reference & Supply Option).\nBecause some corporate / mail.ru filters route first-time messages to Spam, let me know here if it didn't land in Inbox—happy to drop the summary directly on WhatsApp.",
       ru: "Отправил краткую таблицу подбора на вашу почту (тема: Техническая таблица и поставка).\nПоскольку mail.ru / корпоративные фильтры иногда отправляют первое письмо в «Спам», напишите сюда, если письмо не пришло — продублирую кратко прямо в WhatsApp.",
       zh: "【中文对照】刚已把 1 页精简对照表发到您邮箱（主题：技术对照与供货方案）。由于部分企业邮箱 / mail.ru 容易将首次邮件归入垃圾箱，如收件箱未见，在这边告诉我一声，我直接在 WhatsApp 发简版给您。",
     },
     {
       id: "sc2_crm_auto",
-      group: "8大实战回复拆弹",
-      title: "场景2 · 命中销售部/CRM自动回复（把你当成买货的）",
+      group: "8大常见回复处理",
+      title: "场景2 · 命中对方销售部自动回复（把你当成买货的）",
       rule: "💡 官网手机号常是卖货前台。立刻礼貌澄清身份，只求 1 个采购部/技术部联系方式，绝不跟前台硬推产品。",
       en: "Thanks for the quick reply—to clarify, we are not looking to buy retail; we are an upstream factory supplying engineering contractors & OEM assemblers.\nCould you share the direct email or contact of your Procurement / Purchasing Manager so we don't take up your sales desk's time?",
       ru: "Спасибо за быстрый ответ! Уточню: мы не розничный покупатель, а прямой завод-производитель для подрядчиков и сборщиков.\nПодскажите, пожалуйста, прямой контакт или почту вашего отдела закупок / снабжения, чтобы не отвлекать отдел продаж?",
@@ -168,8 +168,8 @@
     },
     {
       id: "sc3_wa_double_grey",
-      group: "8大实战回复拆弹",
-      title: "场景3 · 🛑 WA 深夜自动欢迎语 + 双灰勾未读（红灯 STOP）",
+      group: "8大常见回复处理",
+      title: "场景3 · 🛑 WhatsApp 深夜自动欢迎语 + 双灰勾未读（先别发第二条）",
       rule: "🛑 铁律红灯：对方自动欢迎语发出且原消息仍为双灰勾未读时，代表真人根本没看！此时**严禁立刻补发第二条**（极易被判骚扰拉黑），必须等对方当地工作日上午 10:00 后再视已读状态跟进。",
       en: "[STOP — DO NOT SEND IMMEDIATELY]\nWait until local business hours (10:00 AM next working day) after blue ticks appear. Only if still unread after 48h, send one ultra-short check-in:\n\nHi — checking in during business hours in case my earlier note was buried by auto-replies. Happy to share a 1-page spec match whenever relevant.",
       ru: "[СТОП — НЕ ОТПРАВЛЯЙТЕ СРАЗУ!]\nДождитесь рабочего времени (10:00 местного времени). Только если спустя 48 часов нет ответа:\n\nДобрый день! Напомню о себе в рабочее время, чтобы сообщение не потерялось за автоответом. Если актуален подбор по вашим объектам — готов выслать краткую таблицу.",
@@ -177,25 +177,25 @@
     },
     {
       id: "sc4_read_no_reply",
-      group: "8大实战回复拆弹",
-      title: "场景4 · 已读不回 / 周五破冰（海湾 Jumu'ah / 独联体暖场）",
-      rule: "🕌 海湾周五可发 Jumu'ah Mubarak 暖场，严禁写 `just reply \"Catalog\"` 等廉价指令；独联体用简短工程节气/备货节奏破冰。",
+      group: "8大常见回复处理",
+      title: "场景4 · 已读不回 / 周五暖场（中东周五问候 / 独联体跟进）",
+      rule: "🕌 中东市场周五可发 Jumu'ah Mubarak 暖场，严禁写 `just reply \"Catalog\"` 等廉价指令；独联体市场用简短工程备货节奏开场。",
       en: "Jumu'ah Mubarak! Keeping this ultra-brief—no rush at all on my earlier note.\nWhenever a tight-lead-time project BOQ comes across your desk next week, we can turn around a 1:1 spec & sizing check within 24 hours.",
       ru: "Добрый день! Не тороплю с ответом — просто оставлю контакт под рукой.\nКак только в работе появится спецификация со сжатыми сроками поставки, сделаем 1:1 технический подбор за 24 часа.",
       zh: "【中文对照】周五安好（海湾可用 Jumu'ah Mubarak）！完全不催您，只留个方便联系的窗口。下周您手头一有工期紧的项目清单，我们随时 24 小时帮您出 1:1 选型核对。",
     },
     {
       id: "sc5_plan_b_exit",
-      group: "8大实战回复拆弹",
-      title: "场景5 · 客户直接拒绝（通用优雅 Plan B 留门 + 90天唤醒）",
-      rule: "📌 绝不硬怼、不限定窄口径！通用留门话术适用于全部 9 大产品线，发完后立刻点行尾【📌 Plan B(+90d)】放入季度唤醒池。",
-      en: "Understood—appreciate the straight answer, and I won't crowd your inbox.\nIf your current supplier ever hits a long lead time or stockout on an urgent project batch, keep us as your Plan B backup. Wishing your team smooth projects ahead.",
-      ru: "Понял вас, спасибо за прямой ответ — не буду отвлекать.\nЕсли у текущих поставщиков вдруг возникнет дефицит или задержка по срокам на срочном объекте, будем рады помочь как резервный вариант (Plan B). Успешных проектов!",
-      zh: "【中文对照 · 通用 Plan B 退场】明白，感谢您坦诚告知，不再打扰。若今后现有供应商遇到急单缺货或长交期，随时把我们当作您的 Plan B 备选方案。祝贵司项目顺利！（发完立刻在客户池点「📌 Plan B(+90d)」）",
+      group: "8大常见回复处理",
+      title: "场景5 · 客户直接拒绝（礼貌留退路 + 90天后再跟）",
+      rule: "📌 绝不硬怼、不限定窄口径！通用留退路话术适用于全部产品线，发完后立刻点行尾【📌 90天后再跟】加入季度提醒。",
+      en: "Understood—appreciate the straight answer, and I won't crowd your inbox.\nIf your current supplier ever hits a long lead time or stockout on an urgent project batch, keep us as your backup supplier. Wishing your team smooth projects ahead.",
+      ru: "Понял вас, спасибо за прямой ответ — не буду отвлекать.\nЕсли у текущих поставщиков вдруг возникнет дефицит или задержка по срокам на срочном объекте, будем рады помочь как резервный вариант. Успешных проектов!",
+      zh: "【中文对照 · 礼貌留退路】明白，感谢您坦诚告知，不再打扰。若今后现有供应商遇到急单缺货或长交期，随时把我们当作您的备选供应商。祝贵司项目顺利！（发完立刻在客户池点「📌 90天后再跟」）",
     },
     {
       id: "sc6_low_price",
-      group: "8大实战回复拆弹",
+      group: "8大常见回复处理",
       title: "场景6 · 客户拿“同行超低价”逼单（4步稳价心法）",
       rule: "⚖️ 严禁贬低同行！按 4 步拆解：① 肯定对方比价专业 → ② 核对核心材质/压力/检测标准是否同标 → ③ 算出故障返工与工期延误隐性成本 → ④ 给分档/装柜优化方案。",
       en: "Fair point—comparing quotes is good practice, and we never speak poorly of other suppliers.\nTo make sure we are comparing apples to apples, could you confirm whether that quote uses the exact same body material, pressure rating, and 100% factory test certificate? If you share the target price gap, we can check container loading or spec optimization without cutting safety margins.",
@@ -204,7 +204,7 @@
     },
     {
       id: "sc7_dm_confirmed",
-      group: "8大实战回复拆弹",
+      group: "8大常见回复处理",
       title: "场景7 · 决策人友善秒回确认身份（发大 PDF 前先征询）",
       rule: "✅ 严禁一激动就把 20MB 英文画册砸过去！先确认对方现阶段最需要什么（1页对照表 / 某个口径规格 / 还是直接发精简画册）。",
       en: "Great connecting with you! To respect your time and bandwidth, would you prefer a 1-page quick cross-reference sheet first, or the full technical catalog PDF (~6 MB)?\nAlso, if you have an active project list, sending just the key sizes/specs is enough for a 24-hour check.",
@@ -213,7 +213,7 @@
     },
     {
       id: "sc8_digital_tool",
-      group: "8大实战回复拆弹",
+      group: "8大常见回复处理",
       title: "场景8 · 数字化 3D / 选型工具同频发法（工程师平视口吻）",
       rule: "🧰 用总工对总工的平视口吻发工具链接，绝不写成推销广告，让对方自己点开体验产生技术信任。",
       en: "Sharing something our engineering team built for system designers & TAB engineers—an interactive 3D valve & hydronic system selector showing cross-sections from plant room to risers.\nNo login needed—if your engineers ever review plant schematics, curious to hear your feedback on it.",
@@ -222,7 +222,7 @@
     },
     {
       id: "proj_a_boq",
-      group: "4套「0个Please」项目推进模板",
+      group: "4套简洁专业项目推进模板",
       title: "项目 A · 催图纸 / BOQ / 核心工况（0 个 Please）",
       rule: "✨ 删光 Please / Kindly！用事实推进与明确时间锚点，反而显专业尊重。",
       en: "To finalize your technical sizing and landed estimate within 24 hours, share the BOQ sizes, working pressure/temperature, and target destination port/city.\nOnce received, I will send back the matched spec table and delivery schedule.",
@@ -231,7 +231,7 @@
     },
     {
       id: "proj_b_flange",
-      group: "4套「0个Please」项目推进模板",
+      group: "4套简洁专业项目推进模板",
       title: "项目 B · 法兰 / 接口标准与改造尺寸核对（0 个 Please）",
       rule: "⚠️ 主动提醒 DN200 紧凑长度（495mm vs 600mm）与 GB / ГОСТ 33259 / EN 1092-2 法兰标准，零返工！",
       en: "Before releasing the drawing to production, let's lock two interface details:\n1) Flange drilling standard: EN 1092-2, GOST 33259, or ANSI?\n2) For any DN200 retrofit positions, note our compact face-to-face length is 495 mm (DN32–DN150 are exact 1:1 EN 558-1 Series 1).\nConfirming both today keeps production on schedule.",
@@ -240,7 +240,7 @@
     },
     {
       id: "proj_c_qc_ship",
-      group: "4套「0个Please」项目推进模板",
+      group: "4套简洁专业项目推进模板",
       title: "项目 C · 生产进度 / 100% 测试与出货前确认（0 个 Please）",
       rule: "📦 用照片/检测报告节点推动尾款与订舱，干脆利落。",
       en: "Production for your order is complete and all units passed 100% hydrostatic testing.\nTest certificates and crate packing photos are attached. Confirm shipping marks and consignee details by Thursday so we lock this week's booking slot.",
@@ -249,7 +249,7 @@
     },
     {
       id: "proj_d_quote_clarity",
-      group: "4套「0个Please」项目推进模板",
+      group: "4套简洁专业项目推进模板",
       title: "项目 D · 报价单澄清与有效期锁定（0 个 Please）",
       rule: "💰 不卑不亢，给明确 Incoterms（中亚/蒙古 DAP；中东/东南亚 CIF）与价格有效期。",
       en: "Attached is the itemized quotation based on your BOQ under [DAP / CIF] terms, valid for 15 days.\nLead time is [X] weeks from deposit confirmation, with neutral/OEM packing included. Flag any line item you want adjusted for alternate pressure rating or loading optimization.",
@@ -272,8 +272,8 @@
       // 1. Personal Sender Card
       '<div class="card" style="margin-bottom:12px;border:1.5px solid var(--orange);max-width:100%;min-width:0;box-sizing:border-box">'
       + '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🪪 V6.0 个人发信名片 & Chrome 网页邮箱直连（每名业务员独立配置 · 正式邮件自动禁用 Telegram）</h3>'
-      + '    <span class="meta-pill" style="padding:2px 8px;font-size:11.5px">严禁 mailto: · 纯浏览器网页写信</span>'
+      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🪪 个人发信名片与网页邮箱设置（每位同事独立保存 · 邮件自动不含 Telegram）</h3>'
+      + '    <span class="meta-pill" style="padding:2px 8px;font-size:11.5px">直接打开网页版邮箱发信</span>'
       + '  </div>'
       + '  <div class="form-grid-4" style="gap:8px">'
       + '    <input id="v6CardName" type="text" placeholder="你的英文名（如 Alex / Yusef / David）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
@@ -302,18 +302,18 @@
       // 2. Universal 3-Track Outreach Generator (ALL 9 Product Lines!)
       + '<div class="card" style="margin-bottom:12px;max-width:100%;min-width:0;box-sizing:border-box">'
       + '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🎯 V6.0 全品类 3 轨道精准破冰生成器（自动适配顶部 9 大产品线 · 10大实战纪律硬护栏）</h3>'
+      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🎯 3 种场景精准开发信生成（随顶部主推产品自动切换）</h3>'
       + '    <span class="meta-pill" id="v6TrackProdBadge" style="padding:2px 8px;font-size:11.5px">全品类通用</span>'
       + '  </div>'
       + '  <div class="pills" id="v6TrackPills" style="margin:0 0 8px;gap:6px">'
-      + '    <button type="button" class="pill" data-v6-track="track1" aria-pressed="true" style="min-height:30px;padding:3px 10px;font-size:12px">🚀 轨道1 · 直连采购/老板</button>'
-      + '    <button type="button" class="pill" data-v6-track="track2" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🔧 轨道2 · 零推销痛点提问</button>'
-      + '    <button type="button" class="pill" data-v6-track="track3" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">⚡ 轨道3 · 一句话 Yes/No 快筛</button>'
+      + '    <button type="button" class="pill" data-v6-track="track1" aria-pressed="true" style="min-height:30px;padding:3px 10px;font-size:12px">🚀 场景1 · 直连采购/老板</button>'
+      + '    <button type="button" class="pill" data-v6-track="track2" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🔧 场景2 · 纯技术问题开场</button>'
+      + '    <button type="button" class="pill" data-v6-track="track3" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">⚡ 场景3 · 一句话快速确认</button>'
       + '  </div>'
       + '  <div class="form-grid-4" style="gap:8px;margin-bottom:8px">'
       + '    <input id="v6TrCompany" type="text" placeholder="目标公司名（如 KazTeploStroy）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
       + '    <input id="v6TrCountry" type="text" placeholder="目标国家（如 Kazakhstan / UAE / Belarus）" value="Kazakhstan" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <input id="v6TrEmail" type="text" placeholder="收件人邮箱或 WA 号（选填）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '    <input id="v6TrEmail" type="text" placeholder="收件人邮箱或 WhatsApp 号（选填）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
       + '    <select id="v6TrLang" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
       + '      <option value="en">🇬🇧 English（通用/海湾自动 Assalamu Alaikum）</option>'
       + '      <option value="ru">🇷🇺 Русский（中亚/白俄/独联体）</option>'
@@ -326,7 +326,7 @@
       + '  <div id="v6TrGuardLine" class="v2-guard-bar lv-green" style="margin-bottom:8px;font-size:12px"></div>'
       + '  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:100%">'
       + '    <div style="min-width:0">'
-      + '      <div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:4px">📋 纯外文发送块（零 Please · 零废话 · 零首轮报价 · 邮件零 Telegram）</div>'
+      + '      <div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:4px">📋 纯外文发送内容（简洁直接 · 首轮不乱报价 · 邮件不含 Telegram）</div>'
       + '      <pre id="v6TrForeignOut" style="margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;box-sizing:border-box;font-family:inherit;min-height:110px"></pre>'
       + '    </div>'
       + '    <div style="min-width:0">'
@@ -336,15 +336,15 @@
       + '  </div>'
       + '  <div class="pills" style="margin-top:8px;gap:6px">'
       + '    <button type="button" class="pill primary" id="btnV6CopyForeign" style="min-height:30px;padding:3px 12px;font-size:12px">📋 复制纯外文</button>'
-      + '    <button type="button" class="pill good-btn" id="btnV6OpenWebmail" style="min-height:30px;padding:3px 12px;font-size:12px">🌐 用 Chrome 网页邮箱发送</button>'
-      + '    <button type="button" class="pill" id="btnV6OpenWa" style="min-height:30px;padding:3px 12px;font-size:12px">💬 WhatsApp 直连发送</button>'
+      + '    <button type="button" class="pill good-btn" id="btnV6OpenWebmail" style="min-height:30px;padding:3px 12px;font-size:12px">🌐 用网页邮箱发送</button>'
+      + '    <button type="button" class="pill" id="btnV6OpenWa" style="min-height:30px;padding:3px 12px;font-size:12px">💬 发 WhatsApp</button>'
       + '  </div>'
       + '</div>'
 
       // 3. 8 Live-Reply Playbooks + 4 Zero-Please Project Templates
       + '<div class="card" style="margin-bottom:12px;max-width:100%;min-width:0;box-sizing:border-box">'
       + '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🎭 8 大客户实战回复拆弹剧本 & 4 套「0 个 Please」项目推进模板</h3>'
+      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🎭 8 种常见客户回复参考话术 & 4 套项目推进模板</h3>'
       + '    <select id="v6PlaybookLang" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px;max-width:100%">'
       + '      <option value="en">🇬🇧 English 话术</option><option value="ru">🇷🇺 Русский 话术</option>'
       + '    </select>'
@@ -363,7 +363,7 @@
 
       // 4. Universal 6-Layer Acquisition Strategy Matrix (Dynamic across ALL 9 Product Lines)
       + '<details class="adv-drawer" id="v6SixLayerDrawer" style="margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:100%;min-width:0;box-sizing:border-box">'
-      + '  <summary style="padding:10px 14px;font-weight:800;font-size:14px;color:var(--brown);cursor:pointer">🧭 V6.0 全品类 6 层精准获客作战图（生态宿主 · 规格影响者 · 竞品型号反搜 · 工地标签 · 物理级红绿灯）</summary>'
+      + '  <summary style="padding:10px 14px;font-weight:800;font-size:14px;color:var(--brown);cursor:pointer">🧭 按品类找大客户实操指南（下游成套厂 · 设计院 · 同行型号反查 · 工地标签）</summary>'
       + '  <div id="v6SixLayerBody" style="padding:12px 14px;border-top:1px dashed var(--line);max-width:100%;min-width:0;box-sizing:border-box"></div>'
       + '</details>'
 
@@ -377,7 +377,7 @@
       + '      <select id="v6XrefDn" style="min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;max-width:100%">'
       + '        <option value="50">DN50</option><option value="65">DN65</option><option value="80">DN80</option><option value="100" selected>DN100</option><option value="125">DN125</option><option value="150">DN150</option><option value="200">DN200 (⚠️紧凑495mm)</option>'
       + '      </select>'
-      + '      <button type="button" class="pill primary" id="btnV6CopyBoq" style="min-height:34px;padding:3px 12px;font-size:12px">📋 复制 24h BOQ 选型简报</button>'
+      + '      <button type="button" class="pill primary" id="btnV6CopyBoq" style="min-height:34px;padding:3px 12px;font-size:12px">📋 复制 BOQ（采购清单）选型简报</button>'
       + '    </div>'
       + '    <div id="v6XrefResults" style="max-width:100%;overflow-x:auto"></div>'
       + '  </div>'
@@ -405,7 +405,7 @@
           whatsapp: cWa.value,
           webmailProvider: cWm.value,
         });
-        toast("✅ 已保存你的个人发信名片与 Chrome 网页邮箱偏好！");
+        toast("✅ 已保存你的个人发信名片与网页邮箱设置！");
         renderThreeTrack();
       });
     }
@@ -437,7 +437,7 @@
         var cLevel = lastScript.compliance.level;
         gLine.className = "v2-guard-bar " + (cLevel === "red" ? "lv-red" : (cLevel === "amber" ? "lv-yellow" : "lv-green"));
         gLine.innerHTML = "<b>" + esc(lastScript.compliance.label) + "</b> · "
-          + (lastScript.hasViolation ? "⚠️ 检测到客套虚词" : "✅ 10大纪律体检通过（0个Please · 首轮不报价 · 邮件零Telegram" + (lastScript.isGulf ? " · 已自动启用海湾 Assalamu Alaikum" : "") + "）")
+          + (lastScript.hasViolation ? "⚠️ 检测到空洞客套词，建议精简" : "✅ 写信防踩坑检查通过（简洁直接 · 首轮不乱报价 · 邮件不含 Telegram" + (lastScript.isGulf ? " · 已自动加海湾问候语" : "") + "）")
           + (cLevel !== "clear" ? ("<br>" + esc(lastScript.compliance.guidance)) : "");
       }
     }
@@ -529,15 +529,15 @@
         return '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/explore/tags/' + encodeURIComponent(clean) + '/" style="min-height:26px;padding:2px 8px;font-size:11.5px">' + esc(h) + '</a>';
       }).join(" ");
       box.innerHTML =
-        '<div style="font-size:13px;font-weight:800;color:var(--brown);margin-bottom:8px;overflow-wrap:anywhere">' + esc(pb.label) + ' <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + (pb.logisticsMode === "cbm" ? "📦 泡货按体积 CBM 模型" : "⚖️ 重货按吨/限重模型") + '</span></div>'
+        '<div style="font-size:13px;font-weight:800;color:var(--brown);margin-bottom:8px;overflow-wrap:anywhere">' + esc(pb.label) + ' <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + (pb.logisticsMode === "cbm" ? "📦 轻泡货按方数（CBM）算运费" : "⚖️ 重货按吨/限重算运费") + '</span></div>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;font-size:12.5px">'
-        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>1. 下游成套厂 / 生态宿主（零竞争冲突）：</b><ul style="margin:5px 0 0 16px;padding:0">' + pb.hostFactories.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div>'
-        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>2. 规格影响者 & 招标中标 72h 入口：</b><ul style="margin:5px 0 0 16px;padding:0">' + pb.specifiers.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><div class="src-ok" style="margin-top:5px;white-space:normal;overflow-wrap:anywhere">招标源：' + esc(pb.tenderPortals.join(" · ")) + '</div></div>'
-        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>3. 物理级别红绿灯（30秒踢掉零售杂货）：</b><div style="margin-top:4px">' + esc(pb.physicalGate.brandLitmus) + '</div><div class="src-ok" style="margin-top:4px;white-space:normal;overflow-wrap:anywhere">看图判法：' + esc(pb.physicalGate.visualCheck) + '</div></div>'
-        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>4. 工程钩子与事实底线：</b><div style="margin-top:4px">' + esc(pb.engineeringHook) + '</div><div class="src-ok" style="margin-top:4px;white-space:normal;overflow-wrap:anywhere">📌 ' + esc(pb.factoryFactsNote) + '</div></div>'
+        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>1. 下游成套厂（无竞争冲突，最易合作）：</b><ul style="margin:5px 0 0 16px;padding:0">' + pb.hostFactories.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div>'
+        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>2. 设计院、工程师与招标中标入口：</b><ul style="margin:5px 0 0 16px;padding:0">' + pb.specifiers.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><div class="src-ok" style="margin-top:5px;white-space:normal;overflow-wrap:anywhere">招标网站：' + esc(pb.tenderPortals.join(" · ")) + '</div></div>'
+        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>3. 快速辨别真工厂与零售杂货店：</b><div style="margin-top:4px">' + esc(pb.physicalGate.brandLitmus) + '</div><div class="src-ok" style="margin-top:4px;white-space:normal;overflow-wrap:anywhere">看图判断：' + esc(pb.physicalGate.visualCheck) + '</div></div>'
+        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>4. 技术切入点与实事求是底线：</b><div style="margin-top:4px">' + esc(pb.engineeringHook) + '</div><div class="src-ok" style="margin-top:4px;white-space:normal;overflow-wrap:anywhere">📌 ' + esc(pb.factoryFactsNote) + '</div></div>'
         + '</div>'
-        + '<div style="margin-top:10px"><div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:5px">🎯 竞品工程型号一键反搜（命中率极高，自动避开民用店）：</div><div class="pills" style="gap:5px">' + dorkLinks + '</div></div>'
-        + '<div style="margin-top:8px"><div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:5px">📸 工地实拍社媒反挖标签（Instagram / TikTok）：</div><div class="pills" style="gap:5px">' + hashTags + '</div></div>';
+        + '<div style="margin-top:10px"><div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:5px">🎯 按同行工程型号一键反查客户（避开民用零售店）：</div><div class="pills" style="gap:5px">' + dorkLinks + '</div></div>'
+        + '<div style="margin-top:8px"><div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:5px">📸 工地实拍社媒标签找客户（Instagram / TikTok）：</div><div class="pills" style="gap:5px">' + hashTags + '</div></div>';
     }
 
     // Interactive HBBV Cross-Ref & EN 558-1 Selector
@@ -615,21 +615,21 @@
     card.open = true;
     card.style.cssText = "margin-top:12px;border:1.5px solid var(--orange);border-radius:12px;background:var(--surface)";
     card.innerHTML =
-      '<summary style="padding:10px 14px;font-weight:800;font-size:14px;color:var(--brown);cursor:pointer">⚖️ V6.0 落地价红线校验（vs 本地竞品毛利）& 泡货 CBM 整柜算价器（DAP / CIF 智能指引）</summary>'
+      '<summary style="padding:10px 14px;font-weight:800;font-size:14px;color:var(--brown);cursor:pointer">⚖️ 对比当地同行落地价 & 轻泡货整柜（CBM 方数）算价器（DAP / CIF 指引）</summary>'
       + '<div style="padding:12px 14px;border-top:1px dashed var(--line)">'
       + '  <div id="v6IncotermHint" class="v2-guard-bar lv-green" style="margin-bottom:10px;font-size:12.5px"></div>'
       + '  <div class="form-grid-4" style="gap:8px;margin-bottom:8px">'
       + '    <div><label style="font-size:11.5px;font-weight:700;color:var(--muted)">我方预计落地单价 (USD)</label><input id="v6LcLanded" type="number" step="0.01" min="0" value="42" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
-      + '    <div><label style="font-size:11.5px;font-weight:700;color:var(--muted)">渠道/经销商毛利预期 (%)</label><input id="v6LcMargin" type="number" step="1" min="0" value="25" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
-      + '    <div><label style="font-size:11.5px;font-weight:700;color:var(--muted)">当地竞品市场价 (USD)</label><input id="v6LcComp" type="number" step="0.01" min="0" value="65" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
-      + '    <div style="display:flex;align-items:flex-end"><button type="button" class="pill primary" id="btnV6CheckLanded" style="width:100%;min-height:34px;font-size:12.5px">⚡ 校验能否打穿当地价</button></div>'
+      + '    <div><label style="font-size:11.5px;font-weight:700;color:var(--muted)">经销商合理毛利 (%)</label><input id="v6LcMargin" type="number" step="1" min="0" value="25" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
+      + '    <div><label style="font-size:11.5px;font-weight:700;color:var(--muted)">当地同行市场价 (USD)</label><input id="v6LcComp" type="number" step="0.01" min="0" value="65" style="width:100%;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
+      + '    <div style="display:flex;align-items:flex-end"><button type="button" class="pill primary" id="btnV6CheckLanded" style="width:100%;min-height:34px;font-size:12.5px">⚡ 算算有没有价格优势</button></div>'
       + '  </div>'
       + '  <div id="v6LcVerdict" style="margin-bottom:10px"></div>'
       + '  <div style="padding-top:10px;border-top:1px dashed var(--line)">'
-      + '    <div style="font-size:12.5px;font-weight:800;color:var(--brown);margin-bottom:6px">📦 泡货按体积 CBM 整柜摊销速算（XPS 保温板 / 滴灌带 / 轻抛工业件）</div>'
+      + '    <div style="font-size:12.5px;font-weight:800;color:var(--brown);margin-bottom:6px">📦 轻泡货按方数（CBM）整柜运费分摊速算（保温板 / 滴灌带 / 轻抛件）</div>'
       + '    <div class="form-grid-4" style="gap:8px">'
-      + '      <div><label style="font-size:11.5px;color:var(--muted)">单件/单包体积 (CBM)</label><input id="v6CbmUnit" type="number" step="0.001" min="0.001" value="0.036" style="width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
-      + '      <div><label style="font-size:11.5px;color:var(--muted)">40HQ 有效装载方数 (CBM)</label><input id="v6CbmCap" type="number" step="1" min="10" value="68" style="width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
+      + '      <div><label style="font-size:11.5px;color:var(--muted)">单件/单包体积 (CBM 方)</label><input id="v6CbmUnit" type="number" step="0.001" min="0.001" value="0.036" style="width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
+      + '      <div><label style="font-size:11.5px;color:var(--muted)">40\'HQ 有效装载方数 (CBM)</label><input id="v6CbmCap" type="number" step="1" min="10" value="68" style="width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
       + '      <div><label style="font-size:11.5px;color:var(--muted)">整柜海运/陆运总运费 (USD)</label><input id="v6CbmFreight" type="number" step="50" min="0" value="3200" style="width:100%;min-height:32px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink)"></div>'
       + '      <div id="v6CbmOut" style="font-size:12px;font-weight:700;color:var(--ink);display:flex;align-items:center"></div>'
       + '    </div>'
@@ -691,7 +691,7 @@
       box.className = "adv-drawer";
       box.style.cssText = "margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)";
       box.innerHTML =
-        '<summary style="padding:10px 14px;font-weight:800;font-size:13.5px;color:var(--brown);cursor:pointer">📊 老板周复盘 6 大核心漏斗指标看板（市场 × 产品 · 同行率 &gt; 5% 自动黄牌预警）</summary>'
+        '<summary style="padding:10px 14px;font-weight:800;font-size:13.5px;color:var(--brown);cursor:pointer">📊 团队每周跟进汇总（按市场 × 产品 · 同行比例 &gt; 5% 自动提醒）</summary>'
         + '<div id="v6BossKpiBody" style="padding:12px 14px;border-top:1px dashed var(--line)"></div>';
       toolsSec.appendChild(box);
     }
@@ -710,8 +710,8 @@
       + '  <div class="fb-log-item" style="text-align:center"><div class="src-ok">有效回复率</div><div style="font-size:20px;font-weight:900;color:var(--ink)">' + kpi.replyRate + '%</div><div class="src-ok">' + kpi.replied + ' / ' + kpi.contacted + ' 已联</div></div>'
       + '  <div class="fb-log-item" style="text-align:center"><div class="src-ok">有效询盘率</div><div style="font-size:20px;font-weight:900;color:var(--good)">' + kpi.qualifiedRate + '%</div><div class="src-ok">' + kpi.qualified + ' 家意向</div></div>'
       + '  <div class="fb-log-item" style="text-align:center"><div class="src-ok">报价数</div><div style="font-size:20px;font-weight:900;color:var(--orange)">' + kpi.quoted + '</div><div class="src-ok">已输出正式/参考价</div></div>'
-      + '  <div class="fb-log-item" style="text-align:center"><div class="src-ok">寄样 / 核型</div><div style="font-size:20px;font-weight:900;color:var(--ink)">' + kpi.sampleOrSizing + '</div><div class="src-ok">BOQ/图纸推进</div></div>'
-      + '  <div class="fb-log-item" style="text-align:center"><div class="src-ok">成交数</div><div style="font-size:20px;font-weight:900;color:var(--good)">' + kpi.won + '</div><div class="src-ok">Plan B 储备 ' + kpi.planBCount + '</div></div>'
+      + '  <div class="fb-log-item" style="text-align:center"><div class="src-ok">寄样 / 核型</div><div style="font-size:20px;font-weight:900;color:var(--ink)">' + kpi.sampleOrSizing + '</div><div class="src-ok">BOQ（采购清单）/ 图纸推进</div></div>'
+      + '  <div class="fb-log-item" style="text-align:center"><div class="src-ok">成交数</div><div style="font-size:20px;font-weight:900;color:var(--good)">' + kpi.won + '</div><div class="src-ok">后续备选 ' + kpi.planBCount + ' 家</div></div>'
       + '  <div class="fb-log-item" style="text-align:center;' + (kpi.peerAlert ? "border-color:var(--danger);background:var(--danger-bg)" : "") + '"><div class="src-ok">同行率 (警戒 ≤5%)</div><div style="font-size:20px;font-weight:900;color:' + (kpi.peerAlert ? "var(--danger)" : "var(--ink)") + '">' + kpi.peerRate + '%</div><div class="src-ok">' + (kpi.peerAlert ? "⚠️ 超 5% 预警！" : (kpi.peerCount + " 家已过滤")) + '</div></div>'
       + '</div>'
       + '<div class="v2-guard-bar ' + (kpi.peerAlert ? "lv-yellow" : "lv-green") + '" style="margin-bottom:10px;font-size:12.5px">'

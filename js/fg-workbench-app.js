@@ -557,12 +557,12 @@ function updateSaveBackupStatus(justSaved){
     } else if(window.FG_STORE && window.FG_STORE.isReadOnlyHigherSchema()){
       savePart = '<b style="color:var(--danger)">🔒 高版本数据只读保护</b>';
     } else {
-      savePart = lastSavedAtStr ? ("● 已写入本地库 " + lastSavedAtStr) : "● IndexedDB 本地库就绪";
+      savePart = lastSavedAtStr ? ("● 已保存到本机 " + lastSavedAtStr) : "● 本机保存正常";
     }
     var daysSince = lastBackupTs ? Math.floor((Date.now() - lastBackupTs) / 86400000) : 999;
     var backupPart = "";
     if(crmLeads.length > 0 && (!lastBackupTs || daysSince >= 7)){
-      backupPart = ' · <b style="color:var(--high)">' + (lastBackupTs ? ("已 " + daysSince + " 天未触发备份导出") : "尚未导出 JSON 备份") + '</b>';
+      backupPart = ' · <b style="color:var(--high)">' + (lastBackupTs ? ("已 " + daysSince + " 天未备份") : "尚未导出数据备份") + '</b>';
     } else if(lastBackupTs){
       backupPart = " · 上次触发备份导出(" + localDateStr(new Date(lastBackupTs)) + ")";
     }
@@ -730,9 +730,9 @@ function showStorageError(msg){
   var b = document.getElementById("storageWarnBanner");
   if(b){
     b.hidden = false;
-    b.textContent = "⚠️ 本地数据库写入失败：" + msg + "。当前修改尚未持久化，请勿关闭页面并立即点击「客户列表 → 备份数据（JSON）」导出外部备份！";
+    b.textContent = "⚠️ 本机保存失败：" + msg + "。当前修改尚未保存，请勿关闭页面并立即点击「客户管理 → 导出数据备份」！";
   }
-  if(typeof showToast === "function") showToast("保存失败：本地存储异常，请立即导出 JSON 备份！");
+  if(typeof showToast === "function") showToast("保存失败：本机存储异常，请立即导出数据备份！");
 }
 function clearStorageError(){
   var b = document.getElementById("storageWarnBanner");
@@ -765,7 +765,7 @@ function saveSingleLead(lead, opts){
   if(typeof renderHomeWorkspace === "function") renderHomeWorkspace();
 
   if(!window.FG_STORE){
-    showStorageError("FG_STORE 未加载，无法写入 IndexedDB");
+    showStorageError("本机存储模块未加载，暂时无法保存");
     return Promise.reject(new Error("FG_STORE missing"));
   }
   setSavingPendingUI();
@@ -788,7 +788,7 @@ function saveSingleLead(lead, opts){
       return saved;
     })
     .catch(function(err){
-      showStorageError((err && err.message) ? err.message : "IndexedDB 增量写入失败");
+      showStorageError((err && err.message) ? err.message : "本机保存失败");
       throw err;
     });
   window._lastCrmSavePromise = p;
@@ -805,7 +805,7 @@ function saveLeadsLocal(opts){
   if(typeof renderHomeWorkspace === "function") renderHomeWorkspace();
 
   if(!window.FG_STORE){
-    showStorageError("FG_STORE 未加载，无法写入 IndexedDB");
+    showStorageError("本机存储模块未加载，暂时无法保存");
     return Promise.reject(new Error("FG_STORE missing"));
   }
   setSavingPendingUI();
@@ -818,7 +818,7 @@ function saveLeadsLocal(opts){
       });
     })
     .catch(function(err){
-      showStorageError((err && err.message) ? err.message : "IndexedDB 事务提交失败或磁盘空间已满");
+      showStorageError((err && err.message) ? err.message : "本机保存失败或磁盘空间已满");
       throw err;
     });
   window._lastCrmSavePromise = p;
@@ -1240,19 +1240,19 @@ function switchTab(tabName, skipScroll){
   var qsInp = document.getElementById("globalQuickSearch");
   var qsDrop = document.getElementById("globalQuickDrop");
   var TOOL_SEARCH_INDEX = [
-    { key:"home-workspace", label:"首页", kw:"首页 今日作战台 待办 漏斗 节假 斋月 home" },
-    { key:"social-inbox-page", label:"🔥 社媒询盘（7天自动收集）", kw:"社媒 询盘 热盘 youtube tiktok facebook instagram 截流 social 阀门 pe" },
+    { key:"home-workspace", label:"首页", kw:"首页 今日待办 统计 节假 斋月 home" },
+    { key:"social-inbox-page", label:"🔥 社媒询盘（7天自动收集）", kw:"社媒 询盘 youtube tiktok facebook instagram linkedin social 阀门 pe" },
     { key:"__modal_intel__", label:"🗄️ 全球线索库（商机归档与买家名录）", kw:"全球线索库 线索库 商机总库 买家名录 设计院 国别社媒 intel warehouse" },
-    { key:"__modal_v3hub__", label:"🤝 代理与合作（协同派单与项目报备）", kw:"代理 合作 伙伴中心 派单 报备 partner hub v3" },
-    { key:"ai-ops-page", label:"📊 数据复盘（词库优化 / ROI / 竞品盯防）", kw:"数据复盘 ai 进化 bandit roi 复盘 黑名单 竞品 预算 evolution 话术" },
+    { key:"__modal_v3hub__", label:"🤝 代理与合作（协同派单与项目报备）", kw:"代理 合作 伙伴中心 派单 报备 partner hub" },
+    { key:"ai-ops-page", label:"📊 数据复盘（搜索词 / ROI / 同行主页）", kw:"数据复盘 词库 roi 投入产出比 复盘 屏蔽词 同行 预算 话术" },
     { key:"radar-live", label:"招投标商机（中标总包/世行招标）", kw:"招投标 商机 今日商机情报 雷达 标讯 中标 世行 台风 radar award" },
-    { key:"map-scraper", label:"地图找客（免费地图 / 谷歌地图）", kw:"地图找客 地图找客户 扫街 抓取 经销商 map osm google" },
-    { key:"lead-finder", label:"搜客工具（谷歌 / 领英找买家）", kw:"搜客工具 搜索找客户 谷歌 搜索 采购 负责人 dork linkedin" },
-    { key:"csv-workbench", label:"导表查邮箱（清洗提单 / 验邮局）", kw:"导表查邮箱 导入与洗名单 洗名单 csv 提单 货代 whatsapp mx" },
+    { key:"map-scraper", label:"地图找客（免费地图 / 谷歌地图）", kw:"地图找客 地图找客户 扫街 抓取 经销商 map google" },
+    { key:"lead-finder", label:"搜客工具（谷歌 / 领英找买家）", kw:"搜客工具 搜索找客户 谷歌 搜索 采购 负责人 linkedin" },
+    { key:"csv-workbench", label:"导表查邮箱（整理提单 / 查邮局）", kw:"导表查邮箱 导入表格 csv 提单 货代 whatsapp mx" },
     { key:"email-tools", label:"猜邮箱与防进垃圾箱（SPF/DMARC）", kw:"猜邮箱 域名 spf dmarc 垃圾箱" },
-    { key:"client-list", label:"全部客户（客户管理与公海）", kw:"客户管理 全部客户 客户列表 跟进 档案 备份 回收站 crm 公海" },
-    { key:"email-gen", label:"写开发信（多语种 / WhatsApp / LinkedIn）", kw:"开发信 写信 邮件 whatsapp linkedin 破冰 定时" },
-    { key:"duediligence", label:"查公司背景（防钓鱼 / 法人 / 制裁）", kw:"查公司背景 客户背调 背调 风控 制裁 骗子 gleif ofac" },
+    { key:"client-list", label:"全部客户（团队客户库与跟进）", kw:"客户管理 全部客户 团队客户库 客户列表 跟进 档案 备份 回收站" },
+    { key:"email-gen", label:"写开发信（多语种 / WhatsApp / LinkedIn）", kw:"开发信 写信 邮件 whatsapp linkedin 打招呼 定时" },
+    { key:"duediligence", label:"查公司背景（防钓鱼 / 法人 / 制裁）", kw:"查公司背景 背景核查 客户背调 风控 制裁 骗子 gleif ofac" },
     { key:"objections", label:"谈判话术（砍价 / 交期 / 账期）", kw:"谈判话术 异议 嫌贵 砍价 moq 话术" },
     { key:"quote-calc", label:"算报价（FOB / CIF / 退税）", kw:"算报价 成本与报价 报价 算价 退税 利润 fob cif" },
     { key:"container-calc", label:"算装柜（集装箱拼柜与超尺预警）", kw:"算装柜 装柜 拼柜 集装箱 20gp 40hq cbm" },
@@ -1593,7 +1593,7 @@ function renderHomeWorkspace(){
       var cArr = window.FG_CLOUD_UI.getCachedCloudCompanies ? window.FG_CLOUD_UI.getCachedCloudCompanies() : [];
       var cActive = cArr.filter(function(x){ return x && x.derived_contact_status !== "stopped"; }).length;
       cloudBanner.hidden = false;
-      cloudBanner.innerHTML = '☁️ <b>团队云端公海已接入：</b>当前共 <b>' + cTot + '</b> 家云端公海企业'
+      cloudBanner.innerHTML = '☁️ <b>已同步团队客户库：</b>当前共 <b>' + cTot + '</b> 家团队客户'
         + (cArr.length ? ('（近期活跃可开发 ' + cActive + ' 家）') : '')
         + ' · 登录成员：<b>' + esc(cst.employee ? cst.employee.display_name : "") + '</b>'
         + ' <button type="button" class="pill" id="btnHomeJumpCloudPool" style="min-height:26px;padding:2px 10px;font-size:12px;margin-left:6px">查看全部客户 →</button>';
@@ -1800,7 +1800,7 @@ function renderHomeWorkspace(){
     var stages = [
       { k: "在库活跃客户（存量）", v: fn.totalActive, sub: "有效档案总数（非同批次转化分母）" },
       { k: "近 7 天实际触达", v: fn.touched7d, sub: "仅计带有效时间且已发出的跟进（不含草稿）" },
-      { k: "背调通过（存量）", v: fn.ddApproved, sub: "主体+制裁必查通过" },
+      { k: "背景核查通过（存量）", v: fn.ddApproved, sub: "主体+制裁必查通过" },
       { k: "已出报价单（存量）", v: fn.quotedCount, sub: "已归档 V1/V2 报价" },
       { k: "样品 / 谈判 / 成交（存量）", v: fn.highIntentOrWon, sub: "高意向推进或赢单" }
     ];
@@ -1871,7 +1871,7 @@ window.renderHomeWorkspace = renderHomeWorkspace;
     try { localStorage.setItem("friesgo_prod_profile_v1", p.key); } catch(_){}
     if(hint){
       hint.textContent = p.key === "all"
-        ? "切换后自动同步搜客词、地图找客、洗名单破冰、开发信与报价默认品名"
+        ? "切换后自动同步搜客词、地图找客、查邮箱、开发信与报价默认品名"
         : ("已同步主推词：「" + p.emailProd + "」");
     }
     if(!isManual && p.key === "all") return;
@@ -2237,9 +2237,9 @@ function buildLeadUrls(countryEn, product){
     {label:"🌐 本地域名+找当地经销商" + (cleanTld && cleanTld !== "com" ? " (." + cleanTld + ")" : ""), url:"https://www.google.com/search?q="+qLocal+glParam},
     {label:"🗺️ Google Maps 工业区扫街", url:"https://www.google.com/maps/search/?api=1&query="+qMaps},
     {label:"🚢 ImportYeti 查美国海关提单（仅美国进口）", url:"https://www.importyeti.com/search?q="+qYeti},
-    {label:"🏗️ Google 找当地 EPC / 招标", url:"https://www.google.com/search?q="+qEpc+glParam},
+    {label:"🏗️ Google 找当地 EPC（工程总包）/ 招标", url:"https://www.google.com/search?q="+qEpc+glParam},
     {label:"👔 LinkedIn 找该国采购负责人", url:"https://www.google.com/search?q="+qLiIn+glParam},
-    {label:"🎯 竞品官网当地经销商截流", url:"https://www.google.com/search?q="+qDist+glParam},
+    {label:"🎯 查同行在当地的经销商", url:"https://www.google.com/search?q="+qDist+glParam},
     {label:"🔧 硬核工程论坛找替代件/求购帖", url:"https://www.google.com/search?q="+qEngForum}
   ];
 
@@ -2398,7 +2398,7 @@ function detailExtra(d){
     + '<button class="pill" data-load-radar="'+esc(c)+'">🏗️ 查新建厂/扩招</button>'
     + '<button class="pill primary" data-load-em="'+esc(c)+'" data-lang="'+(ACTION_COUNTRIES[c]||guessLang(c))+'">✉️ 生成开发信</button>'
     + '<button class="pill good-btn" data-load-calc="'+esc(c)+'">🧮 算该国报价</button>'
-    + '<button class="pill" data-load-dd="'+esc(c)+'">🕵️ 背调该国客户</button>'
+    + '<button class="pill" data-load-dd="'+esc(c)+'">🕵️ 查该国客户背景</button>'
     + '<button class="pill" data-act="cmp" data-c="'+esc(c)+'">⚖️ 加入对比（最多 4 国）</button>'
     + (cLeads.length ? '<button class="pill" data-open-crm="'+esc(c)+'">⭐ 管理该国 '+cLeads.length+' 家客户'+(cDueCnt?'（⏰'+cDueCnt+'到期）':'')+'</button>' : '')
     + '</div>'
@@ -2416,7 +2416,7 @@ function detailExtra(d){
     + '</select>'
     + '<input type="date" class="inline-crm-date" data-c="'+esc(c)+'" title="下次跟进提醒日" style="min-height:34px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">'
     + '<input type="text" class="inline-crm-note" data-c="'+esc(c)+'" placeholder="备注（产品/联系人/进度）" style="flex:1;min-width:130px;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">'
-    + '<button type="button" class="pill primary inline-crm-add" data-c="'+esc(c)+'" style="min-height:34px;padding:4px 12px">➕ 入 CRM</button>'
+    + '<button type="button" class="pill primary inline-crm-add" data-c="'+esc(c)+'" style="min-height:34px;padding:4px 12px">➕ 存入客户库</button>'
     + '</div></div>';
 
   var t = DETAILS[c];
@@ -2476,7 +2476,7 @@ function detailExtra(d){
     }
     if(m){
       h += '<div><h4>GDP / 人均 GDP（2024）</h4><p class="num">$'+m.gdp.toLocaleString()+'bn / $'+m.pc.toLocaleString()+'</p></div>';
-      h += '<div><h4>人口 / 物流 LPI（2023）</h4><p class="num">'+m.pop+' 百万 / LPI '+m.lpi.toFixed(1)+'</p></div>';
+      h += '<div><h4>人口 / 物流评分 LPI（2023）</h4><p class="num">'+m.pop+' 百万 / LPI '+m.lpi.toFixed(1)+'</p></div>';
       if(m.tc!=null) h += '<div><h4>平均贸易成本</h4><p class="num">'+m.tc+'%（综合摩擦等值）</p></div>';
     }
     h += '</div></div>';
@@ -3596,8 +3596,8 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
           quoteTier: "indicative",
           level: "pending_warn",
           lead: null,
-          cloudCompany: { id: cid.slice(6), canonical_name: "云端公海企业" },
-          msg: "⚠️ 正在同步云端公海企业背调状态，当前暂按初步参考报价 (Indicative) 处理。"
+          cloudCompany: { id: cid.slice(6), canonical_name: "团队客户" },
+          msg: "⚠️ 正在同步团队客户的背景核查状态，当前暂按初步参考报价（Indicative Quotation）处理。"
         };
       }
       var cLeadLike = {
@@ -3608,16 +3608,17 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         isCloud: true
       };
       if(cComp.compliance_status === "blocked" || cComp.opt_out_status !== "none"){
+        var optOutCn = cComp.opt_out_status === "hard_bounce" ? "邮箱退信" : (cComp.opt_out_status === "unsubscribed" ? "已退订" : "已停止联系");
         var blockWhy = cComp.compliance_status === "blocked"
-          ? "合规结论为【禁止交易 / blocked】"
-          : ("客户已登记拒绝/退订（" + cComp.opt_out_status + "）");
+          ? "背景核查结论为【禁止交易】"
+          : ("客户已登记拒绝/退订（" + optOutCn + "）");
         return {
           hardLocked: true,
           quoteTier: "locked",
           level: "blocked",
           lead: cLeadLike,
           cloudCompany: cComp,
-          msg: "⛔ 云端公海硬拦截：客户「" + cComp.canonical_name + "」" + blockWhy + "。已锁定正式报价生成、复制与云端归档！"
+          msg: "⛔ 风控拦截：团队客户「" + cComp.canonical_name + "」" + blockWhy + "。已锁定正式报价生成、复制与保存！"
         };
       }
       if(cComp.compliance_status === "review"){
@@ -3627,7 +3628,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
           level: "review",
           lead: cLeadLike,
           cloudCompany: cComp,
-          msg: "🔒 云端公海硬拦截（🟡 存疑待审核）：客户「" + cComp.canonical_name + "」处于复核中（review），审批通过前禁止对外出具正式报价！"
+          msg: "🔒 风控拦截（🟡 存疑待审核）：团队客户「" + cComp.canonical_name + "」处于复核中，审批通过前禁止对外出具正式报价！"
         };
       }
       if(cComp.compliance_status === "approved"){
@@ -3637,7 +3638,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
           level: "approved",
           lead: cLeadLike,
           cloudCompany: cComp,
-          msg: "✅ 云端公海背调已核准（准予出具 Formal Quotation）：关联企业「" + cComp.canonical_name + "」已通过云端背调审批（approved），归档将直接写入公司云端 D1 跨成员同步。"
+          msg: "✅ 背景核查已通过（可出正式报价 Formal Quotation）：团队客户「" + cComp.canonical_name + "」已通过风控审核，保存报价后全团队实时可见。"
         };
       }
       return {
@@ -3646,7 +3647,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         level: "pending_warn",
         lead: cLeadLike,
         cloudCompany: cComp,
-        msg: "⚠️ 云端企业待背调（仅限初步参考报价 Indicative Quotation）：企业「" + cComp.canonical_name + "」云端背调尚未通过，当前可存档 Indicative 参考价；完成云端背调审批（approved）后解锁 Formal 正式报价！"
+        msg: "⚠️ 背景核查待完成（仅限初步参考报价 Indicative Quotation）：团队客户「" + cComp.canonical_name + "」尚未通过背景核查，当前可保存初步参考价；核查通过后解锁正式报价！"
       };
     }
     var lead = (cid && typeof findLeadById === "function") ? findLeadById(cid) : null;
@@ -3656,7 +3657,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         quoteTier: "indicative",
         level: "unbound_warn",
         lead: null,
-        msg: "⚠️ 风控分级（初步参考报价 Indicative Quotation）：当前未关联已审核客户档案，允许内部试算及生成带参考声明的 Indicative Quotation；须完成建档与背调审批后方可出具 Formal Quotation 或正式 PI！"
+        msg: "⚠️ 风控分级（初步参考报价 Indicative Quotation）：当前未关联已核查客户，允许内部试算及生成带参考声明的初步参考报价；须完成建档与背景核查通过后方可出具正式报价（Formal Quotation）或正式 PI（形式发票）！"
       };
     }
     var dd = lead.ddRecord;
@@ -3668,7 +3669,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         quoteTier: "locked",
         level: "blocked",
         lead: lead,
-        msg: "⛔ 风控硬拦截（🔴 禁止交易）：客户「" + lead.company + "」背调结论为【禁止交易】（" + (dd.evidence || dd.label || "命中制裁/严重高危风险") + "）。内部成本测算仍可使用，但已全链路锁定参考/正式报价生成、复制、邮件发送与版本归档！"
+        msg: "⛔ 风控拦截（🔴 禁止交易）：客户「" + lead.company + "」背景核查结论为【禁止交易】（" + (dd.evidence || dd.label || "命中制裁/严重高危风险") + "）。内部成本测算仍可使用，但已锁定对外报价生成、复制、发送与保存！"
       };
     }
     if(dec === "review"){
@@ -3677,7 +3678,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         quoteTier: "locked",
         level: "review",
         lead: lead,
-        msg: "🔒 风控硬拦截（🟡 存疑待审核）：客户「" + lead.company + "」背调处于【存疑待风控/主管复核】状态。在背调结论更新为「审核通过」前，严禁绕过风控发出任何参考或正式对外报价！"
+        msg: "🔒 风控拦截（🟡 存疑待审核）：客户「" + lead.company + "」背景核查处于【存疑待复核】状态。在结论更新为「审核通过」前，严禁发出对外报价！"
       };
     }
     if(dec === "approved" && dd.regChecked && dd.sancChecked && !(staleInfo && staleInfo.stale)){
@@ -3686,16 +3687,16 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         quoteTier: "formal",
         level: "approved",
         lead: lead,
-        msg: "✅ 背调已核准（准予出具 Formal Quotation）：关联客户「" + lead.company + "」已通过主体存续与制裁必查（审核人：" + (dd.reviewer || "已登记") + " · " + (dd.checkedAt || "") + "）。"
+        msg: "✅ 背景核查已通过（可出正式报价 Formal Quotation）：客户「" + lead.company + "」已通过工商与制裁必查（审核人：" + (dd.reviewer || "已登记") + " · " + (dd.checkedAt || "") + "）。"
       };
     }
-    var staleReason = (staleInfo && staleInfo.stale) ? ("客户主体信息已变更（" + staleInfo.reasons.join("、") + "），原背调失效；") : "该客户尚未完成背调风险审批（当前为待审核）；";
+    var staleReason = (staleInfo && staleInfo.stale) ? ("客户信息已变更（" + staleInfo.reasons.join("、") + "），原背景核查已失效；") : "该客户尚未完成背景核查（当前为待审核）；";
     return {
       hardLocked: false,
       quoteTier: "indicative",
       level: "pending_warn",
       lead: lead,
-      msg: "⚠️ 背调待完善（仅限初步参考报价 Indicative Quotation）：" + staleReason + "当前仅允许生成明确标注 Indicative Quotation 的初步参考价，完成「客户背调」审核通过后自动解锁 Formal Quotation！"
+      msg: "⚠️ 背景核查待完善（仅限初步参考报价 Indicative Quotation）：" + staleReason + "当前仅允许生成初步参考价，在「查公司背景」审核通过后自动解锁正式报价！"
     };
   }
 
@@ -3722,7 +3723,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
     var showBtn = document.getElementById("btnShowRfq");
     var copyFullBtn = document.getElementById("btnCopyRfqFull");
     if(showBtn){
-      showBtn.textContent = gate.quoteTier === "formal" ? "生成正式英文报价单 (Formal)" : "生成初步参考报价单 (Indicative)";
+      showBtn.textContent = gate.quoteTier === "formal" ? "生成正式英文报价单" : "生成初步参考报价单";
     }
     if(copyFullBtn){
       copyFullBtn.textContent = gate.quoteTier === "formal" ? "复制正式英文报价邮件" : "复制初步参考报价邮件";
@@ -4331,7 +4332,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
       + "• Estimated CIF " + (s.destPort || s.country) + ": " + s.cifStr + " (" + s.cifUnitEn + ")" + coLine + "\n"
       + "• Validity: " + s.validDays + " days | Duty/Taxes excluded | Payment & Packing: To be confirmed\n"
       + tail + "\n\n" + sig;
-    copyTxt(txt, isFormal ? "正式英文报价摘要" : "初步参考报价摘要 (Indicative)");
+    copyTxt(txt, isFormal ? "正式英文报价摘要" : "初步参考报价摘要");
   });
   document.getElementById("btnShowRfq").addEventListener("click", function(){
     if(_lastQuoteState && _lastQuoteState.extremeAmountWarn){
@@ -4351,7 +4352,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
     var r = buildFormalRfq();
     if(!r.ok){ showToast("无法复制：" + r.error); return; }
     commitQuoteSeqAsync(localDateStr()).then(function(){ updateCalc(); });
-    copyTxt("Subject: "+r.sub+"\n\n"+r.body, r.quoteTier === "formal" ? "正式英文报价邮件 (Formal)" : "初步参考报价邮件 (Indicative)");
+    copyTxt("Subject: "+r.sub+"\n\n"+r.body, r.quoteTier === "formal" ? "正式英文报价邮件" : "初步参考报价邮件");
   });
   syncCountryDuty();
 
@@ -4368,26 +4369,26 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
     var cloudList = (window.FG_CLOUD && window.FG_CLOUD.getState().loggedIn && window.FG_CLOUD_UI && typeof window.FG_CLOUD_UI.getCachedCloudCompanies === "function")
       ? window.FG_CLOUD_UI.getCachedCloudCompanies()
       : [];
-    var opts = '<option value="">— 选择客户以关联背调状态 / 归档报价版本'+(all.length>300?('（本机最近 300 / 共 '+all.length+' 家）'):'')+' —</option>';
+    var opts = '<option value="">— 关联客户（查背景状态并保存报价）'+(all.length>300?('（本机最近 300 / 共 '+all.length+' 家）'):'')+' —</option>';
     if(cloudList.length){
-      opts += '<optgroup label="☁️ 团队云端公海企业（全成员实时同步）">';
+      opts += '<optgroup label="☁️ 团队客户库（全成员实时同步）">';
       cloudList.forEach(function(c){
         var cTag = "";
         if(c.opt_out_status && c.opt_out_status !== "none") cTag = " [⛔已退订]";
-        else if(c.compliance_status === "blocked") cTag = " [🔴合规阻断]";
+        else if(c.compliance_status === "blocked") cTag = " [🔴禁止交易]";
         else if(c.compliance_status === "review") cTag = " [🟡复核中]";
-        else if(c.compliance_status === "approved") cTag = " [🟢背调通过]";
+        else if(c.compliance_status === "approved") cTag = " [🟢背景核查通过]";
         opts += '<option value="cloud:'+esc(c.id)+'">☁️ '+esc(c.canonical_name)+' ('+esc(CN[c.country_en]||c.country_en)+')'+cTag+'</option>';
       });
       opts += '</optgroup>';
     }
     if(slice.length){
-      if(cloudList.length) opts += '<optgroup label="💾 本机草稿客户（仅当前浏览器）">';
+      if(cloudList.length) opts += '<optgroup label="💾 本机暂存客户（仅当前浏览器）">';
       slice.forEach(function(l){
         var ddTag = "";
         if(l.ddRecord && l.ddRecord.decision === "blocked") ddTag = " [🔴禁止交易]";
         else if(l.ddRecord && l.ddRecord.decision === "review") ddTag = " [🟡存疑待审]";
-        else if(l.ddRecord && l.ddRecord.decision === "approved") ddTag = " [🟢背调通过]";
+        else if(l.ddRecord && l.ddRecord.decision === "approved") ddTag = " [🟢背景核查通过]";
         opts += '<option value="'+esc(l.id)+'">'+esc(l.company)+' ('+esc(CN[l.country]||l.country)+')'+ddTag+'</option>';
       });
       if(cloudList.length) opts += '</optgroup>';
@@ -4436,7 +4437,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
             version: 1
           });
           var tierC = gate.quoteTier === "formal" ? "formal" : "indicative";
-          var tierLabelC = tierC === "formal" ? "Formal" : "Indicative";
+          var tierLabelC = tierC === "formal" ? "正式" : "参考";
           return window.FG_CLOUD.saveQuoteRecord(cloudCompId, {
             quote_id: draftQidC,
             ref_no: refNoC,
@@ -4485,7 +4486,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
 
       var lead = cid ? findLeadById(cid) : null;
       if(!lead){
-        showToast("请先在左侧选择要绑定的客户（云端公海企业或本机客户；如尚未建档，请先到「客户跟进」新增）");
+        showToast("请先在左侧选择要关联的客户（团队客户库或本机客户；如尚未录入，请先到「客户管理」新增）");
         if(sel) sel.focus();
         return;
       }
@@ -4505,7 +4506,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
           seq: seqUsed,
           version: verNum
         });
-        var tierLabel = gate.quoteTier === "formal" ? "Formal" : "Indicative";
+        var tierLabel = gate.quoteTier === "formal" ? "正式" : "参考";
         var snap = {
           quoteId: draftQid,
           refNo: refNo,
@@ -4746,7 +4747,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "Kính gửi {contact},\n\nEm xin nhắn lại về email trước liên quan đến {prod}. Nếu {comp} đang có danh mục (BOQ) hoặc thông số dự kiến, bên em sẵn sàng báo giá FOB/CIF chi tiết và xác nhận hồ sơ xuất khẩu phù hợp về {country}.{coFollowVi}\n\nAnh/Chị chỉ cần gửi thông số hoặc số lượng dự kiến để bên em hỗ trợ sớm nhé ạ.\n\nTrân trọng,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（Zalo / WhatsApp 简短破冰）",
+        sub: "（Zalo / WhatsApp 简短打招呼）",
         body: "Chào Anh/Chị {contact}, em là {sender} từ FriesGo Global. Bên em cung cấp {prod} từ Trung Quốc{edgeParen}. Em gửi catalog cho {comp} tham khảo nhé?"
       }
     },
@@ -4760,7 +4761,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "Yth. Bapak/Ibu {contact},\n\nMenindaklanjuti email saya sebelumnya soal {prod}. Apabila tim {comp} memiliki spesifikasi atau BOQ yang sedang dievaluasi, kami siap menyiapkan penawaran FOB/CIF serta konfirmasi dokumen ekspor untuk {country}.{coFollowId}\n\nSilakan bagikan spesifikasi Anda agar kami bantu hitung.\n\nHormat kami,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（WhatsApp 简短破冰）",
+        sub: "（WhatsApp 简短打招呼）",
         body: "Halo Bapak/Ibu {contact}, saya {sender} dari FriesGo Global. Kami memasok {prod} dari Tiongkok{edgeParen}. Boleh saya kirim katalog untuk {comp}?"
       }
     },
@@ -4774,7 +4775,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "เรียนคุณ {contact},\n\nขอติดตามอีเมลก่อนหน้าเกี่ยวกับ {prod} หากทีมงาน {comp} มีรายการสเปกหรือ BOQ เรายินดีจัดทำใบเสนอราคา FOB/CIF และยืนยันเอกสารส่งออกที่เกี่ยวข้องสำหรับ {country}.{coFollowTh}\n\nสามารถส่งสเปกหรือปริมาณที่ต้องการให้เราประเมินได้เลยครับ\n\nขอแสดงความนับถือ,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（LINE / WhatsApp 简短破冰）",
+        sub: "（LINE / WhatsApp 简短打招呼）",
         body: "สวัสดีครับคุณ {contact} ผม {sender} จาก FriesGo Global จำหน่าย {prod} จากจีน{edgeParen} ขออนุญาตส่งแคตตาล็อกให้ {comp} พิจารณานะครับ?"
       }
     },
@@ -4788,7 +4789,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "السيد/السيدة {contact} المحترم(ة)،\n\nمتابعة سريعة بخصوص {prod}. إذا كان لدى شركة {comp} جدول كميات (BOQ) أو مواصفات مطلوبة، يسعدنا إعداد عرض سعر FOB/CIF وتأكيد مستندات التصدير المطلوبة لوجهة {country}.{coFollowEn}\n\nأرسلوا لنا المواصفات وسنوافيكم بالتفاصيل.\n\nمع التحية،\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（WhatsApp 简短破冰）",
+        sub: "（WhatsApp 简短打招呼）",
         body: "مرحباً {contact}، معك {sender} من FriesGo Global. نقوم بتوريد {prod} من الصين{edgeParen}. هل يمكنني إرسال الكتالوج لشركة {comp}؟"
       }
     },
@@ -4802,7 +4803,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "Estimado/a {contact},\n\nHago un breve seguimiento sobre {prod}. Si {comp} cuenta con una lista de cantidades (BOQ) o especificaciones técnicas, con gusto preparamos una cotización FOB/CIF y confirmamos la documentación de exportación aplicable para {country}.{coFollowEs}\n\nQuedo atento a sus requerimientos.\n\nSaludos,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（WhatsApp 简短破冰）",
+        sub: "（WhatsApp 简短打招呼）",
         body: "Hola {contact}, soy {sender} de FriesGo Global. Suministramos {prod} desde China{edgeParen}. ¿Le envío nuestro catálogo referencial para {comp}?"
       }
     },
@@ -4816,7 +4817,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "Prezado(a) {contact},\n\nFaço um breve acompanhamento sobre {prod}. Caso a {comp} tenha uma lista de especificações ou BOQ, podemos preparar uma cotação FOB/CIF e confirmar a documentação de exportação aplicável para {country}.\n\nFico à disposição.\n\nAtenciosamente,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（WhatsApp 简短破冰）",
+        sub: "（WhatsApp 简短打招呼）",
         body: "Olá {contact}, aqui é {sender} da FriesGo Global. Fornecemos {prod} da China{edgeParen}. Posso enviar nosso catálogo para a {comp}?"
       }
     },
@@ -4830,7 +4831,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "Bonjour {contact},\n\nJe reviens vers vous concernant {prod}. Si {comp} dispose d'un cahier des charges ou d'un quantitatif, nous serions ravis de préparer une offre FOB/CIF et de confirmer la documentation export requise pour {country}.\n\nCordialement,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（WhatsApp 简短破冰）",
+        sub: "（WhatsApp 简短打招呼）",
         body: "Bonjour {contact}, je suis {sender} de FriesGo Global. Nous fournissons {prod} depuis la Chine{edgeParen}. Puis-je vous envoyer notre catalogue pour {comp} ?"
       }
     },
@@ -4844,7 +4845,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "Sehr geehrte(r) {contact},\n\nkurze Nachfrage zu {prod}. Senden Sie uns gerne Ihre Spezifikation oder Stückliste für {comp}, damit wir ein passendes FOB/CIF-Angebot erstellen und die erforderlichen Exportdokumente für {country} abstimmen können.\n\nMit freundlichen Grüßen,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（WhatsApp 简短破冰）",
+        sub: "（WhatsApp 简短打招呼）",
         body: "Hallo {contact}, hier ist {sender} von FriesGo Global. Wir liefern {prod} aus China{edgeParen}. Darf ich unseren Katalog für {comp} zusenden?"
       }
     },
@@ -4858,7 +4859,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
         body: "Здравствуйте, {contact}!\n\nНапоминаю о письме по {prod}. Пришлите, пожалуйста, спецификацию или перечень позиций для {comp} — подготовим расчёт FOB/CIF и уточним комплект экспортных документов для {country}.\n\nС уважением,\n{sender}\n{phone}"
       },
       wa: {
-        sub: "（Telegram / WhatsApp 简短破冰）",
+        sub: "（Telegram / WhatsApp 简短打招呼）",
         body: "Здравствуйте, {contact}! Меня зовут {sender}, FriesGo Global. Поставляем {prod} из Китая{edgeParen}. Направить вам каталог для {comp}?"
       }
     }
@@ -5206,7 +5207,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
     if(mailBtn) mailBtn.style.display = isNoSubjectChannel ? "none" : "";
     if(allBtn){
       allBtn.textContent = type === "wa"
-        ? "📋 复制 WhatsApp 破冰消息"
+        ? "📋 复制 WhatsApp 打招呼消息"
         : (type === "linkedin_conn" ? "📋 复制 LinkedIn 加好友附言" : (type === "linkedin_dm" ? "📋 复制 LinkedIn 私信" : "📋 复制主题+正文"));
     }
     if(charBadge){
@@ -5219,7 +5220,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
     }
 
     document.getElementById("emSubOut").textContent = isNoSubjectChannel
-      ? (isLinkedin ? "（LinkedIn 站内邀请/私信无邮件主题 · 复制按钮仅复制下方纯外文内容）" : "（即时通讯无邮件主题 · 点击下方复制按钮仅复制纯外文破冰消息）")
+      ? (isLinkedin ? "（LinkedIn 站内邀请/私信无邮件主题 · 复制按钮仅复制下方纯外文内容）" : "（即时通讯无邮件主题 · 点击下方复制按钮仅复制纯外文打招呼消息）")
       : sub;
     document.getElementById("emBodyOut").textContent = body;
     var toEmail = (document.getElementById("emToEmail") ? document.getElementById("emToEmail").value.trim() : "");
@@ -5255,7 +5256,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
   }
   document.getElementById("btnCopySub").addEventListener("click", function(){
     if(isNoSubjectEmType()){
-      copyTxt(document.getElementById("emBodyOut").textContent, "外文破冰消息");
+      copyTxt(document.getElementById("emBodyOut").textContent, "外文打招呼消息");
       return;
     }
     copyTxt(document.getElementById("emSubOut").textContent, "邮件主题");
@@ -5263,7 +5264,7 @@ window.FG_CORE.safeInit("OutreachQuoteEmail", function(){
   document.getElementById("btnCopyBody").addEventListener("click", function(){ copyTxt(document.getElementById("emBodyOut").textContent, "正文内容"); });
   document.getElementById("btnCopyAll").addEventListener("click", function(){
     if(isNoSubjectEmType()){
-      copyTxt(document.getElementById("emBodyOut").textContent, "外文破冰消息");
+      copyTxt(document.getElementById("emBodyOut").textContent, "外文打招呼消息");
       return;
     }
     copyTxt("Subject: "+document.getElementById("emSubOut").textContent+"\n\n"+document.getElementById("emBodyOut").textContent, "完整开发信");
@@ -5445,7 +5446,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
         if(mySeq !== spfReqSeq) return;
         var recs = (j.Answer||[]).map(function(a){ return a.data||""; }).filter(function(s){ return s.toLowerCase().indexOf("v=spf1")>=0; });
         st[0] = recs.length
-          ? ("<i class='sd-g'></i>SPF 已配置（" + esc(j._provider||"DoH") + "）：" + esc(recs[0]))
+          ? ("<i class='sd-g'></i>SPF 已配置：" + esc(recs[0]))
           : "<i class='sd-r'></i>未检测到 SPF 记录（v=spf1）— 发往 Gmail/Outlook 极易进垃圾箱，请在域名 DNS 添加 TXT 记录。";
         show();
       }).catch(function(){
@@ -5461,7 +5462,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
         var recs = (j.Answer||[]).map(function(a){ return a.data||""; }).filter(function(s){ return s.toLowerCase().indexOf("v=dmarc1")>=0; });
         if(recs.length){
           var isStrict = recs[0].indexOf("p=quarantine")>=0 || recs[0].indexOf("p=reject")>=0;
-          st[1] = (isStrict ? "<i class='sd-g'></i>DMARC 严格模式已开启（" + esc(j._provider||"DoH") + "）：" : "<i class='sd-y'></i>DMARC 已配置但仍为监控模式（p=none，建议稳定后改为 p=quarantine）：") + esc(recs[0]);
+          st[1] = (isStrict ? "<i class='sd-g'></i>DMARC 严格模式已开启：" : "<i class='sd-y'></i>DMARC 已配置但仍为监控模式（p=none，建议稳定后改为 p=quarantine）：") + esc(recs[0]);
         } else {
           st[1] = "<i class='sd-r'></i>未检测到 DMARC 记录（_dmarc." + esc(dom) + "）— 主流企业邮箱会大幅降权或拒收。";
         }
@@ -5630,7 +5631,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
       script:"I completely understand budget is a top priority. To be transparent, lower quotes in this category often come from thinner casting walls, recycled materials, or aluminum-wound motors that risk early failure on-site. Our quote uses full-spec certified materials with agreed pre-shipment inspection/testing ([specify confirmed test items, e.g., hydro/load test]) before dispatch. If you have a strict target price, could you share your budget and exact operating pressure/duty cycle so our engineers can see if an alternative spec fits without compromising safety?"
     },
     {
-      title:"📦 3. 嫌起订量高：「MOQ 太高了，我们想先小批量试单」",
+      title:"📦 3. 嫌起订量高：「MOQ（起订量）太高了，我们想先小批量试单」",
       tip:"策略：守住产线开机成本底线，同时抛出「顺搭排产（需先核实工厂排期）/ 现货 / 全品类混批凑单」三个台阶。",
       script:"We fully respect wanting to test quality before scaling up. While custom casting/production requires a minimum batch setup, we can explore supporting your trial order in two ways: (1) check whether your smaller quantity can be combined with an upcoming scheduled production batch ([confirm exact schedule with factory first]), or (2) let you mix multiple industrial SKUs (e.g., valves + pumps + fittings) to meet the order value together. Which trial quantity did you have in mind?"
     },
@@ -5645,28 +5646,28 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
       script:"We truly appreciate your interest in a long-term partnership. Under our company credit-control policy, open-account (OA) terms are generally considered only after [e.g., 2–3] smooth orders and formal credit approval ([confirm whether export credit insurance applies]). For our first order, we typically work on [e.g., 30% T/T deposit + 70% against copy of B/L, or an Irrevocable L/C at sight — confirm terms with finance], and third-party pre-shipment inspection ([e.g., SGS/BV under agreed terms]) is welcome to protect your side. Once we establish a track record, we can review credit-term options together."
     },
     {
-      title:"👻 6. 报完价已读不回（Ghosted）：温和唤醒",
+      title:"👻 6. 报完价后没回音：温和提醒跟进",
       tip:"策略：别问“Did you receive my email?”（太廉价），用「项目进度 / 规格调整 / 换配置方案」自然切入。",
       script:"Hi [Name], hope all is well. Just checking in on the quotation we sent for [Product]—did the specs or pricing align with your project budget, or did your client adjust the technical requirements? Let me know if you need any supporting technical datasheets or an alternative configuration to help your review."
     },
     {
-      title:"🔍 7. 报价后沉默先诊断（不盲目降价 · 救场信）",
-      tip:"策略（源自实战库 K016）：不要默认就是“太贵了”，更不要主动自降身价。先确认邮件送达正确决策人，用 3 个选择题低阻力套出真实卡点（评审中 / 规格变动 / 预算调整）。",
+      title:"🔍 7. 报价后沉默先问原因（不盲目降价）",
+      tip:"策略：不要默认就是“太贵了”，更不要主动自降身价。先确认邮件送达正确决策人，用 3 个选择题低阻力问出真实卡点（评审中 / 规格变动 / 预算调整）。",
       script:"Hi [Name],\n\nFollowing up briefly on Quotation [Ref No.] sent on [Date] for [Product]. To make sure I support your team properly without spamming your inbox, could you let me know which status fits best right now?\n\nA) Still under internal / technical review — let me know if CAD drawings, test reports, or C/O details would help;\nB) Specs, quantity, or target delivery window have changed — happy to revise the option accordingly;\nC) Project is currently on hold — just let me know when would be a better time to check back.\n\nEven a single letter (A / B / C) is super helpful. Thanks in advance!"
     },
     {
-      title:"🧪 8. 寄样签收后失联破冰（核实测试人与进度 · 救场信）",
-      tip:"策略（源自实战库 K010）：快递签收≠测试工程师拿到手！先核实样品是否已转交测试负责人，再主动提供测试参数支持并约复盘节点，避免“寄完样石沉大海”。",
+      title:"🧪 8. 寄样签收后没回音（核实测试人与进度）",
+      tip:"策略：快递签收≠测试工程师拿到手！先核实样品是否已转交测试负责人，再主动提供测试参数支持并约复盘节点，避免“寄完样石沉大海”。",
       script:"Hi [Name],\n\nTracking shows the [Product] sample (Ref: [Sample Version/Model], AWB: [Tracking No.]) was signed for on [Date]. I wanted to check if it has reached your technical/testing engineer safely.\n\nIf your team is running bench or field tests this week, please feel free to share your test criteria or let me know if our engineer should send over the datasheet / installation notes to speed up validation. When would be a good time next week to review the test feedback together?"
     },
     {
-      title:"📈 9. 原材料/汇率波动调价沟通函（有据调价 · 救场信）",
-      tip:"策略（源自实战库 K017）：严格区分「已接订单（按原约履行）」与「新报价/超期报价」；附上客观成本依据与明确新价生效日，同时给出合理锁价窗口或规格替代选项，绝不编造理由。",
+      title:"📈 9. 原材料/汇率波动调价沟通函（有据调价）",
+      tip:"策略：严格区分「已接订单（按原约履行）」与「新报价/超期报价」；附上客观成本依据与明确新价生效日，同时给出合理锁价窗口或规格替代选项，绝不编造理由。",
       script:"Dear [Name],\n\nWe are writing to give you advance notice regarding pricing for new orders of [Product]. Due to recent documented increases in [raw steel / copper / foundry input / USD-RMB exchange rate], our updated unit pricing for new quotations issued after [Effective Date] will be adjusted to $[New Price] (FOB [Port], valid until [Expiry Date]).\n\nPlease note that any confirmed order already under deposit remains unchanged at the agreed contract price. If you have a near-term replenishment plan, we can honor our previous quotation [Ref No.] for orders confirmed with deposit before [Cutoff Date], or review alternative standard specs to help keep your landed budget on target."
     },
     {
-      title:"⏳ 10. 预计交期延误提前预警与补救方案（保信誉 · 救场信）",
-      tip:"策略（源自实战库 K019）：发现交期风险绝不拖到船期当天才说，也绝不编假理由！如实告知受影响节点、已采取的追赶措施、可行的分批/补救方案以及下次书面更新的准确时间。",
+      title:"⏳ 10. 预计交期延误提前预警与补救方案",
+      tip:"策略：发现交期风险绝不拖到船期当天才说，也绝不编假理由！如实告知受影响节点、已采取的追赶措施、可行的分批/补救方案以及下次书面更新的准确时间。",
       script:"Dear [Name],\n\nI want to update you transparently and ahead of schedule regarding PO [PO No.] for [Product]. Due to [factual production/component bottleneck], our realistic ex-factory completion date is now projected for [Revised Date] instead of [Original Date].\n\nTo minimize impact on your site schedule, we have already [e.g., allocated priority shift / pre-booked inspection] and can offer two options if parts of the order are urgent:\n1) Split shipment — dispatch the ready [X%] batch by [Earlier Date] and ship the remaining balance on [Revised Date]; or\n2) Consolidate the full batch on [Revised Date] with priority QC release.\n\nPlease let us know which arrangement works best for your schedule. I will send you the next production progress update with photos by [Next Update Date/Time]."
     }
   ];
@@ -6135,7 +6136,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
     }
     if(email){
       if(FREE_MAIL[emailDom]){
-        lines.push('🟡 <b>邮箱提醒：</b>对方使用免费公共邮箱（<code>'+esc(emailDom)+'</code>），发正式报价/PI 前建议核实企业邮箱、官网电话或视频验厂。');
+        lines.push('🟡 <b>邮箱提醒：</b>对方使用免费公共邮箱（<code>'+esc(emailDom)+'</code>），发正式报价 / PI（形式发票）前建议核实企业邮箱、官网电话或视频验厂。');
       } else if(dom && emailDom && emailDom !== dom && emailDom.indexOf("."+dom)<0 && dom.indexOf("."+emailDom)<0){
         lines.push('🔴 <b>高危防钓鱼预警：</b>联系邮箱后缀（<code>'+esc(emailDom)+'</code>）与官网域名（<code>'+esc(dom)+'</code>）<b>不一致</b>！严防仿冒域名诈骗（BEC），务必通过官网独立电话二次核实收款账号。');
       } else if(emailDom){
@@ -6171,7 +6172,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
     }
     var live = [
       dom ? '⏳ <b>域名注册年限（RDAP）：</b>正在查询 <code>'+esc(dom)+'</code>…' : '⚪ <b>域名体检：</b>未填企业官网域名，跳过建站年限检测。',
-      dom ? '⏳ <b>企业邮件服务器（DNS MX）：</b>正在验证…' : '',
+      dom ? '⏳ <b>企业邮局（MX）：</b>正在检查…' : '',
       comp ? '⏳ <b>全球法人编码（GLEIF 官方库）：</b>正在检索「'+esc(comp)+'」…' : ''
     ].filter(Boolean);
     paint(live);
@@ -6204,16 +6205,16 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
           if(isStale()) return;
           var validMx = window.extractValidMxRecords ? window.extractValidMxRecords(j) : [];
           if(validMx.length){
-            live[1] = '<i class="sd-g"></i><b>域名可收信（MX 记录正常 · '+esc(j._provider||"DoH")+'）：</b>已解析到 '+validMx.length+' 条有效邮件服务器记录（如 <code>'+esc(validMx[0].data)+'</code>）。';
+            live[1] = '<i class="sd-g"></i><b>域名可收信（企业邮局 MX 正常）：</b>已解析到 '+validMx.length+' 条有效邮件服务器记录（如 <code>'+esc(validMx[0].data)+'</code>）。';
           } else if(emailDom && (emailDom === dom || emailDom.indexOf("."+dom) >= 0)){
-            live[1] = '🔴 <b>高危钓鱼警报（无有效 MX 记录却用该域名发信 · '+esc(j._provider||"DoH")+'）：</b><code>'+esc(dom)+'</code> 未配置任何有效邮件服务器（MX）或已拒收邮件，但对方使用该域名发信，高度疑似伪造发件人/一次性钓鱼域！';
+            live[1] = '🔴 <b>高危钓鱼警报（该域名无法收信却发来邮件）：</b><code>'+esc(dom)+'</code> 未配置有效企业邮局（MX）或已拒收邮件，高度疑似伪造发件人/一次性钓鱼域！';
           } else {
-            live[1] = '<i class="sd-y"></i><b>未解析到有效企业邮箱 MX 记录（'+esc(j._provider||"DoH")+'）：</b>该域名可能未开通正规企业邮局或配置了拒收 Null MX。';
+            live[1] = '<i class="sd-y"></i><b>未查到有效企业邮局（MX 记录）：</b>该域名可能未开通正规企业邮箱或已设置拒收邮件。';
           }
           paint(live);
         }).catch(function(){
           if(isStale()) return;
-          live[1] = '<i class="sd-n"></i><b>DNS MX 实时查询暂时失败</b>（3 条线路均超时，可稍后重试，不影响下方背调入口使用）。';
+          live[1] = '<i class="sd-n"></i><b>企业邮局（MX）实时查询暂时失败</b>（网络超时，可稍后重试，不影响下方查背景入口使用）。';
           paint(live);
         });
     }
@@ -6303,7 +6304,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
       var sb = document.getElementById("ddStaleNote");
       if(sb && showNotice){
         sb.hidden = false;
-        sb.textContent = "提示：检测到客户名称、域名、邮箱或国家已变更，已自动重置之前的背调勾选与风控结论，严防跨客户混用。";
+        sb.textContent = "提示：检测到客户名称、域名、邮箱或国家已变更，已自动重置之前的背景核查勾选与结论，严防跨客户混用。";
       }
       ddHasRunAuto = false;
     }
@@ -6497,7 +6498,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
     var c = ddSel.value || "待确认";
     var v = evaluateDdVerdict();
     var ts = localDateTimeStr();
-    var summary = "[背调 " + ts + "] " + comp + " (" + dom + ")｜" + (CN[c]||c)
+    var summary = "[背景核查 " + ts + "] " + comp + " (" + dom + ")｜" + (CN[c]||c)
       + "｜" + v.label
       + (reviewer ? ("｜核查人：" + reviewer) : "")
       + (evidence ? ("｜证据：" + evidence) : "");
@@ -6546,7 +6547,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
       var mappedStatus = ["approved","review","blocked"].indexOf(rec.decision) >= 0 ? rec.decision : "unchecked";
       window.FG_CLOUD.getCompany(targetCloud.id).then(function(gr){
         if(!gr.ok || !gr.data || !gr.data.company){
-          showToast("❌ 云端同步背调失败：" + ((gr.data && gr.data.error) || "企业不存在"));
+          showToast("❌ 云端同步背景核查失败：" + ((gr.data && gr.data.error) || "企业不存在"));
           return;
         }
         var prevNote = String(gr.data.company.note || "").trim();
@@ -6558,10 +6559,11 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
           note: mergedNote
         }).then(function(ur){
           if(!ur.ok){
-            showToast("❌ 云端保存背调结论失败：" + ((ur.data && ur.data.error) || "请刷新重试"));
+            showToast("❌ 保存背景核查结论失败：" + ((ur.data && ur.data.error) || "请刷新重试"));
             return;
           }
-          showToast("☁️ 已将背调结论（「" + mappedStatus + "」）同步至云端企业「" + gr.data.company.canonical_name + "」（全团队生效）");
+          var statusCnMap = { approved: "审核通过", review: "存疑待审", blocked: "禁止交易", unchecked: "待审核" };
+          showToast("☁️ 已将背景核查结论（「" + (statusCnMap[mappedStatus] || mappedStatus) + "」）同步至团队客户库「" + gr.data.company.canonical_name + "」（全团队生效）");
           if(window.FG_CLOUD_UI && typeof window.FG_CLOUD_UI.fetchCloudCompaniesForBinding === "function"){
             window.FG_CLOUD_UI.fetchCloudCompaniesForBinding(true);
           }
@@ -6573,7 +6575,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
       return;
     }
 
-    var stageByDec = rec.decision === "blocked" ? "暂缓/淘汰" : (rec.decision === "review" ? "背调复核中" : "重点跟进");
+    var stageByDec = rec.decision === "blocked" ? "暂缓/淘汰" : (rec.decision === "review" ? "核查复核中" : "重点跟进");
     if(typeof window.addCustomerToCrm === "function"){
       var savedLead = window.addCustomerToCrm({
         company: comp,
@@ -6581,13 +6583,13 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
         email: em,
         website: dom ? ("https://" + dom) : "",
         stage: stageByDec,
-        source: "客户背调",
+        source: "背景核查",
         note: rec.summary,
         ddRecord: rec
       });
       if(savedLead){
         appendTimelineEntry(savedLead, {
-          channel: "风控背调",
+          channel: "背景核查",
           owner: rec.reviewer || defaultOwner || "",
           result: rec.summary
         });
@@ -6600,8 +6602,8 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
   });
   document.getElementById("btnDdCopyReport").addEventListener("click", function(){
     var txt = buildDdSummary();
-    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ showToast("已复制背调摘要"); });
-    else { var ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta); showToast("已复制背调摘要"); }
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ showToast("已复制背景核查摘要"); });
+    else { var ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta); showToast("已复制背景核查摘要"); }
   });
 
   window.loadIntoDd = function(country, company, domain, email, cloudComp){
@@ -6635,7 +6637,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
         product: sameComp ? (prevCtx.product || "") : ""
       });
     }
-    showToast("已载入客户背调：" + (company || CN[country] || country || "客户核验"));
+    showToast("已载入查公司背景：" + (company || CN[country] || country || "客户核验"));
   };
   window._resetCloudDdForm = function(){
     var cEl = document.getElementById("ddCompany");
@@ -6649,7 +6651,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
     });
     resetDdState(false);
     var ar = document.getElementById("ddAutoResult");
-    if(ar) ar.textContent = "已清除云端带入背调信息。";
+    if(ar) ar.textContent = "已清除带入的客户背景信息。";
     var sb = document.getElementById("ddStaleNote");
     if(sb) sb.hidden = true;
   };
@@ -7202,7 +7204,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
       if(item.diffDays <= 0){
         winBadge = '<span class="comp-tag comp-red" style="margin:0">🔥 正在开展中·速抓现场采购人</span>';
       } else if(item.diffDays <= 60){
-        winBadge = '<span class="mx-ok">🔥 距开展 '+item.diffDays+' 天（展前黄金截流期）</span>';
+        winBadge = '<span class="mx-ok">🔥 距开展 '+item.diffDays+' 天（展前提前联系期）</span>';
       } else if(item.diffDays <= 105){
         winBadge = '<span class="fta-tag" style="margin:0">⏳ 距开展 '+item.diffDays+' 天（可提前建联）</span>';
       } else {
@@ -7211,7 +7213,7 @@ window.FG_CORE.safeInit("EmailSpfCtn", function(){
       var dateCell = '<div><b>'+esc(item.startIso)+'</b> <span class="src-ok">（'+esc(item.cycle)+'）</span></div><div style="margin-top:3px">'+winBadge+'</div>';
       return '<tr><td><b>'+e[0]+'</b></td><td>'+e[1]+'</td><td>'+dateCell+'</td><td style="font-size:12.5px;color:var(--muted)">'+e[2]+'</td>'
         + '<td><a class="pill primary" style="min-height:28px;padding:3px 9px;font-size:11.5px" target="_blank" rel="noopener" href="https://www.google.com/search?q='+qDir+'">📋 搜参展商名录</a> '
-        + '<a class="pill" style="min-height:28px;padding:3px 9px;font-size:11.5px" target="_blank" rel="noopener" href="https://www.google.com/search?q='+qLi+'">👔 LinkedIn 截流参展人</a> '
+        + '<a class="pill" style="min-height:28px;padding:3px 9px;font-size:11.5px" target="_blank" rel="noopener" href="https://www.google.com/search?q='+qLi+'">👔 去 LinkedIn 找参展采购人</a> '
         + '<a class="pill" style="min-height:28px;padding:3px 9px;font-size:11.5px" target="_blank" rel="noopener" href="'+e[3]+'">🌐 官网</a></td></tr>';
     }).join("");
   })();
@@ -7353,16 +7355,16 @@ window.FG_CORE.safeInit("PrecheckOrderBound", function(){
     var cloudList = (window.FG_CLOUD && window.FG_CLOUD.getState().loggedIn && window.FG_CLOUD_UI && typeof window.FG_CLOUD_UI.getCachedCloudCompanies === "function")
       ? window.FG_CLOUD_UI.getCachedCloudCompanies()
       : [];
-    var html = '<option value="">— 选择已建档客户自动带入'+(all.length>300?('（本机最近 300 / 共 '+all.length+' 家）'):'（云端公海或本机客户，亦可手动填）')+' —</option>';
+    var html = '<option value="">— 选择已建档客户自动带入'+(all.length>300?('（本机最近 300 / 共 '+all.length+' 家）'):'（团队客户库或本机客户，亦可手动填）')+' —</option>';
     if(cloudList.length){
-      html += '<optgroup label="☁️ 团队云端公海企业（全成员实时同步）">';
+      html += '<optgroup label="☁️ 团队客户库（全成员实时同步）">';
       cloudList.forEach(function(c){
         html += '<option value="cloud:'+esc(c.id)+'">☁️ '+esc(c.canonical_name)+' ('+esc(CN[c.country_en]||c.country_en)+')</option>';
       });
       html += '</optgroup>';
     }
     if(slice.length){
-      if(cloudList.length) html += '<optgroup label="💾 本机草稿客户">';
+      if(cloudList.length) html += '<optgroup label="💾 本机暂存客户">';
       slice.forEach(function(l){
         html += '<option value="'+esc(l.id)+'">'+esc(l.company)+' ('+esc(CN[l.country]||l.country)+')</option>';
       });
@@ -7485,7 +7487,7 @@ window.FG_CORE.safeInit("PrecheckOrderBound", function(){
       var decision = (pcDecEl && pcDecEl.value) || "pending";
       var country = pcCountryEl ? pcCountryEl.value : "";
       if(!orderRef){
-        showToast("请先填写本单「订单 / PI / 合同编号」（用于区分同一客户的不同交易订单）");
+        showToast("请先填写本单「订单 / PI（形式发票）/ 合同编号」（用于区分同一客户的不同交易订单）");
         var ordEl = document.getElementById("pcOrderRef");
         if(ordEl) ordEl.focus();
         return;
@@ -7641,7 +7643,7 @@ window.FG_CORE.safeInit("PrecheckOrderBound", function(){
       showToast("🧮 已关联云端企业「" + c.canonical_name + "」到报价计算器（归档将直存公司云端）");
     } else if((targetTool === "due-diligence" || targetTool === "duediligence") && typeof window.loadIntoDd === "function"){
       window.loadIntoDd(c.country_en, c.canonical_name, c.website || c.website_domain || "", firstCt.email || "", c);
-      showToast("🛡️ 已带入云端企业「" + c.canonical_name + "」到背调模块（保存将同步更新云端合规状态）");
+      showToast("🛡️ 已带入团队客户「" + c.canonical_name + "」查背景（保存后全团队生效）");
     } else if(targetTool === "precheck"){
       navigateTo("precheck");
       if(typeof window.refreshPrecheckClientSelect === "function") window.refreshPrecheckClientSelect();
@@ -7869,14 +7871,14 @@ function renderClientDetailPanel(){
   var waDigits = phInfo.digits;
   var waUrl = waDigits.length >= 7 ? ("https://wa.me/" + waDigits) : "";
   var ddStale = isDdRecordStale(l);
-  var ddStaleTag = (ddStale && ddStale.stale) ? ' <span class="comp-tag comp-red" style="margin:0">背调失效 · 主体已变更</span>' : '';
+  var ddStaleTag = (ddStale && ddStale.stale) ? ' <span class="comp-tag comp-red" style="margin:0">核查失效 · 主体已变更</span>' : '';
   var tlList = Array.isArray(l.timeline) ? l.timeline : [];
   var qList = Array.isArray(l.quotes) ? l.quotes : [];
 
   var tabBtns = [
     ["info", "基本资料"],
     ["follow", "跟进时间线" + (tlList.length ? (" (" + tlList.length + ")") : "")],
-    ["dd", "背调记录" + (ddStale && ddStale.stale ? "（需复核）" : "")],
+    ["dd", "背景核查" + (ddStale && ddStale.stale ? "（需复核）" : "")],
     ["email", "邮件 / WhatsApp"],
     ["quote", "报价版本" + (qList.length ? (" (" + qList.length + ")") : "")]
   ].map(function(t){
@@ -7917,7 +7919,7 @@ function renderClientDetailPanel(){
       + '<div><input id="cdCtName" type="text" placeholder="姓名（如 Carlos）"></div>'
       + '<div><select id="cdCtRole"><option value="采购负责人">采购负责人 (Procurement)</option><option value="工程/技术总工">工程/技术总工 (Engineering)</option><option value="项目经理">项目经理 (Project Mgr)</option><option value="老板/总经理">老板/总经理 (MD/Owner)</option><option value="单证/财务">单证/财务 (Finance/Logistics)</option></select></div>'
       + '<div><input id="cdCtEmail" type="email" placeholder="邮箱（选填）"></div>'
-      + '<div style="display:flex;gap:6px"><input id="cdCtPhone" type="text" placeholder="电话/WA（选填）" style="flex:1"><button type="button" class="pill primary" data-cd-action="add-contact" style="white-space:nowrap">＋ 添加</button></div>'
+      + '<div style="display:flex;gap:6px"><input id="cdCtPhone" type="text" placeholder="电话/WhatsApp（选填）" style="flex:1"><button type="button" class="pill primary" data-cd-action="add-contact" style="white-space:nowrap">＋ 添加</button></div>'
       + '</div>'
       + ctRowsHtml
       + '</div>'
@@ -7981,10 +7983,10 @@ function renderClientDetailPanel(){
       var decBadge = decMap[dd.decision || "pending"] || decMap.pending;
       if(ddStale && ddStale.stale){
         bodyHtml = '<div class="storage-warn-banner" style="margin:0 0 10px">'
-          + '<b>主体已变更，需重新核查：</b>当前档案的「' + esc(ddStale.reasons.join("、")) + '」与历史背调主体「' + esc(dd.company||"—") + '」不一致，原核查结论已失效，请勿直接沿用于当前主体报价或签约。'
+          + '<b>主体已变更，需重新核查：</b>当前档案的「' + esc(ddStale.reasons.join("、")) + '」与上次核查主体「' + esc(dd.company||"—") + '」不一致，原核查结论已失效，请勿直接沿用于当前主体报价或签约。'
           + '</div>'
           + '<div class="detail-box" style="margin-top:0;opacity:.85">'
-          + '<div style="font-size:12.5px;color:var(--muted);margin-bottom:6px"><b>历史背调快照（已失效，仅供追溯）</b> · 核查时间：'+esc(dd.checkedAt||"—")+' ｜ 原主体：'+esc(dd.company||"—")+(dd.domain?(' ('+esc(dd.domain)+')'):'')+'</div>'
+          + '<div style="font-size:12.5px;color:var(--muted);margin-bottom:6px"><b>历史背景核查记录（已失效，仅供追溯）</b> · 核查时间：'+esc(dd.checkedAt||"—")+' ｜ 原主体：'+esc(dd.company||"—")+(dd.domain?(' ('+esc(dd.domain)+')'):'')+'</div>'
           + '<div class="email-box" style="margin-top:0">'+esc(dd.summary||"")+'</div>'
           + '</div>';
       } else {
@@ -8120,7 +8122,7 @@ function renderTools(){
         ["钢材进口（HS72+73）","steel","st"],["钢材自中国占比","steelcs","stcs"],
         ["合规标签","comp","comp"],["未来潜力","potential","pot"],
         ["关税（HS84/85 参考）","tariff"],["与中国自贸协定","fta"],["认证要求","cert"],["付款风险","pay"],["货币 / 语言","curlang","cl"],["主要港口","ports"],
-        ["GDP 2024（十亿美元）","gdp"],["物流 LPI 2023","lpi"],["平均贸易成本 %","tc"]
+        ["GDP 2024（十亿美元）","gdp"],["物流评分 LPI 2023","lpi"],["平均贸易成本 %","tc"]
       ];
       var h = '<div class="mini-scroll"><table><thead><tr><th>维度</th>'+compareList.map(function(c){
         return '<th>'+esc(CN[c]||c)+' <button class="pill" style="min-height:26px;padding:2px 8px;font-size:11.5px;margin-left:4px" data-act="uncmp" data-c="'+esc(c)+'">移除</button></th>';
@@ -8230,7 +8232,7 @@ function renderTools(){
       + '<td style="white-space:nowrap">'
       + '<button class="pill" type="button" data-crm-open="'+esc(l.id)+'" style="min-height:28px;padding:2px 9px;font-size:12px">'+(isSel?'详情已开':'查看详情')+'</button> '
       + '<button class="pill" type="button" data-crm-em="'+esc(l.id)+'" style="min-height:28px;padding:2px 9px;font-size:12px">写信</button> '
-      + '<button class="pill" type="button" data-crm-dd="'+esc(l.id)+'" style="min-height:28px;padding:2px 9px;font-size:12px">背调</button>'
+      + '<button class="pill" type="button" data-crm-dd="'+esc(l.id)+'" style="min-height:28px;padding:2px 9px;font-size:12px">查背景</button>'
       + '</td></tr>';
   }).join("") + moreTrHtml;
 
@@ -8635,7 +8637,7 @@ if(cdPanel){
     if(e.type === "change"){
       var stInfo = isDdRecordStale(l);
       if(stInfo && stInfo.stale && /^(company|website|email|country)$/.test(field)){
-        showToast("主体信息已变更，原背调结论已标记失效，请重新核查");
+        showToast("主体信息已变更，原背景核查结论已失效，请重新核查");
       }
       if(typeof window.refreshQuoteDdGate === "function") window.refreshQuoteDdGate();
       renderTools(); render();
@@ -8697,7 +8699,7 @@ function renderSnapshotPanel(){
     + '<button type="button" class="pill primary" data-snap-create="1" style="min-height:26px;padding:2px 10px;font-size:11.5px">＋ 立即创建手动快照</button>'
     + '</div>';
   if(!crmSnapshots || !crmSnapshots.length){
-    box.innerHTML = header + '<div style="font-size:12.5px;color:var(--muted)">暂无历史快照。在执行「清空客户列表」或「覆盖恢复 JSON」前，系统会自动先写入事务级快照；您也可随时点击右上角手动创建快照。</div>';
+    box.innerHTML = header + '<div style="font-size:12.5px;color:var(--muted)">暂无历史快照。在执行「清空客户列表」或「从备份文件恢复」前，系统会自动先保存一份保护快照；您也可随时点击右上角手动创建快照。</div>';
     return;
   }
   box.innerHTML = header + crmSnapshots.map(function(sn){
@@ -8855,7 +8857,7 @@ document.getElementById("btnFollowExport").addEventListener("click", exportFollo
 document.getElementById("btnClearCmp").addEventListener("click", function(){ compareList=[]; saveCompareOnly(); renderTools(); showToast("已清空对比"); });
 document.getElementById("btnClearFollow").addEventListener("click", function(){
   if(!crmLeads.length) return;
-  if(confirm("确定要清空当前 " + crmLeads.length + " 条客户列表吗？\n系统将先强制创建一份 IndexedDB 事务快照并将全部记录无损移入回收站（无 50 条截断限制，可一键回滚恢复）。")){
+  if(confirm("确定要清空当前 " + crmLeads.length + " 条客户列表吗？\n系统将先自动保存一份保护快照并将全部记录无损移入回收站（可一键恢复）。")){
     setSavingPendingUI();
     window.FG_STORE.clearAllActiveWithSnapshot({
       reason: "批量清空客户列表前自动保护快照（共 " + crmLeads.length + " 条）",
@@ -8991,7 +8993,7 @@ document.getElementById("btnBackupJson").addEventListener("click", function(){
   lastBackupTs = Date.now();
   try { localStorage.setItem("friesgo_last_backup", String(lastBackupTs)); } catch(e){}
   updateSaveBackupStatus(false);
-  showToast("已触发完整业务 JSON 备份下载（有效客户 " + payload.crmLeads.length + " 条 / 回收站 " + payload.crmTrash.length + " 条 / 合规台账 " + payload.complianceLogs.length + " 条）——请在浏览器下载栏确认外部文件已安全落盘！");
+  showToast("已开始下载完整数据备份（有效客户 " + payload.crmLeads.length + " 条 / 回收站 " + payload.crmTrash.length + " 条 / 合规记录 " + payload.complianceLogs.length + " 条）——请在浏览器下载栏确认文件已保存！");
 });
 document.getElementById("btnRestoreJson").addEventListener("click", function(){ document.getElementById("restoreFile").click(); });
 document.getElementById("restoreFile").addEventListener("change", function(e){
@@ -9195,10 +9197,10 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       var actionBtn = x.cat === "weather"
         ? ('<button class="pill primary" type="button" data-rf-map="'+idx+'">🗺️ 地图搜当地批发商/工程商</button>')
         : ((hasEntity || x.contactEmail)
-            ? ('<button class="pill" type="button" data-rf-dd="'+idx+'">'+(x.cat==="award"?"背调总包":(x.cat==="design"?"背调设计院":"背调业主"))+'</button>')
+            ? ('<button class="pill" type="button" data-rf-dd="'+idx+'">'+(x.cat==="award"?"查总包背景":(x.cat==="design"?"查设计院背景":"查业主背景"))+'</button>')
             : (!window.FG_GEO.isGenericRegion(x.country) ? ('<button class="pill primary" type="button" data-rf-map="'+idx+'">🗺️ 地图搜当地采购商</button>') : ''));
       var crmBtn = canSaveCrm ? ('<button class="pill" type="button" data-rf-crm="'+idx+'">存入客户</button>') : '';
-      var v3Btn = '<button class="pill" type="button" data-rf-v3="'+idx+'">🚀 转入 V3 线索池</button>';
+      var v3Btn = '<button class="pill" type="button" data-rf-v3="'+idx+'">🤝 转入代理协同</button>';
       var safeItemUrl = window.FG_CORE.safeHttpUrl(x.url);
       var linkBtn = safeItemUrl ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeItemUrl)+'">查看原文</a>') : '';
       var sancBadge = radarSanctionBadge(x);
@@ -9445,7 +9447,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
     if(bV3){
       var itV = list[+bV3.getAttribute("data-rf-v3")]; if(!itV) return;
       if(!window.FG_V3 || typeof window.FG_V3.promoteRadarToSignal !== "function"){
-        showToast("V3 获客工作台客户端未加载");
+        showToast("代理与合作模块未加载，请刷新页面重试");
         return;
       }
       if(bV3.disabled) return;
@@ -9458,7 +9460,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
             st = window.FG_V3.getState();
           }
           if(!st || !st.activeContext){
-            showToast("请先登录团队账号并选择数据空间，再转入 V3 线索池");
+            showToast("请先登录团队账号并选择团队空间，再转入代理协同");
             return;
           }
           var res = await window.FG_V3.promoteRadarToSignal({
@@ -9477,8 +9479,8 @@ window.FG_CORE.safeInit("RadarFeed", function(){
             source: itV.source || ""
           });
           if(res && res.ok){
-            bV3.textContent = res.alreadyPromoted ? "✓ 已在 V3 线索池" : "✓ 已转入 V3 线索池";
-            showToast(res.alreadyPromoted ? "该雷达情报已存在于 V3 线索池（未重复创建）" : "已转入 V3 线索池（待核实 pending_verify）");
+            bV3.textContent = res.alreadyPromoted ? "✓ 已在代理协同" : "✓ 已转入代理协同";
+            showToast(res.alreadyPromoted ? "该商机已在代理协同池中（未重复创建）" : "已转入代理协同池（待核实）");
           } else {
             showToast("转入失败：" + ((res && (res.error || res.code)) || "请先登录"));
           }
@@ -9684,32 +9686,32 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       var keyOk = Boolean(cloudMeta.apiKeyConfigured);
       var cNote = "";
       if(eCap <= 0){
-        cNote = "⛔ 个人配额已禁用（0 次/月）：总负责人已为您关闭公司 Google 代理权限（不触发上游 Google API，请使用开源 OSM 地图）。";
+        cNote = "⛔ 个人额度已关闭（0 次/月）：管理员已为您关闭谷歌地图查询权限，请改用免费地图。";
       } else if(!keyOk){
-        cNote = "ℹ️ 公司云端认证代理（D1 原子配额）：本月个人已用 " + eUsed + " / " + eCap + " 次 · 团队已用 " + tUsed + " / " + tCap + " 次（总负责人尚未配置服务端 Google API Key，当前保持免费 0 成本）。";
+        cNote = "ℹ️ 公司谷歌地图额度：本月个人已用 " + eUsed + " / " + eCap + " 次 · 团队已用 " + tUsed + " / " + tCap + " 次（管理员尚未配置谷歌地图密钥，当前为 0 成本状态）。";
       } else if(tUsed >= tCap || eUsed >= eCap){
-        cNote = "⛔ 云端硬熔断：本月个人 " + eUsed + " / " + eCap + " 次 · 团队 " + tUsed + " / " + tCap + " 次（已达 D1 原子配额上限）。";
+        cNote = "⛔ 本月额度已用完：本月个人 " + eUsed + " / " + eCap + " 次 · 团队 " + tUsed + " / " + tCap + " 次（已自动暂停以防超额扣费）。";
       } else if(tUsed >= 900){
-        cNote = "⚠️ 高水位预警（D1 原子配额）：本月个人 " + eUsed + " / " + eCap + " 次 · 团队 " + tUsed + " / " + tCap + " 次（≥900 预警，满 " + tCap + " 自动熔断）。";
+        cNote = "⚠️ 额度即将用完：本月个人 " + eUsed + " / " + eCap + " 次 · 团队 " + tUsed + " / " + tCap + " 次（满 " + tCap + " 次自动暂停）。";
       } else {
-        cNote = "🟢 公司云端认证代理（D1 个人+团队原子配额）：本月个人已用 " + eUsed + " / " + eCap + " 次 · 团队已用 " + tUsed + " / " + tCap + " 次（700 提醒 / 900 预警 / " + tCap + " 硬熔断）。";
+        cNote = "🟢 公司谷歌地图额度：本月个人已用 " + eUsed + " / " + eCap + " 次 · 团队已用 " + tUsed + " / " + tCap + " 次（满 " + tCap + " 次自动停用）。";
       }
-      el.textContent = cNote + " 说明：Google Cloud 控制台仅支持按日/按分钟限额与预算告警（Budget Alerts），请同步配置每日限额；结果仅限实时展示与人工核实（Powered by Google）。";
+      el.textContent = cNote + " 结果仅限页面实时查看与人工核实（Powered by Google）。";
       return;
     }
     var n = typeof cnt === "number" ? cnt : getQuotaCount();
     var cap = (typeof capOverride === "number" && capOverride > 0) ? capOverride : 950;
     var tierNote = "";
     if(n >= cap){
-      tierNote = "⛔ 熔断拦截：本浏览器本月已记录调用 " + n + " / " + cap + " 次（已达上限），已暂停请求。";
+      tierNote = "⛔ 已达本月上限：本机本月已查 " + n + " / " + cap + " 次，已自动暂停查询。";
     } else if(n >= 900){
-      tierNote = "⚠️ 高水位预警：本浏览器本月已记录调用 " + n + " / " + cap + " 次（≥900 次预警线，满 " + cap + " 次自动熔断）。";
+      tierNote = "⚠️ 额度即将用完：本机本月已查 " + n + " / " + cap + " 次（满 " + cap + " 次自动暂停）。";
     } else if(n >= 700){
-      tierNote = "ℹ️ 用量提醒：本浏览器本月已记录调用 " + n + " / " + cap + " 次（≥700 次提醒线）。";
+      tierNote = "ℹ️ 用量提醒：本机本月已查 " + n + " / " + cap + " 次。";
     } else {
-      tierNote = "本浏览器本地已记录调用：" + n + " / " + cap + " 次（未登录时仅代表当前浏览器本地计数；登录团队成员账号后自动切换为服务端 D1 个人+团队实时原子配额）。";
+      tierNote = "本月已查：" + n + " / " + cap + " 次（未登录时仅统计本机；登录团队账号后自动显示个人与团队剩余查询额度）。";
     }
-    el.textContent = tierNote + " 说明：Google Cloud 控制台仅支持按日/按分钟接口限额与账单预算告警（Budget Alerts，无月度 950 硬开关），请同步配置每日限额；结果仅限实时展示与人工核实（Powered by Google）。";
+    el.textContent = tierNote + " 结果仅限页面实时查看与人工核实（Powered by Google）。";
   }
 
   window._refreshCloudGmapsQuota = function(){
@@ -9824,7 +9826,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       var mapA = safeMapHref ? '<a target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'">🗺️</a> ' : '';
       var webA = safeWebHref ? '<a target="_blank" rel="noopener noreferrer" href="'+esc(safeWebHref)+'">'+esc(r.website.replace(/^https?:\/\/(www\.)?/,"").slice(0,26))+'</a>' : '<span class="src-ok">—</span>';
       var lowRatingBadge = isLowRatingTarget
-        ? ' <span class="mx-warn" style="font-size:11px">🔥 低分差评截流（★'+esc(o.ratingNum)+' / '+esc(o.ratingCnt)+'评）</span>'
+        ? ' <span class="mx-warn" style="font-size:11px">🔥 差评同行（★'+esc(o.ratingNum)+' / '+esc(o.ratingCnt)+'评）</span>'
         : '';
       var susHtml = (isZone
         ? ' <span class="mx-warn" style="font-size:11px">📍 工业园区/地理线索（非单一企业）</span>'
@@ -9834,7 +9836,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       var osmWaBtn = (!isG && !isZone && r.phone && window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function")
         ? (function(){
             var wi = window.FG_I18N_CATALOG.buildWhatsAppDirectLink(r.phone, r.country, { company: r.company, product: ((document.getElementById("msKeyword")||{}).value || "industrial equipment") });
-            return (wi && wi.ok) ? ('<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="'+esc(wi.waUrl)+'" title="'+esc("母语直聊 WhatsApp（"+wi.langNameCn+" · "+wi.formatted+"）")+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">💬 WA</a> ') : "";
+            return (wi && wi.ok) ? ('<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="'+esc(wi.waUrl)+'" title="'+esc("发 WhatsApp（"+wi.langNameCn+" · "+wi.formatted+"）")+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">💬 WhatsApp</a> ') : "";
           })()
         : "";
       var actCell = isG
@@ -9867,10 +9869,10 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       var safeWebHref = r.website ? window.FG_CORE.safeHttpUrl(r.website.indexOf("http")===0 ? r.website : ("https://" + r.website)) : "";
       var qGoogle = encodeURIComponent('"' + r.company + '" ' + (r.city || window.FG_GEO.cleanCountryForPitch(r.country) || '') + (isZone ? ' companies directory factories' : ' (website OR email OR contact)'));
       var srcTag = isG
-        ? '<span class="meta-pill" style="padding:1px 7px;font-size:11px">Google</span>'
-        : (isZone ? '<span class="meta-pill" style="padding:1px 7px;font-size:11px">园区线索</span>' : '<span class="meta-pill" style="padding:1px 7px;font-size:11px">OSM</span>');
+        ? '<span class="meta-pill" style="padding:1px 7px;font-size:11px">谷歌地图</span>'
+        : (isZone ? '<span class="meta-pill" style="padding:1px 7px;font-size:11px">园区线索</span>' : '<span class="meta-pill" style="padding:1px 7px;font-size:11px">免费地图</span>');
       var lowRatingBadge = isLowRatingTarget
-        ? ' <span class="mx-warn" style="font-size:11px">🔥 低分差评截流（★'+esc(o.ratingNum)+' / '+esc(o.ratingCnt)+'评）</span>'
+        ? ' <span class="mx-warn" style="font-size:11px">🔥 差评同行（★'+esc(o.ratingNum)+' / '+esc(o.ratingCnt)+'评）</span>'
         : '';
       var susHtml = (isZone
         ? ' <span class="mx-warn" style="font-size:11px">📍 工业园区/地理线索（非单一企业）</span>'
@@ -9886,7 +9888,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       var cardOsmWa = (!isG && !isZone && r.phone && window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function")
         ? (function(){
             var wi = window.FG_I18N_CATALOG.buildWhatsAppDirectLink(r.phone, r.country, { company: r.company, product: ((document.getElementById("msKeyword")||{}).value || "industrial equipment") });
-            return (wi && wi.ok) ? ('<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="'+esc(wi.waUrl)+'">💬 母语 WhatsApp</a>') : "";
+            return (wi && wi.ok) ? ('<a class="pill good-btn" target="_blank" rel="noopener noreferrer" href="'+esc(wi.waUrl)+'">💬 发 WhatsApp（当地语）</a>') : "";
           })()
         : "";
       var cardActs = isG
@@ -9913,12 +9915,12 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     }).join("");
 
     var footerAttr = isGmapsResults
-      ? '<p class="flag-note">数据来源：Google Maps Platform（Powered by Google），仅限实时展示与跳转官网人工核实，不导出/不批量复制进本地库。详见 <a href="./terms.html" target="_blank" rel="noopener">服务条款</a> · <a href="./privacy.html" target="_blank" rel="noopener">隐私政策</a>。</p>'
-      : '<p class="flag-note">数据来源：© OpenStreetMap contributors（ODbL 开源许可），内部业务建档或导出请保留署名说明。</p>';
+      ? '<p class="flag-note">数据来源：Google Maps（Powered by Google），仅限页面实时查看与跳转官网核实，不导出/不批量复制进本地库。详见 <a href="./terms.html" target="_blank" rel="noopener">服务条款</a> · <a href="./privacy.html" target="_blank" rel="noopener">隐私政策</a>。</p>'
+      : '<p class="flag-note">数据来源：免费地图（© OpenStreetMap contributors），内部建档或导出请保留署名说明。</p>';
 
     var topNotices = [];
     if(isGmapsResults && lowRatingTotal > 0){
-      topNotices.push('<p class="flag-note" style="margin:0 0 6px;color:var(--brown);font-weight:700">🔥 已发现 '+lowRatingTotal+' 家低分高评论竞品/批发商（≤4.0★ 且 ≥3 评），勾选上方「🔥 低分差评竞品」可按评分从低到高排序，点「💬 直达差评区」接盘不满交期/缺货的当地工程客户。</p>');
+      topNotices.push('<p class="flag-note" style="margin:0 0 6px;color:var(--brown);font-weight:700">🔥 已发现 '+lowRatingTotal+' 家差评较多的同行/批发商（≤4.0★ 且 ≥3 评），勾选上方「🔥 专找差评同行」可按评分从低到高排序，点「💬 直达差评区」联系不满交期/缺货的当地工程客户。</p>');
     }
     if(suspectTotal){
       topNotices.push('<p class="flag-note" style="margin:0 0 6px;color:var(--med);font-weight:700">提示：共识别出 '+suspectTotal+' 家疑似货代/物流或非工业主体'+(hideSus?'（已隐藏）':'（已标黄，可勾选上方「隐藏疑似货代/非工业主体」过滤）')+'。</p>');
@@ -9995,7 +9997,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       window.addCustomerToCrm({
         company: r.company, country: r.country, email: r.email || "", phone: r.phone || "",
         website: r.website || "", product: document.getElementById("msKeyword").value.trim(),
-        source: "地图找客户 (OSM)", note: r.address || r.category || ""
+        source: "免费地图找客", note: r.address || r.category || ""
       });
     }
   });
@@ -10105,13 +10107,13 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     // F05: Unified rate-limit cooldown + 2s polite throttle across ALL rounds (including isExpandMore)
     if(osmCooldownUntil && nowMs < osmCooldownUntil){
       var waitCool = Math.ceil((osmCooldownUntil - nowMs) / 1000);
-      st.textContent = "⏳ OSM 公共接口处于限流冷却中（请等待 " + waitCool + " 秒后再试，避免触发公用节点封禁）。" + (mapLeads.length ? "（下方保留上次缓存结果供参考）" : "");
-      showToast("OSM 公用节点限流冷却中，请 " + waitCool + " 秒后再试");
+      st.textContent = "⏳ 免费地图通道正在冷却（请等 " + waitCool + " 秒后再查，避免请求过快）。" + (mapLeads.length ? "（下方保留上次查询结果供参考）" : "");
+      showToast("免费地图冷却中，请 " + waitCool + " 秒后再试");
       return;
     }
     if(osmLastReqAt && (nowMs - osmLastReqAt) < 2000){
       var waitThrottle = Math.max(1, Math.ceil((2000 - (nowMs - osmLastReqAt)) / 1000));
-      showToast("请稍候 " + waitThrottle + " 秒再发起下一次 OSM 查询（首轮与扩搜均遵守公用节点频控）");
+      showToast("请稍等 " + waitThrottle + " 秒再发起下一次免费地图查询");
       return;
     }
     osmLastReqAt = nowMs;
@@ -10323,7 +10325,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         });
         // F01: NEVER turn all-failed / all-timeout requests into false "真实零条结果"
         if(okCount === 0){
-          var failErr = new Error("OSM 主节点与 Photon 开源通道均请求失败或超时（成功 0/" + urls.length + "），无法判定该区域无企业");
+          var failErr = new Error("免费地图主通道与备用通道均请求失败或超时（成功 0/" + urls.length + "），无法判定该区域无企业");
           failErr.code = toCount > 0 && errCount === 0 ? "ALL_TIMEOUT" : "ALL_FAILED";
           throw failErr;
         }
@@ -10331,10 +10333,10 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         var isDegradedFinal = !!degraded || hasPartialFailures;
         var partialMsg = hasPartialFailures
           ? ("部分子查询失败/超时（成功 " + okCount + "/" + urls.length + "）")
-          : (degraded ? "主节点超时或异常已退化至快通道" : "");
+          : (degraded ? "主通道超时或异常已自动退化至备用通道" : "");
         return {
           elements: els,
-          _via: viaLabel || "Photon 开源快通道",
+          _via: viaLabel || "免费地图备用通道",
           _degraded: isDegradedFinal,
           _partialReason: partialMsg,
           _verifiedZeroEligible: (!hasPartialFailures && (!degraded || overpassConfirmedEmpty || okCount === urls.length))
@@ -10343,8 +10345,8 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     }
 
     st.textContent = isExpandMore
-      ? ("正在执行第 " + nextRound + " 轮 OSM 多语种扩词检索「" + city + ", " + countryClean + "」（扩圈半径 " + effectiveKm + " km）…")
-      : ("第 1/2 步：正在定位「" + city + ", " + countryClean + "」坐标（圆形半径 " + effectiveKm + " km）…");
+      ? ("正在执行第 " + nextRound + " 轮多语种扩词检索「" + city + ", " + countryClean + "」（半径 " + effectiveKm + " km）…")
+      : ("第 1/2 步：正在定位「" + city + ", " + countryClean + "」坐标（半径 " + effectiveKm + " km）…");
 
     var geoCoord = null;
     geocodeCity()
@@ -10358,10 +10360,10 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           var expTerms = (window.FG_CORE && typeof window.FG_CORE.getOsmExpansionTerms === "function")
             ? window.FG_CORE.getOsmExpansionTerms(country, kwClean, nextRound)
             : ["engineering", "machinery", "piping", "contractor", "wholesale"];
-          return queryPhotonTerms(lat, lon, boxes.bbPhoton, expTerms, "Photon 扩词补全（第 " + nextRound + " 轮）", false, false);
+          return queryPhotonTerms(lat, lon, boxes.bbPhoton, expTerms, "免费地图扩词补全（第 " + nextRound + " 轮）", false, false);
         }
 
-        st.textContent = "第 2/2 步：已定位 (" + lat.toFixed(2) + ", " + lon.toFixed(2) + ")，正在通过 OSM Overpass 主节点按圆形半径 " + effectiveKm + " km 检索「" + kwClean + "」…";
+        st.textContent = "第 2/2 步：已定位 (" + lat.toFixed(2) + ", " + lon.toFixed(2) + ")，正在通过免费地图主通道按半径 " + effectiveKm + " km 检索「" + kwClean + "」…";
 
         var clauses = [
           'node["man_made"="works"]["name"];way["man_made"="works"]["name"];',
@@ -10411,11 +10413,11 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
             if(hasEls){
               // F06: Overpass HTTP 200 with timeout/runtime remark MUST be marked partial/degraded, never complete!
               if(hasRuntimeRemark){
-                j._via = "OSM Overpass 主节点（超时部分结果）";
+                j._via = "免费地图主通道（超时 · 部分结果）";
                 j._degraded = true;
-                j._partialReason = "主节点查询超时（remark: " + remarkStr.slice(0, 64) + "），仅返回部分结果";
+                j._partialReason = "主通道查询超时，仅返回部分结果";
               } else {
-                j._via = "OSM Overpass 主节点";
+                j._via = "免费地图主通道";
                 j._degraded = false;
               }
               return j;
@@ -10428,7 +10430,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           .catch(function(err){
             // F04 & F05: Never swallow user abort or 429 rate-limit into Photon fallback storm!
             if(isStaleOrAborted() || (err && err.code === "RATE_LIMITED")) throw err;
-            st.textContent = "⚠️ OSM 主节点超时或空响应，正在自动退化至 Photon 开源快通道检索「" + city + "」（部分结果模式 · 半径 " + effectiveKm + " km）…";
+            st.textContent = "⚠️ 免费地图主通道超时或空响应，正在自动切换备用通道检索「" + city + "」（部分结果模式 · 半径 " + effectiveKm + " km）…";
             var fallbackTerms = kwTokens.slice(0, 2).concat(
               (window.FG_CORE && typeof window.FG_CORE.getOsmExpansionTerms === "function")
                 ? window.FG_CORE.getOsmExpansionTerms(country, kwClean, 1)
@@ -10436,7 +10438,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
             );
             var uniqTerms = [];
             fallbackTerms.forEach(function(x){ if(x && uniqTerms.indexOf(x) < 0 && uniqTerms.length < 6) uniqTerms.push(x); });
-            return queryPhotonTerms(lat, lon, boxes.bbPhoton, uniqTerms, "Photon 开源快通道（退化部分结果）", true, overpassConfirmedEmpty);
+            return queryPhotonTerms(lat, lon, boxes.bbPhoton, uniqTerms, "免费地图备用通道（退化 · 部分结果）", true, overpassConfirmedEmpty);
           });
       })
       .then(function(json){
@@ -10474,17 +10476,17 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           btnOsmMore.hidden = (msEngine !== "osm" || !geoCoord || curRound >= 3);
           btnOsmMore.textContent = curRound > 0 ? ("继续搜索更多（第 " + (curRound + 1) + "/3 轮）") : "继续搜索更多（换词/扩圈）";
         }
-        var viaTxt = (json && json._via) ? json._via : "OSM";
+        var viaTxt = (json && json._via) ? json._via : "免费地图";
         if(isExpandMore){
           st.textContent = addedCompanies > 0
-            ? ("扩搜完成（" + viaTxt + " · 扩圈半径 " + effectiveKm + " km · " + elapsedSec + "s）：本次新增 " + addedCompanies + " 家，累计 " + totalCompanies + " 家去重工业企业候选（联系信息待核实）" + zoneSuffix + "。")
-            : ("本轮扩搜未发现更多新增候选（" + viaTxt + " · 扩圈半径 " + effectiveKm + " km · " + elapsedSec + "s，当前累计 " + totalCompanies + " 家工业企业候选" + zoneSuffix + "），建议点击上方其他工业城市或更换关键词。");
+            ? ("扩搜完成（" + viaTxt + " · 半径 " + effectiveKm + " km · " + elapsedSec + "s）：本次新增 " + addedCompanies + " 家，累计 " + totalCompanies + " 家去重工业企业候选（联系信息待核实）" + zoneSuffix + "。")
+            : ("本轮扩搜未发现更多新增候选（" + viaTxt + " · 半径 " + effectiveKm + " km · " + elapsedSec + "s，当前累计 " + totalCompanies + " 家工业企业候选" + zoneSuffix + "），建议点击上方其他工业城市或更换关键词。");
         } else if(totalCompanies > 0){
           var prefix = (json && json._degraded)
-            ? ("⚠️ " + (json._partialReason ? ("主节点超时（部分结果）：" + json._partialReason) : "主节点超时已退化（部分结果）") + " ｜ ")
+            ? ("⚠️ " + (json._partialReason ? ("主通道超时（部分结果）：" + json._partialReason) : "主通道超时已退化（部分结果）") + " ｜ ")
             : "检索完成 ｜ ";
           st.textContent = prefix
-            + "引擎：" + viaTxt + " · 圆形半径 " + effectiveKm + " km · 耗时 " + elapsedSec + "s ｜ 按「" + kwClean + "」找到 " + totalCompanies + " 家工业企业候选（联系信息待核实）" + zoneSuffix + "（可点「继续搜索更多」扩词补全，或送入洗名单）。";
+            + "来源：" + viaTxt + " · 半径 " + effectiveKm + " km · 耗时 " + elapsedSec + "s ｜ 按「" + kwClean + "」找到 " + totalCompanies + " 家工业企业候选（联系信息待核实）" + zoneSuffix + "（可点「继续搜更多」换词补全，或「送入查邮箱」）。";
         } else if(totalZones > 0){
           st.textContent = "检索完成（" + viaTxt + " · 圆形半径 " + effectiveKm + " km · " + elapsedSec + "s）：当前找到 0 家具体工业企业，但识别到 " + totalZones + " 处工业园区/地理片区线索（不可直接建档，可点卡片「搜园区企业」反查入驻工厂）。";
         } else if(json && json._degraded && !json._verifiedZeroEligible){
@@ -10503,10 +10505,10 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         endOsmPending();
         var cacheNote = mapLeads.length ? "（下方保留上次缓存结果供参考）" : "";
         if(userCancelled){
-          st.textContent = "已取消本次 OSM 抓取。";
+          st.textContent = "已取消本次免费地图搜索。";
         } else if(isRateLimited){
           var sec = (err && err.retryAfterSec) || 15;
-          st.textContent = "⚠️ OSM 公共接口触发限流（HTTP 429），已自动停止请求并进入 " + sec + " 秒冷却（尊重 Retry-After），请稍后再试。" + cacheNote;
+          st.textContent = "⚠️ 免费地图访问过于频繁（429），已自动暂停请求并进入 " + sec + " 秒冷却，请稍后再试。" + cacheNote;
         } else if(isAllFailed){
           st.textContent = "⚠️ 检索失败（接口/网络异常）：" + err.message + "，请检查网络后重试或切换谷歌地图。" + cacheNote;
         } else if(isTimeout){
@@ -10539,7 +10541,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       return;
     }
     if(getQuotaCount() >= 950){
-      st.textContent = "本应用本月已记录调用达 950 次硬上限，已自动熔断拦截请求。请核对云端 D1 团队/成员配额与 Google Cloud 每日限额/预算告警。";
+      st.textContent = "本月谷歌地图已查满 950 次上限，已自动暂停。请联系管理员核对团队剩余查询额度。";
       updateQuotaUI(getQuotaCount());
       return;
     }
@@ -10549,12 +10551,12 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     var cloudSt = (window.FG_CLOUD && typeof window.FG_CLOUD.getState === "function") ? window.FG_CLOUD.getState() : null;
     var useCloudAuthProxy = !proxyUrl && !directKey && !!(cloudSt && cloudSt.loggedIn && !cloudSt.requireTotpSetup);
     if(!proxyUrl && !directKey && !useCloudAuthProxy){
-      st.textContent = "请先登录团队成员账号使用云端认证代理，或填写「Cloudflare Worker 代理地址」/「本机 API Key」。";
+      st.textContent = "请先点击右上角「成员登录」使用公司谷歌地图额度（或展开下方「⚙️ 管理员高级设置」填写自定义代理）。";
       document.getElementById("gmapsCfgBox").hidden = false;
       return;
     }
     if(proxyUrl && !window.FG_CORE.safeHttpUrl(proxyUrl)){
-      st.textContent = "代理地址格式无效，请填写以 https:// 开头的 Cloudflare Worker 地址。";
+      st.textContent = "代理接口网址格式无效，请填写以 https:// 开头的完整网址。";
       return;
     }
 
@@ -10745,7 +10747,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       lines.push([qCsv(r.company),qCsv(r.country),qCsv(r.city),qCsv(r.category),qCsv(r.phone),qCsv(r.email),qCsv(r.website),qCsv(r.address),qCsv(r.mapsUrl)].join(","));
     });
     downloadFile("friesgo-osm-leads-"+localDateStr()+".csv", "\ufeff"+lines.join("\n"), "text/csv;charset=utf-8");
-    showToast("已导出 " + exportable.length + " 家开源地图（OSM · ODbL）企业名单");
+    showToast("已导出 " + exportable.length + " 家免费地图企业名单（CSV）");
   });
 
   window._resetOsmThrottle = function(){ osmLastReqAt = 0; osmCooldownUntil = 0; };
@@ -10954,7 +10956,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     var tb = document.getElementById("csvTbody");
     if(!tb) return;
     if(!shown.length){
-      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:18px">' + (activeFlt === "corp" && tot ? "暂无已通过 MX 验证的非货代企业域名，请先点击「批量核验企业邮局（MX）」。" : "当前筛选条件下无客户记录。") + '</td></tr>';
+      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:18px">' + (activeFlt === "corp" && tot ? "暂无已通过邮箱检查的非货代企业，请先点击「批量查邮箱能否收信（MX）」。" : "当前筛选条件下无客户记录。") + '</td></tr>';
       return;
     }
     var maxPreview = (typeof window !== "undefined" && window.innerWidth <= 640 && tot > 2000) ? 200 : 500;
@@ -11012,7 +11014,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         + '<td style="font-size:12px">'+webHtml+'</td>'
         + '<td style="white-space:nowrap"><button class="pill" type="button" data-csv-em="'+i+'" style="min-height:26px;padding:2px 8px;font-size:11.5px">写信</button> '
         + '<button class="pill" type="button" data-csv-crm="'+i+'" style="min-height:26px;padding:2px 8px;font-size:11.5px">存入客户</button> '
-        + '<button class="pill" type="button" data-csv-dd="'+i+'" style="min-height:26px;padding:2px 8px;font-size:11.5px">背调</button></td></tr>';
+        + '<button class="pill" type="button" data-csv-dd="'+i+'" style="min-height:26px;padding:2px 8px;font-size:11.5px">查背景</button></td></tr>';
     }).join("") + moreRowHtml;
   }
 
@@ -11045,7 +11047,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       ? ("共 " + tot + " 条联系记录（" + uniqueCompanies + " 家企业）")
       : ("共 " + tot + " 家去重企业记录");
     document.getElementById("csvStats").textContent = tot
-      ? (countHeadline + " ｜ 域名可收信 " + nOk + (nPend ? (" ｜ 未验证 " + nPend) : "") + " ｜ 可生成 WA 链接 " + nWa + (nSus ? (" ｜ 疑似货代/非终端 " + nSus) : "") + (nRole ? (" ｜ 泛邮箱 " + nRole) : "") + " ｜ 免费邮箱 " + nFree + (nBad ? (" ｜ 明确不可收信 " + nBad) : "") + (nErr ? (" ｜ 暂时失败 " + nErr) : ""))
+      ? (countHeadline + " ｜ 域名可收信 " + nOk + (nPend ? (" ｜ 未检查 " + nPend) : "") + " ｜ 有 WhatsApp " + nWa + (nSus ? (" ｜ 疑似货代/非终端 " + nSus) : "") + (nRole ? (" ｜ 公共邮箱前缀 " + nRole) : "") + " ｜ 免费邮箱 " + nFree + (nBad ? (" ｜ 明确不可收信 " + nBad) : "") + (nErr ? (" ｜ 暂时失败 " + nErr) : ""))
       : "尚未导入名单";
 
     var targetFlt = csvFilter;
@@ -11117,12 +11119,12 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
   document.getElementById("btnPushToCsv").addEventListener("click", function(){
     if(!mapLeads.length) return;
     if(mapResultSource === "gmaps" || mapLeads.some(function(x){ return x && x._source === "gmaps"; })){
-      showToast("按 Google Maps Platform 条款，Google 检索结果禁止送入批量洗名单");
+      showToast("按 Google Maps 条款，谷歌地图搜索结果不可送入批量查邮箱");
       return;
     }
     var pushable = mapLeads.filter(function(r){ return r && r._entityKind !== "zone"; });
     if(!pushable.length){
-      showToast("当前结果均为工业园区/地理片区线索，无单一企业可送入洗名单");
+      showToast("当前结果均为工业园区/地理片区线索，无单一企业可送入查邮箱");
       return;
     }
     ingestLeads(pushable, false);
@@ -11168,7 +11170,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     mxRunning = false;
     if(btnVerifyMxEl){
       btnVerifyMxEl.disabled = false;
-      btnVerifyMxEl.textContent = lbl || "批量核验企业邮局（MX）";
+      btnVerifyMxEl.textContent = lbl || "⚡ 批量查邮箱能否收信（MX）";
     }
     if(btnStopMxEl) btnStopMxEl.hidden = true;
   }
@@ -11177,7 +11179,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       mxRunSeq++;
       finishMxRun();
       renderCsvTable();
-      showToast("已停止批量邮局 MX 核验");
+      showToast("已停止批量检查邮箱（MX）");
     });
   }
 
@@ -11214,19 +11216,19 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
 
   btnVerifyMxEl.addEventListener("click", function(){
     if(mxRunning){
-      showToast("批量 MX 核验正在运行中，可点击「停止核验」中断");
+      showToast("批量邮箱检查正在运行中，可点击「停止检查」中断");
       return;
     }
     var targets = csvLeads.filter(function(r){ return !r.isFree && r.domain && (r.mxStatus === "pending" || r.mxStatus === "error"); });
-    if(!targets.length){ showToast("没有待验证的企业域名（已完成或暂无域名）"); return; }
-    if(typeof fetch !== "function"){ showToast("当前环境不支持在线 DNS 检测"); return; }
+    if(!targets.length){ showToast("没有待检查的企业邮箱域名（已完成或暂无域名）"); return; }
+    if(typeof fetch !== "function"){ showToast("当前环境不支持在线邮箱检查"); return; }
     var mySeq = ++mxRunSeq;
     mxRunning = true;
     var done = 0, total = targets.length;
     btnVerifyMxEl.disabled = true;
-    btnVerifyMxEl.textContent = "核验中 (0/" + total + ")…";
+    btnVerifyMxEl.textContent = "检查中 (0/" + total + ")…";
     if(btnStopMxEl) btnStopMxEl.hidden = false;
-    showToast("开始核验 " + total + " 个企业域名邮局 MX…");
+    showToast("开始检查 " + total + " 个企业邮箱能否收信（MX）…");
     var cache = {};
     function checkOne(row){
       var dom = window.FG_CORE.extractCleanDomain(row.domain);
@@ -11240,7 +11242,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           .then(function(j){
             var validMx = window.extractValidMxRecords ? window.extractValidMxRecords(j) : [];
             var hasMx = validMx.length > 0;
-            return {status: hasMx ? "ok" : "bad", detail: (hasMx ? ("域名可收信: " + validMx[0].data) : "无有效MX记录或配置了Null MX") + " (" + (j._provider||"DoH") + ")"};
+            return {status: hasMx ? "ok" : "bad", detail: hasMx ? ("域名可收信: " + validMx[0].data) : "未查到有效企业邮局（不可收信）"};
           })
           .catch(function(){
             return {status: "error", detail: "暂时失败·可重试"};
@@ -11260,7 +11262,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       if(!slice.length){
         finishMxRun();
         renderCsvTable();
-        showToast("已完成 " + total + " 个企业域名 MX 邮局核验");
+        showToast("已完成 " + total + " 个企业邮箱收信检查（MX）");
         return;
       }
       Promise.all(slice.map(checkOne)).then(function(){
@@ -11329,7 +11331,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           company: rC.company, country: rC.country || "Vietnam", email: rC.email || "",
           phone: rC.phone || "", website: rC.website || "",
           product: csvProd,
-          source: rC.customsInfo ? "海关提单清洗" : "导入与洗名单",
+          source: rC.customsInfo ? "海关提单导入" : "导表查邮箱",
           note: csvNote
         });
       }
@@ -11580,13 +11582,13 @@ if(window.FG_STORE){
         var wb = document.getElementById("storageWarnBanner");
         if(wb){
           wb.hidden = false;
-          wb.textContent = "🔒 数据版本保护提醒：当前浏览器 IndexedDB 包含更高版本的数据结构，已自动启用只读保护以防旧版页面误覆盖，请刷新至最新版本使用。";
+          wb.textContent = "🔒 数据版本保护提醒：当前浏览器本地数据为更高版本，已自动开启只读保护防止误覆盖，请刷新至最新版本使用。";
         }
       }
       return st;
     })
     .catch(function(err){
-      showStorageError(err && err.message ? err.message : "IndexedDB 初始化失败");
+      showStorageError(err && err.message ? err.message : "本机存储初始化失败");
     });
 }
 (function(){

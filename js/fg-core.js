@@ -1364,14 +1364,14 @@
   }
 
   var CADENCE_FLOW = {
-    first: { stepNum: 1, nextStep: "followup", offsetDays: 3, sentLabel: "已发第1封(Day1破冰)", nextLabel: "待发第2封(Day4技术/单证)" },
-    wa: { stepNum: 1, nextStep: "followup", offsetDays: 3, sentLabel: "已发WhatsApp首轮破冰", nextLabel: "待发第2封(Day4技术/单证)" },
-    followup: { stepNum: 2, nextStep: "case", offsetDays: 4, sentLabel: "已发第2封(Day4技术跟进)", nextLabel: "待发第3封(Day8同行案例)" },
-    case: { stepNum: 3, nextStep: "logistics", offsetDays: 4, sentLabel: "已发第3封(Day8同行案例)", nextLabel: "待发第4封(Day12拼柜方案)" },
-    logistics: { stepNum: 4, nextStep: "breakup", offsetDays: 6, sentLabel: "已发第4封(Day12拼柜方案)", nextLabel: "待发第5封(Day18礼貌唤醒)" },
-    breakup: { stepNum: 5, nextStep: "done", offsetDays: 14, sentLabel: "已发第5封(Day18礼貌唤醒)", nextLabel: "5步开发已完成(两周后复盘)" },
+    first: { stepNum: 1, nextStep: "followup", offsetDays: 3, sentLabel: "已发第1封(首次联系)", nextLabel: "待发第2封(第4天技术/单证)" },
+    wa: { stepNum: 1, nextStep: "followup", offsetDays: 3, sentLabel: "已发WhatsApp首次打招呼", nextLabel: "待发第2封(第4天技术/单证)" },
+    followup: { stepNum: 2, nextStep: "case", offsetDays: 4, sentLabel: "已发第2封(第4天技术跟进)", nextLabel: "待发第3封(第8天同行案例)" },
+    case: { stepNum: 3, nextStep: "logistics", offsetDays: 4, sentLabel: "已发第3封(第8天同行案例)", nextLabel: "待发第4封(第12天拼柜方案)" },
+    logistics: { stepNum: 4, nextStep: "breakup", offsetDays: 6, sentLabel: "已发第4封(第12天拼柜方案)", nextLabel: "待发第5封(第18天礼貌提醒)" },
+    breakup: { stepNum: 5, nextStep: "done", offsetDays: 14, sentLabel: "已发第5封(第18天礼貌提醒)", nextLabel: "5步开发已完成(两周后复盘)" },
     linkedin_conn: { stepNum: 1, nextStep: "linkedin_dm", offsetDays: 3, sentLabel: "已发LinkedIn加好友申请", nextLabel: "待发LinkedIn通过后首条私信" },
-    linkedin_dm: { stepNum: 2, nextStep: "followup", offsetDays: 4, sentLabel: "已发LinkedIn破冰私信", nextLabel: "待发邮件技术规格与单证跟进" }
+    linkedin_dm: { stepNum: 2, nextStep: "followup", offsetDays: 4, sentLabel: "已发LinkedIn首条私信", nextLabel: "待发邮件技术规格与单证跟进" }
   };
 
   function nextCadenceSchedule(sentStepKey, baseDateStr, countryEn) {
@@ -2047,7 +2047,7 @@
       statusLabel = "黄金办公时段（" + prof.hubCn + " " + zp.wdCn + " " + zp.timeStr + "）";
       actionAdvice = (hm.active && hm.active.mode === "slowdown")
         ? ("注意当前处于「" + hm.active.nameCn + "」，部分采购轮休，回复可能偏慢")
-        : "买家正在上班，适合立即发开发信、WhatsApp 破冰或电话跟进";
+        : "买家正在上班，适合立即发开发信、发 WhatsApp 或电话跟进";
     }
 
     return {
@@ -2825,7 +2825,7 @@
       "📊 FriesGo 个人本周外贸跟进简报（" + today + "）",
       "• 在库活跃客户：" + fn.totalActive + " 家（近 7 天新增/更新 " + added7d + " 家，含新录入 " + newCreated7d + " 家 / 旧档案更新 " + updatedOnly7d + " 家）",
       "• 近 7 天有效跟进触达：" + fn.touched7d + " 家",
-      "• 背调通过可正式报价：" + fn.ddApproved + " 家 ｜ 已出正式/参考报价：" + fn.quotedCount + " 家",
+      "• 背景核查通过可正式报价：" + fn.ddApproved + " 家 ｜ 已出正式/参考报价：" + fn.quotedCount + " 家",
       "• 样品 / 谈判 / 成交推进：" + fn.highIntentOrWon + " 家" + (fn.lostCount ? (" ｜ 归档流失：" + fn.lostCount + " 家") : ""),
       "• 待办提醒：今日到期 " + dueToday + " 家 / 逾期 " + overdue + " 家",
       topStages ? ("• 阶段分布：" + topStages) : "• 阶段分布：暂无在库客户",
@@ -3014,7 +3014,7 @@
     var ts = String(inp.timestamp || formatUtc8Timestamp(new Date()));
 
     var lines = [
-      "【FriesGo 工作台改进反馈】",
+      "【FriesGo 使用反馈】",
       "• 类型：" + cat,
       "• 反馈内容（自由文本·发送前请人工复核）：" + (msgSafe || "（未填写文字）"),
       "• 所在页面：" + tool + " ｜ 品类：" + profile + " ｜ 国家：" + country,

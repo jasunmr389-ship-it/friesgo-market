@@ -73,8 +73,8 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
     </a>
     <div class="nav-links">
       <button type="button" class="pill" id="btnLangToggle">EN / 中文</button>
-      <a class="pill" href="rfq.html" data-i18n="navRfq">买方产品询价 (RFQ)</a>
-      <a class="pill" href="index.html" data-i18n="navWorkspace">成员工作台</a>
+      <a class="pill" href="rfq.html" data-i18n="navRfq">在线询价（RFQ）</a>
+      <a class="pill" href="index.html" data-i18n="navWorkspace">返回内部系统</a>
     </div>
   </header>
 
@@ -143,7 +143,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
           </div>
           <div>
             <label for="countryTz" data-i18n="lblCountryTz">所在国家与时区（选填）</label>
-            <input id="countryTz" name="country_tz" type="text" maxlength="100" data-i18n-placeholder="phCountryTz" placeholder="例如：China (UTC+8) / UAE (UTC+4)">
+            <input id="countryTz" name="country_tz" type="text" maxlength="100" data-i18n-placeholder="phCountryTz" placeholder="例如：中国（北京时间）/ 阿联酋">
           </div>
           <div>
             <label for="languages" data-i18n="lblLanguages">工作语言（选填）</label>
@@ -208,7 +208,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
 
   <footer>
     <span data-i18n="footerLeft">FriesGo Global · 官方合作与空间入驻</span>
-    <span><a href="rfq.html" style="color:inherit" data-i18n="navRfq">买方产品询价 (RFQ)</a> · <a href="index.html" style="color:inherit" data-i18n="navWorkspace">成员工作台</a></span>
+    <span><a href="rfq.html" style="color:inherit" data-i18n="navRfq">在线询价（RFQ）</a> · <a href="index.html" style="color:inherit" data-i18n="navWorkspace">返回内部系统</a></span>
   </footer>
 </div>
 
@@ -226,8 +226,8 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
   var I18N = {
     zh: {
       brandSub: "合作与加入",
-      navRfq: "买方产品询价 (RFQ)",
-      navWorkspace: "成员工作台",
+      navRfq: "在线询价（RFQ）",
+      navWorkspace: "返回内部系统",
       heroTitle: "加入 FriesGo Global 国际工业品业务生态",
       heroSub: "本页面仅用于外贸合作伙伴申请、独立工具空间试用申请与内部销售岗位意向登记。海外买方产品询价请前往独立的买方询价页。",
       step1Title: "1. 提交申请与留存密钥",
@@ -272,7 +272,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       optChPhone: "Phone（电话）",
       phName: "例如：Alex Chen / 陈先生",
       phContactVal: "请确保能接收审核通知",
-      phCountryTz: "例如：China (UTC+8) / UAE (UTC+4)",
+      phCountryTz: "例如：中国（北京时间）/ 阿联酋",
       phLanguages: "例如：中文, English, Spanish, Arabic",
       phProducts: "候选参考：Valves, PE Pipes, Cables, Steel Structures 或其他工业品",
       phSummary: "简述您的外贸经验、可覆盖目标市场或独立工具使用场景",
@@ -280,13 +280,13 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-si
       errContactRequired: "请填写有效的联系方式（微信号 / 邮箱 / 电话）。",
       errPrivacyRequired: "请先阅读并勾选同意隐私与申请数据处理声明。",
       errStatusFields: "请同时输入申请编号（FG-APP-...）与查询密钥（fglk_...）。",
-      errLocalProdBlocked: "安全拦截：当前为本地预览环境（localhost / file），未显式配置测试 API（?api=http://127.0.0.1:... 或 window.FG_CLOUD_API_OVERRIDE），已阻止将本地数据误发至生产接口。",
+      errLocalProdBlocked: "安全提示：当前为本机预览环境，未开启正式提交，已阻止测试数据发往正式服务器。",
       errSubmitFailed: "提交失败，您的填写内容已完整保留，请检查后重试。",
-      errNetworkInterrupted: "网络请求中断，您的表单输入与防重提交编号已完整保留；即使刷新页面后重试也不会重复建单。",
+      errNetworkInterrupted: "网络中断，您的填写内容已完整保留；刷新页面重试也不会重复提交。",
       errStatusUnreachable: "查询服务暂不可达，请稍后重试。",
       errStatusNotFound: "申请编号或查询密钥不匹配。",
       receiptTitle: "✅ 申请已收到",
-      receiptReplayed: "（幂等重试安全返回，未重复建单）",
+      receiptReplayed: "（已防止重复提交）",
       receiptAppNo: "申请编号：",
       receiptSecretTitle: "查询密钥（仅本次明文展示，保存后可反复查进度）：",
       receiptCopyBtn: "📋 一键复制编号与查询密钥",
