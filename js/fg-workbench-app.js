@@ -930,14 +930,14 @@ var WORKSPACE_NAV = {
       {id:"radar-live", label:"招投标商机", sections:["radar-live"]},
       {id:"map-scraper", label:"地图找客", sections:["map-scraper"]},
       {id:"lead-finder", label:"搜客工具", sections:["lead-finder"]},
-      {id:"csv-workbench", label:"导表查邮箱", sections:["csv-workbench"], innerTabs:[
-        {id:"csv-workbench", label:"批量清洗与查邮箱", sections:["csv-workbench"]},
+      {id:"csv-workbench", label:"导入表格批量查邮箱", sections:["csv-workbench"], innerTabs:[
+        {id:"csv-workbench", label:"导入表格查邮箱", sections:["csv-workbench"]},
         {id:"email-tools", label:"猜邮箱与防进垃圾箱", sections:["email-tools"]}
       ]},
-      {id:"project-hunt", label:"新厂与展会", sections:["radar-money"], innerTabs:[
-        {id:"radar-money", label:"海外新厂与大项目", sections:["radar-money"]},
-        {id:"radar-jobs", label:"看扩招找采购", sections:["radar-jobs"]},
-        {id:"radar-weather", label:"突发刚需与备货日历", sections:["radar-weather"]},
+      {id:"project-hunt", label:"海外新厂与招工", sections:["radar-money"], innerTabs:[
+        {id:"radar-money", label:"海外新建厂与大工程", sections:["radar-money"]},
+        {id:"radar-jobs", label:"看海外招聘找大买家", sections:["radar-jobs"]},
+        {id:"radar-weather", label:"灾后急单与旺季备货", sections:["radar-weather"]},
         {id:"radar-expos", label:"国际展会名录", sections:["radar-expos"]}
       ]},
       {id:"radar-agents", label:"找海外代理", sections:["radar-agents"]}
@@ -947,7 +947,7 @@ var WORKSPACE_NAV = {
     label: "客户管理",
     defaultTool: "client-list",
     tools: [
-      {id:"client-list", label:"全部客户", sections:["tools"]},
+      {id:"client-list", label:"团队客户库", sections:["tools"]},
       {id:"email-gen", label:"写开发信", sections:["email-gen"], innerTabs:[
         {id:"email-gen", label:"写开发信", sections:["email-gen"]},
         {id:"world-clock", label:"各国工作时间", sections:["world-clock"]}
@@ -964,9 +964,9 @@ var WORKSPACE_NAV = {
       {id:"container-calc", label:"算装柜", sections:["container-calc"]},
       {id:"precheck", label:"发货自查", sections:["precheck"]},
       {id:"fx-converter", label:"汇率换算", sections:["fx-converter"]},
-      {id:"hs-bundles", label:"税号与方案", sections:["hs-ref"], innerTabs:[
-        {id:"hs-ref", label:"HS6 税号速查", sections:["hs-ref"]},
-        {id:"bundles", label:"成套配套方案", sections:["bundles"]}
+      {id:"hs-bundles", label:"海关编码与成套方案", sections:["hs-ref"], innerTabs:[
+        {id:"hs-ref", label:"海关编码（HS）速查", sections:["hs-ref"]},
+        {id:"bundles", label:"工程成套打包清单", sections:["bundles"]}
       ]}
     ]
   },
@@ -985,14 +985,14 @@ var WORKSPACE_NAV = {
       {id:"compare-panel", label:"国家对比", sections:["compare-panel"]},
       {id:"actions", label:"重点国攻略", sections:["actions"]},
       {id:"compliance", label:"禁运与风控", sections:["compliance"]},
-      {id:"ref-data", label:"更多数据", ref:true, sections:["ytd2026","trend2025"], innerTabs:[
+      {id:"ref-data", label:"各国经济与行业数据", ref:true, sections:["ytd2026","trend2025"], innerTabs:[
         {id:"ytd2026", label:"2026 月度实况", sections:["ytd2026","trend2025"]},
-        {id:"matrix", label:"产品热力矩阵", sections:["matrix","products","growth"]},
+        {id:"matrix", label:"各国热销产品对照", sections:["matrix","products","growth"]},
         {id:"china", label:"39 国中国占比", sections:["china"]},
         {id:"suppliers", label:"34 国前三大供应国", sections:["suppliers"]},
-        {id:"scope", label:"口径、评分与趋势", sections:["scope","score","trend"]},
-        {id:"market30", label:"宏观、竞争与展望", sections:["market30","competition","outlook"]},
-        {id:"sources", label:"口径与数据来源", sections:["sources"]}
+        {id:"scope", label:"市场打分与4年走势", sections:["scope","score","trend"]},
+        {id:"market30", label:"各国经济与市场前景", sections:["market30","competition","outlook"]},
+        {id:"sources", label:"数据来源与统计说明", sections:["sources"]}
       ]}
     ]
   }
@@ -1077,6 +1077,13 @@ function resolveNavTarget(raw){
   return {toolId:"home-workspace", innerId:null, anchor:null};
 }
 
+function isRegularMemberAccount(){
+  var cstNav = (window.FG_CLOUD && typeof window.FG_CLOUD.getState === "function") ? window.FG_CLOUD.getState() : null;
+  if(!cstNav || !cstNav.loggedIn || cstNav.requireTotpSetup) return false;
+  var empRole = String((cstNav.employee && cstNav.employee.role) || "").toLowerCase();
+  return ["super_admin", "admin", "manager"].indexOf(empRole) < 0;
+}
+
 function renderNavChrome(){
   var wsObj = WORKSPACE_NAV[currentWs];
   document.querySelectorAll(".ws-btn[data-ws], .mb-btn[data-ws]").forEach(function(b){
@@ -1086,20 +1093,22 @@ function renderNavChrome(){
   var sbTitle = document.getElementById("sidebarSubTitle");
   var sbList = document.getElementById("sidebarSubList");
   var mobSub = document.getElementById("mobileSubBar");
-  var hasSub = wsObj && wsObj.tools.length > 1;
+  var hideAgentsForStaff = isRegularMemberAccount();
+  var visibleTools = wsObj ? wsObj.tools.filter(function(t){ return !(hideAgentsForStaff && t.id === "radar-agents"); }) : [];
+  var hasSub = wsObj && visibleTools.length > 1;
   if(sbWrap) sbWrap.hidden = !hasSub;
   if(mobSub) mobSub.hidden = !hasSub;
   if(hasSub){
     if(sbTitle) sbTitle.textContent = wsObj.label;
     if(sbList){
-      sbList.innerHTML = wsObj.tools.map(function(t){
+      sbList.innerHTML = visibleTools.map(function(t){
         var pinStar = pinnedTools.indexOf(t.id) >= 0 ? '★ ' : '';
-        return (t.ref ? '<div class="sb-ref-label">深度数据参考</div>' : '')
+        return (t.ref ? '<div class="sb-ref-label">各国经济与行业数据</div>' : '')
           + '<button type="button" class="sub-tool-btn'+(t.ref?' is-ref':'')+(t.id===currentToolId?' active':'')+'" data-nav-tool="'+t.id+'"><span>'+pinStar+esc(t.label)+'</span></button>';
       }).join("");
     }
     if(mobSub){
-      mobSub.innerHTML = wsObj.tools.map(function(t){
+      mobSub.innerHTML = visibleTools.map(function(t){
         return '<button type="button" class="m-sub-btn'+(t.ref?' is-ref':'')+(t.id===currentToolId?' active':'')+'" data-nav-tool="'+t.id+'">'+esc(t.label)+'</button>';
       }).join("");
     }
@@ -1118,6 +1127,13 @@ function renderNavChrome(){
     }
   }
   syncPinButtonUI();
+}
+window.renderNavChrome = renderNavChrome;
+if(window.FG_CLOUD && typeof window.FG_CLOUD.subscribe === "function"){
+  window.FG_CLOUD.subscribe(function(){
+    renderNavChrome();
+    if(typeof renderHomeWorkspace === "function") renderHomeWorkspace();
+  });
 }
 
 function closeAllOpenModals(){
@@ -1240,27 +1256,30 @@ function switchTab(tabName, skipScroll){
   var qsInp = document.getElementById("globalQuickSearch");
   var qsDrop = document.getElementById("globalQuickDrop");
   var TOOL_SEARCH_INDEX = [
-    { key:"home-workspace", label:"首页", kw:"首页 今日待办 统计 节假 斋月 home" },
+    { key:"home-workspace", label:"首页", kw:"首页 今日待办 待联系新客户 统计 节假 斋月 home" },
     { key:"social-inbox-page", label:"🔥 社媒询盘（7天自动收集）", kw:"社媒 询盘 youtube tiktok facebook instagram linkedin social 阀门 pe" },
-    { key:"__modal_intel__", label:"🗄️ 全球线索库（商机归档与买家名录）", kw:"全球线索库 线索库 商机总库 买家名录 设计院 国别社媒 intel warehouse" },
-    { key:"__modal_v3hub__", label:"🤝 代理与合作（协同派单与项目报备）", kw:"代理 合作 伙伴中心 派单 报备 partner hub" },
-    { key:"ai-ops-page", label:"📊 数据复盘（搜索词 / ROI / 同行主页）", kw:"数据复盘 词库 roi 投入产出比 复盘 屏蔽词 同行 预算 话术" },
+    { key:"__modal_intel__", label:"🗄️ 全球线索库（历史招标/名录/常用网站）", kw:"全球线索库 线索库 商机总库 买家名录 工程咨询 顾问 国别社媒 intel warehouse" },
+    { key:"__modal_v3hub__", label:"⚙️ 合作审批与管理（管理员）", kw:"代理 合作 合作审批 伙伴中心 派单 报备 partner hub" },
+    { key:"ai-ops-page", label:"📊 数据复盘（搜索词 / 各平台统计 / 自动抓客）", kw:"数据复盘 词库 搜索词 屏蔽词 平台效果 复盘 同行 预算 话术" },
     { key:"radar-live", label:"招投标商机（中标总包/世行招标）", kw:"招投标 商机 今日商机情报 雷达 标讯 中标 世行 台风 radar award" },
     { key:"map-scraper", label:"地图找客（免费地图 / 谷歌地图）", kw:"地图找客 地图找客户 扫街 抓取 经销商 map google" },
     { key:"lead-finder", label:"搜客工具（谷歌 / 领英找买家）", kw:"搜客工具 搜索找客户 谷歌 搜索 采购 负责人 linkedin" },
-    { key:"csv-workbench", label:"导表查邮箱（整理提单 / 查邮局）", kw:"导表查邮箱 导入表格 csv 提单 货代 whatsapp mx" },
+    { key:"csv-workbench", label:"导入表格批量查邮箱（整理提单 / 查邮局）", kw:"导入表格批量查邮箱 导表查邮箱 导入表格 csv 提单 货代 whatsapp mx" },
     { key:"email-tools", label:"猜邮箱与防进垃圾箱（SPF/DMARC）", kw:"猜邮箱 域名 spf dmarc 垃圾箱" },
-    { key:"client-list", label:"全部客户（团队客户库与跟进）", kw:"客户管理 全部客户 团队客户库 客户列表 跟进 档案 备份 回收站" },
-    { key:"email-gen", label:"写开发信（多语种 / WhatsApp / LinkedIn）", kw:"开发信 写信 邮件 whatsapp linkedin 打招呼 定时" },
+    { key:"client-list", label:"团队客户库（客户跟进与建档）", kw:"客户管理 全部客户 团队客户库 客户列表 跟进 档案 备份 回收站" },
+    { key:"email-gen", label:"写开发信（多语种 / 发件人名片 / WhatsApp）", kw:"开发信 写信 邮件 whatsapp linkedin 发件人 名片 三轨迹" },
     { key:"duediligence", label:"查公司背景（防钓鱼 / 法人 / 制裁）", kw:"查公司背景 背景核查 客户背调 风控 制裁 骗子 gleif ofac" },
-    { key:"objections", label:"谈判话术（砍价 / 交期 / 账期）", kw:"谈判话术 异议 嫌贵 砍价 moq 话术" },
+    { key:"objections", label:"谈判话术（砍价 / 交期 / 8+4应对话术）", kw:"谈判话术 异议 嫌贵 砍价 moq 话术 应对" },
     { key:"quote-calc", label:"算报价（FOB / CIF / 退税）", kw:"算报价 成本与报价 报价 算价 退税 利润 fob cif" },
-    { key:"container-calc", label:"算装柜（集装箱拼柜与超尺预警）", kw:"算装柜 装柜 拼柜 集装箱 20gp 40hq cbm" },
+    { key:"container-calc", label:"算装柜（集装箱拼柜与阀门PE管套算）", kw:"算装柜 装柜 拼柜 集装箱 20gp 40hq cbm 阀门 pe管" },
     { key:"precheck", label:"发货自查（出运前 6 步核查）", kw:"发货自查 发货 出运 合规 自查 cbam 报关" },
     { key:"fx-converter", label:"汇率换算（17 国货币）", kw:"汇率 美元 人民币 比索 盾 fx" },
-    { key:"hs-ref", label:"税号与方案（HS6 税号速查）", kw:"税号 hs编码 海关编码 税率" },
-    { key:"bundles", label:"成套配套方案（5 大工程场景）", kw:"成套 打包 方案" },
-    { key:"market-table", label:"市场资料 · 查国家市场（146 国）", kw:"市场资料 国家 进口 关税 认证 146" },
+    { key:"hs-ref", label:"海关编码（HS）速查", kw:"税号 hs编码 海关编码 税率" },
+    { key:"bundles", label:"工程成套打包清单（5 大工程场景）", kw:"成套 打包 清单 方案" },
+    { key:"radar-money", label:"海外新建厂与大工程", kw:"新建厂 大工程 投资 融资 建厂" },
+    { key:"radar-jobs", label:"看海外招聘找大买家", kw:"招聘 扩招 采购 招工" },
+    { key:"radar-weather", label:"灾后急单与旺季备货", kw:"灾后 急单 备货 台风 气候" },
+    { key:"market-table", label:"市场资料 · 查国家市场（146 国）", kw:"市场资料 国家 进口 关税 认证 146 各国热销" },
     { key:"compare-panel", label:"国家对比", kw:"对比 国家对比" },
     { key:"actions", label:"重点国攻略（10 国行动卡）", kw:"重点国 攻略 打法 行动卡 越南 沙特 墨西哥" },
     { key:"radar-expos", label:"国际展会名录与倒计时", kw:"展会 参展 广交会 汉诺威" },
@@ -1273,7 +1292,9 @@ function switchTab(tabName, skipScroll){
     q = String(q || "").trim().toLowerCase();
     if(!q){ qsDrop.hidden = true; _qsMatches = []; return; }
     var out = [];
+    var hideMemberProtected = isRegularMemberAccount();
     TOOL_SEARCH_INDEX.forEach(function(t){
+      if(hideMemberProtected && (t.key === "radar-agents" || t.key === "__modal_v3hub__")) return;
       if(t.label.toLowerCase().indexOf(q) >= 0 || t.kw.indexOf(q) >= 0){
         out.push({ type:"tool", target:t.key, title:"🛠️ " + t.label, sub:"跳转功能" });
       }
@@ -1465,8 +1486,16 @@ if(hSoc) hSoc.addEventListener("click", function(){ navigateTo("social-inbox-pag
 var hAdd = document.getElementById("homeBtnAddClient");
 if(hAdd) hAdd.addEventListener("click", function(){
   navigateTo("client-list");
-  var box = document.getElementById("crmAddBox"); if(box) box.hidden = false;
-  var inp = document.getElementById("crmNewComp"); if(inp) setTimeout(function(){ inp.focus(); }, 60);
+  var cstAdd = (window.FG_CLOUD && typeof window.FG_CLOUD.getState === "function") ? window.FG_CLOUD.getState() : null;
+  if(cstAdd && cstAdd.loggedIn && !cstAdd.requireTotpSetup){
+    var cBox = document.getElementById("cloudAddCompBox");
+    var cInp = document.getElementById("cloudNewCompName");
+    if(cBox) cBox.hidden = false;
+    if(cInp) setTimeout(function(){ cInp.focus(); }, 60);
+  } else {
+    var box = document.getElementById("crmAddBox"); if(box) box.hidden = false;
+    var inp = document.getElementById("crmNewComp"); if(inp) setTimeout(function(){ inp.focus(); }, 60);
+  }
 });
 var hFind = document.getElementById("homeBtnFind");
 if(hFind) hFind.addEventListener("click", function(){ navigateTo("map-scraper"); });
@@ -1628,12 +1657,53 @@ function renderHomeWorkspace(){
 
   var nToday = 0, nOver = 0, nInc = 0;
   var dueItems = [];
-  crmLeads.forEach(function(l){
-    var info = followDueInfo(l && l.nextDate);
-    if(info.prio === 1){ nToday++; dueItems.push({lead:l, info:info}); }
-    else if(info.prio === 0){ nOver++; dueItems.push({lead:l, info:info}); }
-    if(!l.email && !l.phone || !l.nextDate) nInc++;
-  });
+  var cloudDueItems = [];
+  var cstHome = (window.FG_CLOUD && typeof window.FG_CLOUD.getState === "function") ? window.FG_CLOUD.getState() : null;
+  var isCloudReady = Boolean(cstHome && cstHome.loggedIn && !cstHome.requireTotpSetup && window.FG_CLOUD_UI && typeof window.FG_CLOUD_UI.getCachedCloudCompanies === "function");
+  var myEmpId = (cstHome && cstHome.employee && cstHome.employee.id) ? cstHome.employee.id : "";
+  var incLblEl = document.getElementById("homeKpiIncompleteLbl");
+  var incSubEl = document.getElementById("homeKpiIncompleteSub");
+  var onlyWorking = !!((document.getElementById("homeOnlyWorkingCb") || {}).checked);
+  var _timingCache = Object.create(null);
+  var hasEvalTiming = !!(window.FG_CORE && typeof window.FG_CORE.evaluateCountryContactTiming === "function");
+
+  if(isCloudReady){
+    var cComps = window.FG_CLOUD_UI.getCachedCloudCompanies() || [];
+    var cCounts = (typeof window.FG_CLOUD_UI.getCachedBucketCounts === "function") ? window.FG_CLOUD_UI.getCachedBucketCounts() : null;
+    var todayHomeYmd = localDateStr();
+    cComps.forEach(function(c){
+      if(!c || c.derived_contact_status === "stopped" || c.opt_out_status !== "none" || c.compliance_status === "blocked") return;
+      var pmC = c.pool_meta || {};
+      if(pmC.peer_class === "direct_peer") return;
+      var lockByMe = Boolean(c.active_lock && c.active_lock.employee_id === myEmpId);
+      var lockByOther = Boolean(c.active_lock && c.active_lock.employee_id !== myEmpId);
+      if(lockByOther) return;
+      var nd = String(c.next_follow_date || "").trim();
+      var infoC = nd ? followDueInfo(nd) : (lockByMe ? { prio: 1, cls: "mx-ok", label: "🔒 已领取·24h待联系" } : null);
+      if(!infoC) return;
+      if(infoC.prio === 1){ nToday++; cloudDueItems.push({ comp: c, info: infoC }); }
+      else if(infoC.prio === 0){ nOver++; cloudDueItems.push({ comp: c, info: infoC }); }
+    });
+    nInc = cCounts && cCounts.pool != null
+      ? Number(cCounts.pool || 0)
+      : cComps.filter(function(c){
+          if(!c || c.derived_contact_status === "stopped" || c.opt_out_status !== "none") return false;
+          var pm2 = c.pool_meta || {};
+          if(pm2.peer_class === "direct_peer") return false;
+          return c.derived_contact_status === "uncontacted" || c.pool_stage === "verified_pool" || c.pool_stage === "raw_pending";
+        }).length;
+    if(incLblEl) incLblEl.textContent = "待联系新客户";
+    if(incSubEl) incSubEl.textContent = "团队池待领取/待首封联系";
+  } else {
+    if(incLblEl) incLblEl.textContent = "待完善资料";
+    if(incSubEl) incSubEl.textContent = "缺邮箱/电话或未设跟进日";
+    crmLeads.forEach(function(l){
+      var info = followDueInfo(l && l.nextDate);
+      if(info.prio === 1){ nToday++; dueItems.push({lead:l, info:info}); }
+      else if(info.prio === 0){ nOver++; dueItems.push({lead:l, info:info}); }
+      if(!l.email && !l.phone || !l.nextDate) nInc++;
+    });
+  }
   kToday.textContent = String(nToday);
   document.getElementById("homeKpiOverdue").textContent = String(nOver);
   document.getElementById("homeKpiIncomplete").textContent = String(nInc);
@@ -1667,59 +1737,193 @@ function renderHomeWorkspace(){
     }
   }
 
-  var onlyWorking = !!((document.getElementById("homeOnlyWorkingCb") || {}).checked);
-  var _timingCache = Object.create(null);
-  var hasEvalTiming = !!(window.FG_CORE && typeof window.FG_CORE.evaluateCountryContactTiming === "function");
-  dueItems.forEach(function(x){
-    var ck = (x.lead && x.lead.country) || "";
+  function getTiming(ck){
+    ck = ck || "";
     if(!_timingCache[ck]){
-      _timingCache[ck] = hasEvalTiming
-        ? window.FG_CORE.evaluateCountryContactTiming(ck)
-        : { level: "green", dot: "🟢", localTimeStr: "" };
+      _timingCache[ck] = hasEvalTiming ? window.FG_CORE.evaluateCountryContactTiming(ck) : { level: "green", dot: "🟢", localTimeStr: "" };
     }
-    x.timing = _timingCache[ck];
-  });
-  var filteredDue = onlyWorking ? dueItems.filter(function(x){ return x.timing.level !== "red"; }) : dueItems;
-  filteredDue.sort(function(a,b){
-    if(onlyWorking && a.timing.level !== b.timing.level) return a.timing.level === "green" ? -1 : 1;
-    if(a.info.prio !== b.info.prio) return a.info.prio - b.info.prio;
-    var da = (a.lead && a.lead.nextDate) || "", db = (b.lead && b.lead.nextDate) || "";
-    return da === db ? 0 : (da < db ? -1 : 1);
-  });
+    return _timingCache[ck];
+  }
+
   var dueBox = document.getElementById("homeDueList");
   if(dueBox){
-    if(!filteredDue.length){
-      dueBox.innerHTML = dueItems.length && onlyWorking
-        ? '<p style="color:var(--muted);margin:6px 0">今日待跟进的 ' + dueItems.length + ' 位客户当前均处于当地深夜或公休时段，可取消勾选「仅看当前上班中国家」提前准备定时邮件。</p>'
-        : (crmLeads.length
-          ? '<p style="color:var(--muted);margin:6px 0">今天暂无到期或逾期的跟进任务（当前共维护 '+crmLeads.length+' 位客户）。</p>'
-          : '<div class="home-empty"><div class="home-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div><b>还没有客户档案</b><span>点「＋ 新增客户」，或先找客户 / 导表查邮箱，系统会按跟进日期自动提醒今天该联系谁。</span><div class="home-empty-acts"><button class="pill" type="button" data-home-jump="map-scraper">地图找客</button><button class="pill" type="button" data-home-jump="csv-workbench">导表查邮箱</button></div></div>');
+    if(isCloudReady){
+      cloudDueItems.forEach(function(x){ x.timing = getTiming(x.comp && x.comp.country_en); });
+      var filteredCloudDue = onlyWorking ? cloudDueItems.filter(function(x){ return x.timing.level !== "red"; }) : cloudDueItems;
+      filteredCloudDue.sort(function(a, b){
+        if(onlyWorking && a.timing.level !== b.timing.level) return a.timing.level === "green" ? -1 : 1;
+        if(a.info.prio !== b.info.prio) return a.info.prio - b.info.prio;
+        return String(a.comp.next_follow_date || "").localeCompare(String(b.comp.next_follow_date || ""));
+      });
+      if(!filteredCloudDue.length){
+        dueBox.innerHTML = cloudDueItems.length && onlyWorking
+          ? '<p style="color:var(--muted);margin:6px 0">今日待跟进的 ' + cloudDueItems.length + ' 家团队客户当前处于当地深夜或休假时段，可取消「🟢 仅看当地上班中」提前查看。</p>'
+          : '<div class="home-empty"><div class="home-empty-ico" aria-hidden="true">✅</div><b>今天团队待办已清零</b><span>可直接在下方「待联系新客户池」领取新客户联系（点击即锁 24 小时防同事撞单）。</span></div>';
+      } else {
+        dueBox.innerHTML = filteredCloudDue.slice(0, 6).map(function(x){
+          var c = x.comp;
+          var ct = c.primary_contact || {};
+          var tmTag = x.timing && x.timing.localTimeStr ? (' <span class="src-ok" title="'+esc(x.timing.actionAdvice||"")+'">'+x.timing.dot+' 当地 '+esc(x.timing.localTimeStr)+'</span>') : '';
+          var lastEv = c.last_event_summary && c.last_event_summary.summary ? (' · ' + esc(String(c.last_event_summary.summary).slice(0, 36))) : '';
+          var handlerName = (c.active_lock && c.active_lock.employee_name) || (c.last_event_summary && c.last_event_summary.employee_name) || "";
+          return '<div class="due-item" style="flex-direction:column;align-items:stretch;gap:8px">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+            + '<div style="min-width:0;flex:1 1 200px"><b>'+esc(c.canonical_name)+'</b> <span class="'+x.info.cls+'" style="margin-left:4px">'+esc(x.info.label)+'</span>' + tmTag
+            + '<div class="src-ok" style="margin-top:2px">'+esc(CN[c.country_en]||c.country_en||"")+' · '+esc(c.stage||"跟进中")+(handlerName?(' · 跟进人：'+esc(handlerName)):'')+(ct.email?(' · '+esc(ct.email)):'')+lastEv+'</div></div>'
+            + '<div style="display:flex;gap:5px;flex-wrap:wrap">'
+            + '<button type="button" class="pill primary" data-hc-triage="'+esc(c.id)+'" data-hc-act="contacted" style="min-height:28px;padding:2px 9px;font-size:12px">✅ 已联系 (+3天)</button>'
+            + '<button type="button" class="pill good-btn" data-hc-triage="'+esc(c.id)+'" data-hc-act="interested" style="min-height:28px;padding:2px 9px;font-size:12px">🔥 有意向</button>'
+            + '<button type="button" class="pill" data-hc-triage="'+esc(c.id)+'" data-hc-act="plan_b" style="min-height:28px;padding:2px 9px;font-size:12px">📌 90天后再跟</button>'
+            + '<button type="button" class="pill" data-hc-open="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:12px">详情</button>'
+            + '</div></div></div>';
+        }).join("");
+      }
     } else {
-      var defNext3 = localDateOffsetStr(3);
-      dueBox.innerHTML = filteredDue.slice(0, 6).map(function(x){
-        var l = x.lead;
-        var lastTl = (Array.isArray(l.timeline) && l.timeline.length) ? l.timeline[0] : null;
-        var summaryTxt = lastTl ? (lastTl.channel + "：" + lastTl.result) : (l.note || "");
-        var cadTag = l.cadenceLabel ? (' <span class="meta-pill" style="padding:1px 7px;font-size:11px">'+esc(l.cadenceLabel)+'</span>') : '';
-        var tmTag = x.timing && x.timing.localTimeStr ? (' <span class="src-ok" title="'+esc(x.timing.actionAdvice||"")+'">'+x.timing.dot+' 当地 '+esc(x.timing.localTimeStr)+'</span>') : '';
-        return '<div class="due-item" style="flex-direction:column;align-items:stretch;gap:8px">'
-          + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-          + '<div style="min-width:0;flex:1 1 200px"><b>'+esc(l.company)+'</b> <span class="'+x.info.cls+'" style="margin-left:4px">'+esc(x.info.label)+'</span>' + cadTag + tmTag
-          + '<div class="src-ok" style="margin-top:2px">'+esc(CN[l.country]||l.country)+' · '+esc(l.stage||"跟进中")+(summaryTxt?(' · '+esc(summaryTxt.slice(0,42))):'')+'</div></div>'
-          + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-          + '<button type="button" class="pill primary" data-home-done="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">✓ 已联系 (+3天)</button>'
-          + '<button type="button" class="pill" data-home-snooze="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">顺延 +7天</button>'
-          + '<button type="button" class="pill" data-home-log="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">记结果</button>'
-          + '<button type="button" class="pill" data-home-client="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">详情</button>'
-          + '</div></div>'
-          + '<div class="home-log-bar" data-home-log-box="'+esc(l.id)+'" hidden>'
-          + '<select data-hl-ch aria-label="联系渠道"><option value="邮件">邮件</option><option value="WhatsApp">WhatsApp</option><option value="电话">电话</option><option value="会议/拜访">会议/拜访</option><option value="社媒">社媒</option></select>'
-          + '<input type="text" data-hl-res placeholder="一句话记录本次联系结果（如：已发报价，客户周四反馈）">'
-          + '<input type="date" data-hl-dt value="'+esc(defNext3)+'" aria-label="下次跟进日期">'
-          + '<button type="button" class="pill primary" data-home-log-save="'+esc(l.id)+'" style="min-height:30px;padding:3px 10px;font-size:12px">保存</button>'
-          + '</div>'
-          + '</div>';
-      }).join("");
+      dueItems.forEach(function(x){ x.timing = getTiming(x.lead && x.lead.country); });
+      var filteredDue = onlyWorking ? dueItems.filter(function(x){ return x.timing.level !== "red"; }) : dueItems;
+      filteredDue.sort(function(a,b){
+        if(onlyWorking && a.timing.level !== b.timing.level) return a.timing.level === "green" ? -1 : 1;
+        if(a.info.prio !== b.info.prio) return a.info.prio - b.info.prio;
+        var da = (a.lead && a.lead.nextDate) || "", db = (b.lead && b.lead.nextDate) || "";
+        return da === db ? 0 : (da < db ? -1 : 1);
+      });
+      if(!filteredDue.length){
+        dueBox.innerHTML = dueItems.length && onlyWorking
+          ? '<p style="color:var(--muted);margin:6px 0">今日待跟进的 ' + dueItems.length + ' 位客户当前均处于当地深夜或公休时段，可取消勾选「仅看当地上班中」提前准备定时邮件。</p>'
+          : (crmLeads.length
+            ? '<p style="color:var(--muted);margin:6px 0">今天暂无到期或逾期的跟进任务（当前本机共 '+crmLeads.length+' 位暂存客户）。</p>'
+            : '<div class="home-empty"><div class="home-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div><b>请先登录团队账号，或点右上角新增客户</b><span>登录后将自动同步团队客户库待办；未登录时仅做本机暂存演示。</span><div class="home-empty-acts"><button class="pill" type="button" data-home-jump="map-scraper">地图找客</button><button class="pill" type="button" data-home-jump="csv-workbench">导入表格查邮箱</button></div></div>');
+      } else {
+        var defNext3 = localDateOffsetStr(3);
+        dueBox.innerHTML = filteredDue.slice(0, 6).map(function(x){
+          var l = x.lead;
+          var lastTl = (Array.isArray(l.timeline) && l.timeline.length) ? l.timeline[0] : null;
+          var summaryTxt = lastTl ? (lastTl.channel + "：" + lastTl.result) : (l.note || "");
+          var cadTag = l.cadenceLabel ? (' <span class="meta-pill" style="padding:1px 7px;font-size:11px">'+esc(l.cadenceLabel)+'</span>') : '';
+          var tmTag = x.timing && x.timing.localTimeStr ? (' <span class="src-ok" title="'+esc(x.timing.actionAdvice||"")+'">'+x.timing.dot+' 当地 '+esc(x.timing.localTimeStr)+'</span>') : '';
+          return '<div class="due-item" style="flex-direction:column;align-items:stretch;gap:8px">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+            + '<div style="min-width:0;flex:1 1 200px"><b>'+esc(l.company)+'</b> <span class="'+x.info.cls+'" style="margin-left:4px">'+esc(x.info.label)+'</span>' + cadTag + tmTag
+            + '<div class="src-ok" style="margin-top:2px">'+esc(CN[l.country]||l.country)+' · '+esc(l.stage||"跟进中")+(summaryTxt?(' · '+esc(summaryTxt.slice(0,42))):'')+'</div></div>'
+            + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+            + '<button type="button" class="pill primary" data-home-done="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">✓ 已联系 (+3天)</button>'
+            + '<button type="button" class="pill" data-home-snooze="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">顺延 +7天</button>'
+            + '<button type="button" class="pill" data-home-log="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">记结果</button>'
+            + '<button type="button" class="pill" data-home-client="'+esc(l.id)+'" style="min-height:30px;padding:3px 9px;font-size:12px">详情</button>'
+            + '</div></div>'
+            + '<div class="home-log-bar" data-home-log-box="'+esc(l.id)+'" hidden>'
+            + '<select data-hl-ch aria-label="联系渠道"><option value="邮件">邮件</option><option value="WhatsApp">WhatsApp</option><option value="电话">电话</option><option value="会议/拜访">会议/拜访</option><option value="社媒">社媒</option></select>'
+            + '<input type="text" data-hl-res placeholder="一句话记录本次联系结果（如：已发报价，客户周四反馈）">'
+            + '<input type="date" data-hl-dt value="'+esc(defNext3)+'" aria-label="下次跟进日期">'
+            + '<button type="button" class="pill primary" data-home-log-save="'+esc(l.id)+'" style="min-height:30px;padding:3px 10px;font-size:12px">保存</button>'
+            + '</div>'
+            + '</div>';
+        }).join("");
+      }
+    }
+  }
+
+  var poolListEl = document.getElementById("homeNewLeadsPoolList");
+  if(poolListEl){
+    if(!isCloudReady){
+      poolListEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px;border-radius:10px;background:var(--surface2);border:1px dashed var(--line)">'
+        + '<div style="font-size:13px;color:var(--muted)"><b>登录团队成员账号后自动加载最新待联系客户：</b>从社媒评论、世行招标、全球线索库自动汇入的新买家会直接显示在这里；任一业务员点「领取并联系」后即<b>锁定 24 小时防同事撞单</b>，超 24 小时未反馈自动开放给其他人。</div>'
+        + '<button type="button" class="pill primary" id="btnHomeGuestLogin" style="min-height:32px;padding:4px 12px;font-size:12.5px">🔓 立即登录团队账号</button>'
+        + '</div>';
+      var glBtn = document.getElementById("btnHomeGuestLogin");
+      if(glBtn) glBtn.addEventListener("click", function(){ var ab = document.getElementById("btnCloudAuth"); if(ab) ab.click(); });
+    } else {
+      var allPool = (window.FG_CLOUD_UI.getCachedCloudCompanies() || []).filter(function(c){
+        if(!c || c.derived_contact_status === "stopped" || c.opt_out_status !== "none" || c.compliance_status === "blocked") return false;
+        var pm = c.pool_meta || {};
+        if(pm.peer_class === "direct_peer") return false;
+        var hasFeedback = Boolean(c.pool_stage === "active" && c.last_event_summary && c.last_event_summary.employee_name);
+        if(hasFeedback) return false;
+        return c.derived_contact_status === "uncontacted"
+          || c.pool_stage === "verified_pool"
+          || c.pool_stage === "raw_pending"
+          || Boolean(c.active_lock);
+      });
+      var gradeRank = { S: 0, A: 1, B: 2, C: 3 };
+      allPool.sort(function(a, b){
+        var aMe = (a.active_lock && a.active_lock.employee_id === myEmpId) ? 0 : 1;
+        var bMe = (b.active_lock && b.active_lock.employee_id === myEmpId) ? 0 : 1;
+        if(aMe !== bMe) return aMe - bMe;
+        var aOth = (a.active_lock && a.active_lock.employee_id !== myEmpId) ? 1 : 0;
+        var bOth = (b.active_lock && b.active_lock.employee_id !== myEmpId) ? 1 : 0;
+        if(aOth !== bOth) return aOth - bOth;
+        var ga = gradeRank[(a.pool_meta && a.pool_meta.tier_grade) || "B"] != null ? gradeRank[(a.pool_meta && a.pool_meta.tier_grade) || "B"] : 2;
+        var gb = gradeRank[(b.pool_meta && b.pool_meta.tier_grade) || "B"] != null ? gradeRank[(b.pool_meta && b.pool_meta.tier_grade) || "B"] : 2;
+        if(ga !== gb) return ga - gb;
+        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+      });
+      if(!allPool.length){
+        poolListEl.innerHTML = '<div style="padding:12px;border-radius:10px;background:var(--surface2);color:var(--muted);font-size:13px">暂无待联系新客户。可点击右上角「⚡ 同步最新抓取客户」把社媒和全球线索库里的新买家导入这里。</div>';
+      } else {
+        poolListEl.innerHTML = allPool.slice(0, 10).map(function(c){
+          var pm = c.pool_meta || {};
+          var prof = c.dd_profile || {};
+          var ct = c.primary_contact || {};
+          var tier = pm.tier_grade || "B";
+          var lockByMe = Boolean(c.active_lock && c.active_lock.employee_id === myEmpId);
+          var lockByOther = Boolean(c.active_lock && c.active_lock.employee_id !== myEmpId);
+          var timedOutReleased = Boolean(!c.active_lock && c.derived_contact_status === "uncontacted" && c.stage === "已建联");
+          var tm = getTiming(c.country_en);
+          var waRaw = String(ct.whatsapp || ct.phone_e164 || "").replace(/\D+/g, "");
+          var emAddr = String(ct.email || "").trim();
+          var lockBadge = "";
+          if(lockByMe){
+            var expStr = (window.FG_CLOUD_UI.fmtBjt ? window.FG_CLOUD_UI.fmtBjt(c.active_lock.expires_at, { timeOnly: true }) : "");
+            lockBadge = '<span class="mx-ok" style="font-size:11.5px">🔒 我已领取·24h防撞单中' + (expStr ? ('（至 ' + esc(expStr) + '）') : '') + '</span>';
+          } else if(lockByOther){
+            var othExp = (window.FG_CLOUD_UI.fmtBjt ? window.FG_CLOUD_UI.fmtBjt(c.active_lock.expires_at, { timeOnly: true }) : "");
+            lockBadge = '<span class="mx-warn" style="font-size:11.5px">🔒 同事 ' + esc(c.active_lock.employee_name || "") + ' 联系中' + (othExp ? ('（至 ' + esc(othExp) + '）') : '') + '</span>';
+          } else if(timedOutReleased){
+            lockBadge = '<span class="meta-pill" style="font-size:11px;color:var(--med);border-color:var(--med)">⏰ 超24小时未反馈·已开放</span>';
+          } else {
+            lockBadge = '<span class="meta-pill" style="font-size:11px">🆕 待联系</span>';
+          }
+          var actHtml = "";
+          if(lockByOther){
+            actHtml = '<button type="button" class="pill" disabled style="min-height:28px;padding:2px 9px;font-size:11.5px;opacity:.65">🔒 同事跟进中（暂勿重复联系）</button>';
+          } else if(lockByMe){
+            actHtml = '<button type="button" class="pill good-btn" data-hlp-act="contacted" data-hlp-id="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">✅ 已联系</button>'
+              + '<button type="button" class="pill primary" data-hlp-act="interested" data-hlp-id="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">🔥 有意向</button>'
+              + '<button type="button" class="pill" data-hlp-act="plan_b" data-hlp-id="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">📌 90天后再跟</button>'
+              + '<button type="button" class="pill danger" data-hlp-act="direct_peer" data-hlp-id="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">🚫 是同行</button>'
+              + '<button type="button" class="pill" data-hlp-act="release" data-hlp-id="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">↩ 暂未联系(释放)</button>';
+          } else {
+            actHtml = '<button type="button" class="pill primary" data-hlp-claim="'+esc(c.id)+'" style="min-height:28px;padding:2px 10px;font-size:12px">📞 领取并联系（锁24h）</button>';
+            if(waRaw.length >= 8){
+              actHtml += '<button type="button" class="pill good-btn" data-hlp-wa="'+esc(waRaw)+'" data-hlp-id="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">💬 发 WhatsApp</button>';
+            }
+            if(emAddr){
+              actHtml += '<button type="button" class="pill" data-hlp-mail="'+esc(emAddr)+'" data-hlp-cname="'+esc(c.canonical_name)+'" data-hlp-id="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">✉️ 发开发信</button>';
+            }
+          }
+          actHtml += '<button type="button" class="pill" data-hc-open="'+esc(c.id)+'" style="min-height:28px;padding:2px 9px;font-size:11.5px">详情</button>';
+          return '<div class="due-item" data-home-pool-id="'+esc(c.id)+'" style="flex-direction:column;align-items:stretch;gap:7px">'
+            + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'
+            + '<div style="min-width:0;flex:1 1 240px">'
+            + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
+            + '    <b>'+esc(c.canonical_name)+'</b>'
+            + '    <span class="meta-pill" style="padding:0 6px;font-size:11px;font-weight:800">'+esc(tier)+'级</span>'
+            + '    <span class="meta-pill" style="padding:0 6px;font-size:11px">'+esc(CN[c.country_en]||c.country_en||"")+'</span>'
+            + (tm && tm.localTimeStr ? ('<span class="src-ok">'+tm.dot+' 当地 '+esc(tm.localTimeStr)+'</span>') : '')
+            + '  </div>'
+            + '  <div class="src-ok" style="white-space:normal;margin-top:3px">'
+            + (prof.products_zh ? ('主需：' + esc(prof.products_zh) + ' · ') : '')
+            + (emAddr ? ('✉️ ' + esc(emAddr) + ' · ') : '')
+            + (ct.phone_e164 ? ('📱 +' + esc(ct.phone_e164) + ' · ') : '')
+            + esc(String(prof.summary_zh || c.note || "自动抓取新客户，点击领取后24小时内归属你联系").slice(0, 68))
+            + '  </div>'
+            + '</div>'
+            + '<div>' + lockBadge + '</div>'
+            + '</div>'
+            + '<div class="pills" style="margin:0;gap:5px">' + actHtml + '</div>'
+            + '</div>';
+        }).join("");
+      }
     }
   }
 
@@ -1905,6 +2109,7 @@ window.renderHomeWorkspace = renderHomeWorkspace;
       }
     }
     if(isManual) showToast("已切换主推品类档位：「" + p.labelCn + "」" + (keptCustomProd ? "（已保留您手动编辑的报价品名）" : ""));
+    try { window.dispatchEvent(new CustomEvent("fg:profile-changed", { detail: { key: p.key || "all" } })); } catch(_ev){}
   }
   window.applyGlobalProductProfile = applyProfile;
   var qcProdTrackEl = document.getElementById("qcProdName");
@@ -1924,6 +2129,29 @@ window.renderHomeWorkspace = renderHomeWorkspace;
 var homeDueWrap = document.getElementById("homeDueList");
 if(homeDueWrap){
   homeDueWrap.addEventListener("click", function(e){
+    var bHcTri = e.target.closest("button[data-hc-triage]");
+    if(bHcTri && window.FG_CLOUD_UI){
+      var hcId = bHcTri.getAttribute("data-hc-triage");
+      var hcAct = bHcTri.getAttribute("data-hc-act");
+      bHcTri.disabled = true;
+      window.FG_CLOUD_UI.triageFromHome(hcId, hcAct).then(function(r){
+        bHcTri.disabled = false;
+        if(!r || !r.ok){
+          showToast((r && r.data && r.data.error) || "更新失败，请刷新重试");
+          return;
+        }
+        var okMsg = hcAct === "interested" ? "已标记为🔥有意向" : (hcAct === "plan_b" ? "已转为90天后提醒，24h锁已释放" : "已记录今日已联系（下次跟进顺延3天）");
+        showToast("✅ " + okMsg);
+      });
+      return;
+    }
+    var bHcOpen = e.target.closest("button[data-hc-open]");
+    if(bHcOpen && window.FG_CLOUD_UI){
+      var openId = bHcOpen.getAttribute("data-hc-open");
+      navigateTo("client-list");
+      window.FG_CLOUD_UI.openCloudCompanyDetail(openId);
+      return;
+    }
     var bDone = e.target.closest("button[data-home-done]");
     if(bDone){
       var l1 = findLeadById(bDone.getAttribute("data-home-done"));
@@ -1983,6 +2211,109 @@ if(homeDueWrap){
     if(typeof window.openClientDetail === "function") window.openClientDetail(cid);
   });
 }
+
+(function wireHomeNewLeadsPool(){
+  var poolWrap = document.getElementById("homeNewLeadsPoolList");
+  if(poolWrap){
+    poolWrap.addEventListener("click", function(e){
+      var openBtn = e.target.closest("button[data-hc-open]");
+      if(openBtn && window.FG_CLOUD_UI){
+        navigateTo("client-list");
+        window.FG_CLOUD_UI.openCloudCompanyDetail(openBtn.getAttribute("data-hc-open"));
+        return;
+      }
+      var claimBtn = e.target.closest("button[data-hlp-claim]");
+      if(claimBtn && window.FG_CLOUD_UI){
+        claimBtn.disabled = true;
+        window.FG_CLOUD_UI.triageFromHome(claimBtn.getAttribute("data-hlp-claim"), "claim", { channel: "home_pool" }).then(function(r){
+          claimBtn.disabled = false;
+          if(!r || !r.ok){
+            showToast((r && r.data && r.data.error) || "该客户可能已被同事抢先领取");
+            window.FG_CLOUD_UI.fetchCloudCompaniesForBinding(true);
+            return;
+          }
+          showToast("✅ 已领取并锁定 24 小时，联系后请回来点「已联系 / 有意向」");
+        });
+        return;
+      }
+      var waBtn = e.target.closest("button[data-hlp-wa]");
+      if(waBtn && window.FG_CLOUD_UI){
+        var waNum = waBtn.getAttribute("data-hlp-wa");
+        var waCid = waBtn.getAttribute("data-hlp-id");
+        waBtn.disabled = true;
+        window.FG_CLOUD_UI.triageFromHome(waCid, "claim", { channel: "whatsapp" }).then(function(r){
+          waBtn.disabled = false;
+          if(!r || !r.ok){
+            showToast((r && r.data && r.data.error) || "该客户已被同事领取");
+            window.FG_CLOUD_UI.fetchCloudCompaniesForBinding(true);
+            return;
+          }
+          showToast("✅ 已锁定 24 小时，正在打开 WhatsApp…");
+          if(waNum) window.open("https://wa.me/" + encodeURIComponent(waNum), "_blank", "noopener,noreferrer");
+        });
+        return;
+      }
+      var mailBtn = e.target.closest("button[data-hlp-mail]");
+      if(mailBtn && window.FG_CLOUD_UI){
+        var mTo = mailBtn.getAttribute("data-hlp-mail");
+        var mCname = mailBtn.getAttribute("data-hlp-cname") || "";
+        var mCid = mailBtn.getAttribute("data-hlp-id");
+        mailBtn.disabled = true;
+        window.FG_CLOUD_UI.triageFromHome(mCid, "claim", { channel: "email" }).then(function(r){
+          mailBtn.disabled = false;
+          if(!r || !r.ok){
+            showToast((r && r.data && r.data.error) || "该客户已被同事领取");
+            window.FG_CLOUD_UI.fetchCloudCompaniesForBinding(true);
+            return;
+          }
+          showToast("✅ 已锁定 24 小时，请点详情或进入「写开发信」发送");
+          if(window.FG_PLAYBOOKS_V6 && typeof window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl === "function"){
+            var u = window.FG_PLAYBOOKS_V6.buildChromeWebmailUrl(null, { to: mTo, subject: "Supply Inquiry - " + mCname });
+            if(u) window.open(u, "_blank", "noopener,noreferrer");
+          }
+        });
+        return;
+      }
+      var actBtn = e.target.closest("button[data-hlp-act]");
+      if(actBtn && window.FG_CLOUD_UI){
+        var act = actBtn.getAttribute("data-hlp-act");
+        var idA = actBtn.getAttribute("data-hlp-id");
+        actBtn.disabled = true;
+        window.FG_CLOUD_UI.triageFromHome(idA, act).then(function(r){
+          actBtn.disabled = false;
+          if(!r || !r.ok){
+            showToast((r && r.data && r.data.error) || "反馈提交失败");
+            return;
+          }
+          var labels = { contacted:"✅ 已标记为已联系（下次跟进+3天）", interested:"🔥 已标记为有意向", plan_b:"📌 已设90天后提醒并释放锁", direct_peer:"🚫 已标为同行并加入屏蔽库", release:"↩ 已释放回新客户池，其他同事可联系" };
+          showToast(labels[act] || "✅ 已更新");
+        });
+      }
+    });
+  }
+  var syncBtn = document.getElementById("btnHomeSyncNewLeads");
+  if(syncBtn){
+    syncBtn.addEventListener("click", function(){
+      if(!window.FG_CLOUD || !window.FG_CLOUD.getState().loggedIn || !window.FG_CLOUD_UI){
+        var ab = document.getElementById("btnCloudAuth");
+        if(ab) ab.click();
+        return;
+      }
+      var orig = syncBtn.textContent;
+      syncBtn.disabled = true;
+      syncBtn.textContent = "⏳ 正在同步…";
+      window.FG_CLOUD_UI.syncSourcesFromHome().then(function(r){
+        syncBtn.disabled = false;
+        syncBtn.textContent = orig;
+        if(!r || !r.ok){
+          showToast((r && r.data && r.data.error) || "同步失败，请稍后再试");
+          return;
+        }
+        showToast("✅ 已同步：新增线索库 " + (r.intelInserted || 0) + " 家 · 社媒 " + (r.socialInserted || 0) + " 家（共 " + (r.totalNow || 0) + " 家）");
+      });
+    });
+  }
+})();
 
 (function(){
   var bt = document.getElementById("backTopBtn");
@@ -9158,7 +9489,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       var chQ = (chObj && chObj.countryCn) ? chObj.countryCn : (x.countryCn && !/全球|地区/.test(x.countryCn) ? x.countryCn : (x.region || ""));
       var chBadge = chObj ? ('<button type="button" class="meta-pill" data-rf-ch="'+esc(chQ)+'" style="padding:1px 7px;cursor:pointer;border:1px solid var(--line)" title="'+esc("点击查全套社媒与官方找客入口｜触达语种："+chObj.outreachLang+"｜"+chObj.pitchTip)+'">💬 '+esc(chObj.primaryIm)+'</button>') : '';
       var awardLine = ((x.cat === "award" || x.cat === "design") && x.contractor)
-        ? ('<div><b>'+(x.cat==="design"?"中标设计院/咨询方：":"中标承包商（现成买家）：")+'</b><span style="color:var(--good);font-weight:800">'+esc(x.contractor)+'</span>'
+        ? ('<div><b>'+(x.cat==="design"?"中标工程咨询/顾问方：":"中标承包商（现成买家）：")+'</b><span style="color:var(--good);font-weight:800">'+esc(x.contractor)+'</span>'
           + (x.contractPrice ? (' · <b>合同额：</b><span class="mx-ok">'+esc(formatRadarPrice(x.contractPrice))+'</span>') : '')
           + (x.awardDate ? (' · 授标日 '+esc(x.awardDate)) : '')
           + (x.contractorCountry ? ('（'+esc(x.contractorCountry)+'）') : '')
@@ -9182,7 +9513,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       var emBtnLbl = x.cat === "award"
         ? "✉️ 写祝贺中标信"
         : (x.cat === "design"
-            ? "📐 写设计院入围信"
+            ? "📐 写工程顾问入围信"
             : (x.cat === "weather"
                 ? (ht === "EQ" ? "强震重建话术" : (ht === "PW" ? "限电备电话术" : (isDrought ? "抗旱灌溉话术" : "抢修话术")))
                 : "载入开发信"));
@@ -9192,12 +9523,12 @@ window.FG_CORE.safeInit("RadarFeed", function(){
       var liBuyerBtn = "";
       if((x.cat === "award" || x.cat === "design") && x.contractor){
         var liQ = encodeURIComponent('site:linkedin.com/in/ "' + x.contractor + '" ("Procurement" OR "Purchasing" OR "Project Manager" OR "Chief Engineer" OR "Design")');
-        liBuyerBtn = '<a class="pill primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+liQ+'">'+(x.cat==="design"?"👔 挖设计院总工":"👔 挖总包采购人")+'</a>';
+        liBuyerBtn = '<a class="pill primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+liQ+'">'+(x.cat==="design"?"👔 挖咨询公司总工":"👔 挖总包采购人")+'</a>';
       }
       var actionBtn = x.cat === "weather"
         ? ('<button class="pill primary" type="button" data-rf-map="'+idx+'">🗺️ 地图搜当地批发商/工程商</button>')
         : ((hasEntity || x.contactEmail)
-            ? ('<button class="pill" type="button" data-rf-dd="'+idx+'">'+(x.cat==="award"?"查总包背景":(x.cat==="design"?"查设计院背景":"查业主背景"))+'</button>')
+            ? ('<button class="pill" type="button" data-rf-dd="'+idx+'">'+(x.cat==="award"?"查总包背景":(x.cat==="design"?"查咨询公司背景":"查业主背景"))+'</button>')
             : (!window.FG_GEO.isGenericRegion(x.country) ? ('<button class="pill primary" type="button" data-rf-map="'+idx+'">🗺️ 地图搜当地采购商</button>') : ''));
       var crmBtn = canSaveCrm ? ('<button class="pill" type="button" data-rf-crm="'+idx+'">存入客户</button>') : '';
       var v3Btn = '<button class="pill" type="button" data-rf-v3="'+idx+'">🤝 转入代理协同</button>';
@@ -9526,7 +9857,7 @@ window.FG_CORE.safeInit("RadarFeed", function(){
           country: it0.country || "Vietnam",
           email: it0.contactEmail || "",
           product: it0.productsCn || "",
-          source: it0.cat === "award" ? "世行中标总包商" : (it0.cat === "design" ? "世行中标设计院" : (it0.source || "今日商机情报")),
+          source: it0.cat === "award" ? "世行中标总包商" : (it0.cat === "design" ? "世行工程咨询/顾问" : (it0.source || "今日商机情报")),
           note: noteParts.filter(Boolean).join("｜")
         });
       }
@@ -9720,10 +10051,16 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       return;
     }
     if(typeof window.FG_CLOUD.getGmapsQuota !== "function") return;
-    window.FG_CLOUD.getGmapsQuota().then(function(r){
-      if(r.ok && r.data){
-        updateQuotaUI(r.data.teamUsed, r.data.teamCap, r.data);
-      }
+    var verifyP = typeof window.FG_CLOUD.ensureSessionVerified === "function"
+      ? window.FG_CLOUD.ensureSessionVerified()
+      : Promise.resolve({ ok: true, loggedIn: true });
+    verifyP.then(function(st){
+      if(!st || !st.loggedIn) { updateQuotaUI(); return; }
+      window.FG_CLOUD.getGmapsQuota().then(function(r){
+        if(r.ok && r.data){
+          updateQuotaUI(r.data.teamUsed, r.data.teamCap, r.data);
+        }
+      });
     });
   };
   updateQuotaUI();

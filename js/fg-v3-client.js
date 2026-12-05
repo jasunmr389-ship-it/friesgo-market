@@ -227,7 +227,8 @@
   }
 
   // Subscribe to FG_CLOUD auth changes so logout / 401 / account switch ALWAYS bumps contextEpoch and clears V3 state!
-  var lastEmpId = "";
+  var _initCloudSt = (global.FG_CLOUD && typeof global.FG_CLOUD.getState === "function") ? global.FG_CLOUD.getState() : null;
+  var lastEmpId = (_initCloudSt && _initCloudSt.loggedIn && _initCloudSt.employee && _initCloudSt.employee.id) ? _initCloudSt.employee.id : "";
   if (global.FG_CLOUD && typeof global.FG_CLOUD.subscribe === "function") {
     global.FG_CLOUD.subscribe(function (st) {
       var curEmp = (st && st.loggedIn && st.employee && st.employee.id) || "";

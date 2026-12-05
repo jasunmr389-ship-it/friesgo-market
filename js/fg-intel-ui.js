@@ -25,7 +25,7 @@
 
   var CAT_LABELS = {
     award: "🏆 中标总包商",
-    design: "📐 设计院/前期设计",
+    design: "📐 工程咨询/顾问",
     loan: "📢 在投招标",
     news: "🏭 扩产/热力/基建",
     weather: "⚡ 灾害/停电补库",
@@ -33,7 +33,7 @@
 
   var ROLE_LABELS = {
     awarded_contractor: "🏆 中标总包商",
-    design_institute: "📐 设计院/工程咨询",
+    design_institute: "📐 工程咨询/顾问",
     project_owner: "🏛️ 招标业主/机构",
     epc_news: "🏭 EPC/扩产企业",
     disaster_signal: "⚡ 灾害补库信号",
@@ -113,11 +113,11 @@
       '    </div>' +
       '    <div id="fgIntelSummaryBar" class="pills" style="margin:8px 0;gap:6px"></div>' +
       '    <div class="pills" id="fgIntelTabs" style="margin:0 0 10px;border-bottom:1px solid var(--line);padding-bottom:8px">' +
-      '      <button type="button" class="pill primary" data-intel-tab="items">📦 全部商机线索</button>' +
-      '      <button type="button" class="pill" data-intel-tab="buyers">🏢 买家与设计院</button>' +
-      '      <button type="button" class="pill" data-intel-tab="channels">🌍 各国找客网站</button>' +
-      '      <button type="button" class="pill" data-intel-tab="autosocial">🔥 社媒询盘</button>' +
-      '      <button type="button" class="pill" data-intel-tab="roi">📊 渠道效果</button>' +
+      '      <button type="button" class="pill primary" data-intel-tab="items">📦 历史招标与项目</button>' +
+      '      <button type="button" class="pill" data-intel-tab="buyers">🏢 海外企业名录</button>' +
+      '      <button type="button" class="pill" data-intel-tab="channels">🌍 各国常用网站与社媒</button>' +
+      '      <button type="button" class="pill" data-intel-tab="autosocial" hidden>🔥 社媒询盘</button>' +
+      '      <button type="button" class="pill" data-intel-tab="roi" hidden>📊 渠道效果</button>' +
       '    </div>' +
       '    <div id="fgIntelBody" style="overflow-y:auto;flex:1;min-height:260px;padding-right:2px"></div>' +
       '  </div>' +
@@ -168,8 +168,8 @@
     }
     var s = state.summary;
     bar.innerHTML =
-      '<span class="meta-pill">📦 累计商机线索：<b>' + esc(s.totalItems) + '</b> 条</span>' +
-      '<span class="meta-pill">🏢 累计买家与设计院：<b>' + esc(s.totalBuyers) + '</b> 家</span>' +
+      '<span class="meta-pill">📦 累计招标与项目：<b>' + esc(s.totalItems) + '</b> 条</span>' +
+      '<span class="meta-pill">🏢 累计海外企业：<b>' + esc(s.totalBuyers) + '</b> 家</span>' +
       '<span class="meta-pill">🔥 多次中标实力买家：<b>' + esc(s.repeatBuyers) + '</b> 家</span>' +
       '<span class="meta-pill">📧 有邮箱/电话：<b>' + esc(s.itemsWithContact) + '</b> 条</span>' +
       '<span class="meta-pill">✅ 已在团队客户库：<b>' + esc(s.claimedItems) + '</b> 条</span>' +
@@ -443,7 +443,7 @@
       '  <select id="fgIntelCountry" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px"><option value="">全部国家</option></select>' +
       '  <select id="fgIntelProd" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' + prodOpts + "</select>" +
       '  <select id="fgIntelCat" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' + catOpts + "</select>" +
-      '  <input id="fgIntelQ" type="text" value="' + esc(state.itemQ) + '" placeholder="搜国家、总包商、设计院、邮箱或项目名…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
+      '  <input id="fgIntelQ" type="text" value="' + esc(state.itemQ) + '" placeholder="搜国家、总包商、工程咨询、邮箱或项目名…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="fgIntelHasContact"' + (state.hasContact ? " checked" : "") + "> 仅看有邮箱/电话</label>" +
       '  <button type="button" class="pill primary" id="btnIntelSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">查询</button>' +
       '  <button type="button" class="pill" id="btnIntelReset" style="min-height:32px;padding:4px 10px;font-size:12.5px">重置</button>' +
@@ -581,16 +581,16 @@
       '  <select id="fgBuyerRole" style="min-height:32px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '    <option value="">全部角色</option>' +
       '    <option value="awarded_contractor"' + (state.role === "awarded_contractor" ? " selected" : "") + ">🏆 中标总包商</option>" +
-      '    <option value="design_institute"' + (state.role === "design_institute" ? " selected" : "") + ">📐 设计院/咨询</option>" +
+      '    <option value="design_institute"' + (state.role === "design_institute" ? " selected" : "") + ">📐 工程咨询/顾问</option>" +
       '    <option value="project_owner"' + (state.role === "project_owner" ? " selected" : "") + ">🏛️ 招标业主</option>" +
       '    <option value="epc_news"' + (state.role === "epc_news" ? " selected" : "") + ">🏭 EPC/扩产企业</option>" +
       "  </select>" +
       '  <label style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="fgBuyerRepeat"' + (state.minProjects >= 2 ? " checked" : "") + "> 🔥 仅看多次出现实力买家 (≥2)</label>" +
-      '  <input id="fgBuyerQ" type="text" value="' + esc(state.buyerQ) + '" placeholder="搜买家公司名、设计院、国家或邮箱…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
+      '  <input id="fgBuyerQ" type="text" value="' + esc(state.buyerQ) + '" placeholder="搜海外企业、工程咨询、国家或邮箱…" style="flex:1;min-width:180px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12.5px">' +
       '  <button type="button" class="pill primary" id="btnBuyerSearch" style="min-height:32px;padding:4px 12px;font-size:12.5px">查询</button>' +
       '  <button type="button" class="pill" id="btnBuyerReset" style="min-height:32px;padding:4px 10px;font-size:12.5px">重置</button>' +
       "</div>" +
-      '<div id="fgIntelBuyersList" style="display:grid;gap:8px"><div style="padding:14px;color:var(--muted)">正在加载全球买家与设计院名录…</div></div>';
+      '<div id="fgIntelBuyersList" style="display:grid;gap:8px"><div style="padding:14px;color:var(--muted)">正在加载海外企业名录…</div></div>';
 
     populateCountrySelect("fgBuyerCountry");
 
@@ -638,11 +638,11 @@
       }
       var rows = (res.data && res.data.buyers) || [];
       if (!rows.length) {
-        listEl.innerHTML = '<div style="padding:16px;color:var(--muted);text-align:center">暂无匹配买家或设计院。</div>';
+        listEl.innerHTML = '<div style="padding:16px;color:var(--muted);text-align:center">暂无匹配的海外企业或工程咨询公司。</div>';
         return;
       }
       listEl.innerHTML =
-        '<div style="font-size:12px;color:var(--muted)">共整理出 <b>' + esc(res.data.total) + "</b> 家买家与设计院</div>" +
+        '<div style="font-size:12px;color:var(--muted)">共整理出 <b>' + esc(res.data.total) + "</b> 家海外企业与工程咨询机构</div>" +
         rows
           .map(function (b) {
             var repeatBadge =
@@ -778,7 +778,7 @@
       cBtn.id = "btnOpenCountryChannels";
       cBtn.className = "pill";
       cBtn.style.cssText = "min-height:28px;padding:2px 10px;font-size:12px";
-      cBtn.textContent = "🌍 查各国找客网站";
+      cBtn.textContent = "🌍 各国常用网站与社媒";
       cBtn.addEventListener("click", function () {
         openIntelWarehouse("channels", "");
       });
@@ -801,7 +801,7 @@
         tBtn.id = "btnTopOpenIntelWarehouse";
         tBtn.className = "pill fg-ghost-pill";
         tBtn.style.cssText = "min-height:30px;padding:2px 9px;font-size:12px";
-        tBtn.title = "永久商机归档库、全球买家与设计院名录、各国社媒入口";
+        tBtn.title = "自动沉淀的历史招标与项目、海外企业名录与各国常用网站";
         tBtn.textContent = "🗄️ 全球线索库";
         tBtn.addEventListener("click", function () {
           openIntelWarehouse("items");

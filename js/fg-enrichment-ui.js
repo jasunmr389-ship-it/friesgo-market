@@ -87,6 +87,9 @@
   async function loadRfqVisitsWidget() {
     var host = d.getElementById("fgRfqVisitsBanner");
     if (!host) return;
+    if (w.FG_CLOUD && typeof w.FG_CLOUD.ensureSessionVerified === "function") {
+      await w.FG_CLOUD.ensureSessionVerified();
+    }
     if (!getAuthToken()) {
       host.hidden = true;
       return;
@@ -254,7 +257,9 @@
     }
 
     if (w.FG_CLOUD && typeof w.FG_CLOUD.subscribe === "function") {
-      w.FG_CLOUD.subscribe(function () {
+      var enrichAuthEvs = { login: 1, account_switched: 1, cleared: 1, totp_confirmed: 1, session_sync: 1, me: 1 };
+      w.FG_CLOUD.subscribe(function (_st, evType) {
+        if (evType && !enrichAuthEvs[evType]) return;
         loadRfqVisitsWidget();
       });
     }

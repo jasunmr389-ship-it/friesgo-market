@@ -227,6 +227,7 @@
     items: [],
     bindingCache: [],
     bindingTotal: 0,
+    bindingCounts: null,
     bindingLoadedAt: 0,
     lastEmployeeId: "",
     lastMergeAuditId: "",
@@ -244,6 +245,11 @@
         global._refreshCloudBoundModules(uiState.bindingCache, uiState.bindingTotal);
       } catch (_) {}
     }
+    if (typeof global.renderHomeWorkspace === "function") {
+      try {
+        global.renderHomeWorkspace();
+      } catch (_) {}
+    }
   }
 
   // R07: Immediately wipe all cloud-rendered DOM panels, modals & cloud-prefilled business forms on logout / revoke / account switch
@@ -255,6 +261,7 @@
     uiState.items = [];
     uiState.bindingCache = [];
     uiState.bindingTotal = 0;
+    uiState.bindingCounts = null;
     uiState.bindingLoadedAt = 0;
     uiState.lastMergeAuditId = "";
     uiState.selectedCompanyId = "";
@@ -292,6 +299,7 @@
     if (!st.loggedIn || st.requireTotpSetup) {
       uiState.bindingCache = [];
       uiState.bindingTotal = 0;
+      uiState.bindingCounts = null;
       notifyCrossModuleRefresh();
       return Promise.resolve([]);
     }
@@ -299,10 +307,11 @@
       notifyCrossModuleRefresh();
       return Promise.resolve(uiState.bindingCache);
     }
-    return global.FG_CLOUD.listCompanies({ view: "pool", limit: 50, offset: 0 }).then(function (r) {
+    return global.FG_CLOUD.listCompanies({ view: "pool", limit: 100, offset: 0, include_counts: 1 }).then(function (r) {
       if (r.ok && r.data && Array.isArray(r.data.items)) {
         uiState.bindingCache = r.data.items;
         uiState.bindingTotal = Number(r.data.total || r.data.items.length);
+        uiState.bindingCounts = r.data.bucketCounts || uiState.bindingCounts;
         uiState.bindingLoadedAt = Date.now();
         notifyCrossModuleRefresh();
         return uiState.bindingCache;
@@ -458,8 +467,20 @@
     if (gmapsHint) {
       gmapsHint.hidden = !st.loggedIn || st.requireTotpSetup;
     }
-    if (typeof global._refreshCloudGmapsQuota === "function") {
-      try { global._refreshCloudGmapsQuota(); } catch (_) {}
+    var empRole = String((st.loggedIn && st.employee && st.employee.role) || "").toLowerCase();
+    var isReady = Boolean(st.loggedIn && !st.requireTotpSetup);
+    var isAdminRole = isReady && (empRole === "super_admin" || empRole === "admin" || empRole === "manager");
+    var isMemberOnly = isReady && !isAdminRole;
+    ["btnOpenV3Hub", "btnMobileV3Hub"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = !isAdminRole;
+    });
+    ["lnkSidebarJoin", "lnkMobileJoin"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = isMemberOnly;
+    });
+    if (typeof global.renderNavChrome === "function") {
+      try { global.renderNavChrome(); } catch (_) {}
     }
   }
 
@@ -473,7 +494,7 @@
     if (localCard) localCard.hidden = isCloudMode;
     if (localHdr) localHdr.hidden = isCloudMode;
 
-    var bar = document.getElementById("cloudPoolModePills");
+    var bar = document.getElementById("cloudPoolBar");
     if (bar) {
       bar.querySelectorAll("button[data-cmode]").forEach(function (b) {
         b.setAttribute("aria-pressed", b.getAttribute("data-cmode") === uiState.crmMode ? "true" : "false");
@@ -928,8 +949,11 @@
       if (mode === "pool" && !params.bucket && params.country === "ALL" && params.pool_stage === "all" && params.contact_status === "all" && !params.q && params.offset === 0) {
         uiState.bindingCache = uiState.items;
         uiState.bindingTotal = uiState.total;
+        uiState.bindingCounts = r.data.bucketCounts || uiState.bindingCounts;
         uiState.bindingLoadedAt = Date.now();
         notifyCrossModuleRefresh();
+      } else if (r.data.bucketCounts) {
+        uiState.bindingCounts = r.data.bucketCounts;
       }
       renderCloudCompanyList();
       if (typeof global._fgV6OnCloudPoolRendered === "function") {
@@ -2341,9 +2365,9 @@
       });
     }
 
-    var modePills = document.getElementById("cloudPoolModePills");
-    if (modePills) {
-      modePills.addEventListener("click", function (e) {
+    var modeBar = document.getElementById("cloudPoolBar");
+    if (modeBar) {
+      modeBar.addEventListener("click", function (e) {
         var b = e.target.closest("button[data-cmode]");
         if (!b) return;
         uiState.crmMode = b.getAttribute("data-cmode");
@@ -2576,6 +2600,9 @@
       }
       uiState.lastEmployeeId = curEmpId;
       renderTopbarAuthState(st);
+      if (typeof global._refreshCloudGmapsQuota === "function" && (!evType || evType === "login" || evType === "me" || evType === "account_switched" || evType === "totp_confirmed" || evType === "cleared")) {
+        try { global._refreshCloudGmapsQuota(); } catch (_) {}
+      }
       if (evType === "cleared" && st.lastError) {
         toast("⚠️ " + st.lastError + "，已清除本机私有缓存与云端带入表单");
       }
@@ -2587,13 +2614,69 @@
     if (initSt.loggedIn) {
       global.FG_CLOUD.refreshMe().then(function (r) {
         if (r.ok && !global.FG_CLOUD.getState().requireTotpSetup) {
-          global.FG_CLOUD.flushPendingQueue().then(function () {
-            loadCloudActiveTab();
-            fetchCloudCompaniesForBinding(true);
+          if (typeof global._refreshCloudGmapsQuota === "function") {
+            try { global._refreshCloudGmapsQuota(); } catch (_) {}
+          }
+          loadCloudActiveTab();
+          fetchCloudCompaniesForBinding(true);
+          global.FG_CLOUD.flushPendingQueue().then(function (flushed) {
+            if (flushed && (flushed.synced > 0 || flushed.failed > 0)) {
+              loadCloudActiveTab();
+              fetchCloudCompaniesForBinding(true);
+            }
           });
         }
       });
     }
+  }
+
+  function triageFromHome(companyId, action, opts) {
+    if (!global.FG_CLOUD || !companyId) return Promise.resolve({ ok: false });
+    return global.FG_CLOUD.triageCompany(companyId, Object.assign({ action: action }, opts || {})).then(function (res) {
+      if (res && res.ok) {
+        return fetchCloudCompaniesForBinding(true).then(function () {
+          loadCloudActiveTab();
+          return res;
+        });
+      }
+      return res;
+    });
+  }
+
+  function syncSourcesFromHome() {
+    if (!global.FG_CLOUD || typeof global.FG_CLOUD.syncUnifiedSources !== "function") {
+      return Promise.resolve({ ok: false });
+    }
+    var intelCursor = "";
+    var socialCursor = "";
+    var totIntelIns = 0;
+    var totSocIns = 0;
+    var totalNow = 0;
+    var loops = 0;
+    var hasMore = true;
+    return (async function () {
+      while (hasMore && loops < 20) {
+        loops++;
+        var r = await global.FG_CLOUD.syncUnifiedSources({
+          include_intel: true,
+          include_social: true,
+          batch_size: 200,
+          intel_cursor: intelCursor,
+          social_cursor: socialCursor,
+        });
+        if (!r || !r.ok) return r || { ok: false };
+        var s = (r.data && r.data.synced) || {};
+        totIntelIns += Number(s.intel_inserted || 0);
+        totSocIns += Number(s.social_inserted || 0);
+        totalNow = Number(s.total_companies_now || totalNow);
+        hasMore = Boolean(s.has_more);
+        intelCursor = s.next_intel_cursor || intelCursor;
+        socialCursor = s.next_social_cursor || socialCursor;
+      }
+      await fetchCloudCompaniesForBinding(true);
+      loadCloudActiveTab();
+      return { ok: true, intelInserted: totIntelIns, socialInserted: totSocIns, totalNow: totalNow };
+    })();
   }
 
   global.FG_CLOUD_UI = {
@@ -2609,8 +2692,11 @@
     onMapResultsRendered: onMapResultsRendered,
     saveMapLeadToCloud: saveMapLeadToCloud,
     fetchCloudCompaniesForBinding: fetchCloudCompaniesForBinding,
+    triageFromHome: triageFromHome,
+    syncSourcesFromHome: syncSourcesFromHome,
     getCachedCloudCompanies: function () { return uiState.bindingCache.slice(); },
     getCachedCloudTotal: function () { return uiState.bindingTotal; },
+    getCachedBucketCounts: function () { return uiState.bindingCounts; },
   };
 
   if (document.readyState === "loading") {

@@ -162,6 +162,7 @@
       key: "all",
       label: "🌐 全品类通用工业获客方向（下游买家 + 配套设备厂商）",
       shortLabel: "全品类通用",
+      shortEn: "Industrial Equipment & Supply",
       logisticsMode: "weight",
       logisticsNote: "按产品密度自动区分重货（按吨/20GP）与泡货（按 CBM/40HQ）核算落地价",
       hostFactories: [
@@ -169,7 +170,7 @@
         "市政/工业 EPC 总包与施工安装商（按项目 BOQ 现采，无老品牌库存包袱）",
         "区域大型批发与工程配送商（具备清关进口资质，年采多批次）",
       ],
-      specifiers: ["设计院 / 暖通及工艺总工 (Chief Engineer)", "EPC 投标技术部 (Estimation / Tendering)", "现场调试与节能改造商 (TAB / Retrofit)"],
+      specifiers: ["工程咨询/顾问与暖通工艺总工 (Chief Engineer)", "EPC 投标技术部 (Estimation / Tendering)", "现场调试与节能改造商 (TAB / Retrofit)"],
       competitorSkus: ["European OEM lead-time 12–20w", "EN / ISO / GOST / ASTM standard drop-in"],
       siteHashtags: ["#epcproject", "#industrialinstallation", "#mechanicalengineering", "#mepcontractor", "#строительство"],
       tenderPortals: ["World Bank Contract Awards", "EBRD / ADB Tenders", "goszakup.gov.kz", "etender.uzex.uz", "icetrade.by", "tender.gov.mn"],
@@ -206,6 +207,7 @@
       key: "valve_balance",
       label: "⚖️ 重型水力平衡阀 & 压差/恒流阀（HBBV 35年标杆打法）",
       shortLabel: "平衡阀·HBBV",
+      shortEn: "HBBV Balancing Valves",
       logisticsMode: "weight",
       logisticsNote: "铸铁/球铁重型法兰阀门属重货（按吨/木箱包装核算海运或中欧班列/霍尔果斯汽运 DAP）",
       hostFactories: [
@@ -215,7 +217,7 @@
       ],
       specifiers: [
         "T1 水力平衡调试与节能改造商 (TAB / Hydronic Balancing) — 专治 Delta-T 异常",
-        "暖通设计院与总工 (Главный инженер / MEP Designer) — 认可 EN 558-1 原位替换与 3D 选型工具",
+        "暖通工程咨询/顾问与总工 (Главный инженер / MEP Designer) — 认可 EN 558-1 原位替换与 3D 选型工具",
         "商用冷水机-风机盘管 (Чиллер-Фанкойл) 工程商 & 中国出海 EPC",
       ],
       competitorSkus: [
@@ -269,6 +271,7 @@
       key: "valve_pump",
       label: "🔧 工业通用阀门 / 水泵 / HDPE 管件",
       shortLabel: "泵阀管件",
+      shortEn: "Industrial Valves, Pumps & HDPE Pipes",
       logisticsMode: "weight",
       logisticsNote: "通用闸/蝶/球阀、离心泵、渣浆泵属重货（20GP 限重核算）；大口径 HDPE/球铁管需兼顾体积与套管装柜优化",
       hostFactories: [
@@ -276,7 +279,7 @@
         "消防泵组 / 变频供水成套厂 & 农业滴灌/泵站集成商",
         "市政供排水总包 & 工业石化/电厂维保总包 (MRO EPC)",
       ],
-      specifiers: ["水务局/市政给排水设计院", "EPC 管道与机电采购部 (Piping / Mechanical)", "泵站/管网运维经理"],
+      specifiers: ["水务局/市政给排水工程顾问", "EPC 管道与机电采购部 (Piping / Mechanical)", "泵站/管网运维经理"],
       competitorSkus: [
         '"AVK" "gate valve" "DN200" OR "DN300"',
         '"KSB" OR "Grundfos" "pump" "tender" OR "BOQ"',
@@ -309,6 +312,7 @@
       key: "xps_board",
       label: "🧱 XPS 挤塑板 / 工业绝热保温板（泡货 CBM 模型）",
       shortLabel: "保温板·XPS",
+      shortEn: "XPS Thermal Insulation Boards",
       logisticsMode: "cbm",
       logisticsNote: "⚠️ 典型泡货（按体积 CBM 计费）：必须优先算满 40HQ (约 68 CBM) 落地总价，且与本地竞品（如 Penoplex/TechnoNICOL）做落地价 vs 利润率红线校验！",
       hostFactories: [
@@ -316,7 +320,7 @@
         "T0 预制装配式建筑 / 钢结构彩钢夹芯板厂 & 屋面防水保温总包",
         "T0 建材大型进口批发连锁（具备 40HQ 整柜清关与本地仓储分销能力）",
       ],
-      specifiers: ["建筑节能与暖通设计院（要求导热系数 λ / 抗压强度 kPa / 防火等级 B1/E 报告）", "大型商业/物流园屋面总包技术部"],
+      specifiers: ["建筑节能与暖通工程咨询顾问（要求导热系数 λ / 抗压强度 kPa / 防火等级 B1/E 报告）", "大型商业/物流园屋面总包技术部"],
       competitorSkus: [
         '"Penoplex" OR "Пеноплэкс" "50mm" OR "100mm" site:.kz / .uz / .mn',
         '"TechnoNICOL" "XPS" "Carbon" OR "Prof"',
@@ -349,6 +353,7 @@
       key: "steel_fastener",
       label: "🏗️ 钢结构 / 紧固件 / 工程建材",
       shortLabel: "钢构紧固件",
+      shortEn: "Steel Structures & Fasteners",
       logisticsMode: "weight",
       logisticsNote: "高强螺栓/钢构构件属典型重货（严格控重 20GP ≤ 26–28 吨），需核对防锈等级（热镀锌 HDG / 达克罗）与质保书 MTC EN 10204 3.1",
       hostFactories: [
@@ -356,7 +361,7 @@
         "T0 光伏支架厂 / 电力铁塔厂 / 桥梁钢构制造厂（高强螺栓 8.8/10.9/A325/A490 稳定刚需）",
         "T1 工业紧固件大宗进口批发商（按吨采购，重视 EN 14399 / ASTM A325 / DIN 933 认证）",
       ],
-      specifiers: ["钢结构深化设计院 (Tekla / Structural Engineer)", "EPC 采购部（严审 3.1 材质报告与抗滑移/扭矩试验）"],
+      specifiers: ["钢结构深化咨询工程师 (Tekla / Structural Engineer)", "EPC 采购部（严审 3.1 材质报告与抗滑移/扭矩试验）"],
       competitorSkus: [
         '"ASTM A325" OR "ASTM A490" "heavy hex" "HDG"',
         '"EN 14399" "HV" OR "HR" "10.9" "structural bolt"',
@@ -389,6 +394,7 @@
       key: "cable_power",
       label: "⚡ 电力电缆 / 变压器 / 开关柜 / 光储配电",
       shortLabel: "电力电缆光储",
+      shortEn: "Power Cables & Electrical Equipment",
       logisticsMode: "weight",
       logisticsNote: "铜/铝铠装电缆盘与油浸/干式变压器属超重或超高件（需核算木盘尺寸、20GP 限重或 40OT/FR 框架柜）",
       hostFactories: [
@@ -396,7 +402,7 @@
         "T0 电气成套开关柜厂 (Switchgear Panel Builder) & 柴油发电机组厂",
         "T1 电力局入网资质分包商 & 区域电气工程批发商",
       ],
-      specifiers: ["电力设计院 / 电网并网顾问（严审 IEC 60502 / IEC 60076 / KEMA / TUV / UL 报告）", "新能源 EPC 电气总工"],
+      specifiers: ["电力工程咨询/电网并网顾问（严审 IEC 60502 / IEC 60076 / KEMA / TUV / UL 报告）", "新能源 EPC 电气总工"],
       competitorSkus: [
         '"IEC 60502" "XLPE" "SWA" "11kV" OR "33kV" "tender"',
         '"oil immersed transformer" "1000kVA" OR "2500kVA" "IEC 60076"',
@@ -429,6 +435,7 @@
       key: "machinery",
       label: "🚜 工程机械 / 通用工业设备及备件",
       shortLabel: "工程机械备件",
+      shortEn: "Heavy Machinery & OEM Spare Parts",
       logisticsMode: "weight",
       logisticsNote: "整机常用 40FR/40HQ 拆装或滚装 Ro-Ro；耐磨件/液压备件属重货，可空运急件 + 海运补库组合",
       hostFactories: [
@@ -469,6 +476,7 @@
       key: "mining",
       label: "⛏️ 矿山机械 / 选矿 / 油气石化装备与耐磨件",
       shortLabel: "矿山油气",
+      shortEn: "Mining & Slurry Equipment",
       logisticsMode: "weight",
       logisticsNote: "破碎机衬板、渣浆泵、矿用筛网、油气高压阀属超高密度重货（严格控重 20GP + 熏蒸钢木箱防潮包装）",
       hostFactories: [
@@ -509,6 +517,7 @@
       key: "agri",
       label: "🌾 农业灌溉 / 冷链粮仓 / 农机设施",
       shortLabel: "农灌冷链粮仓",
+      shortEn: "Irrigation & Cold Chain Systems",
       logisticsMode: "cbm",
       logisticsNote: "滴灌带/温室骨架/冷库板偏泡货（按 40HQ 满载配货）；粮仓钢板/水泵偏重货，常需混装优化整柜利用率",
       hostFactories: [

@@ -37,7 +37,14 @@
 
   function getActiveProfileKey() {
     var sel = document.getElementById("globalProdProfile");
-    return (sel && sel.value) || "all";
+    var val = (sel && sel.value) || "";
+    if (!val || (val === "all" && (!sel || !sel.dataset.fgUserChanged))) {
+      try {
+        var saved = localStorage.getItem("friesgo_prod_profile_v1");
+        if (saved) return saved;
+      } catch (_e) {}
+    }
+    return val || "all";
   }
 
   // ===== Universal 3-Track Outreach Templates (Zero Please / Zero Filler / Zero Price in Round 1 / Zero Telegram in Email) =====
@@ -55,16 +62,17 @@
     var lang = opts.lang || "en";
     var track = opts.track || "track1";
     var isGulf = /saudi|uae|united arab emirates|qatar|kuwait|oman|bahrain|egypt|jordan|iraq/i.test(ctry);
+    var shortForeign = pb.shortEn || "Industrial Equipment & Supply";
     var prodEn = pb.key === "valve_balance"
       ? (refItem || "flanged balancing & differential pressure valves (DN32–DN700, PN16/PN25, EN 558-1 / GOST 33259)")
       : pb.key === "xps_board"
         ? (refItem || "high-compressive XPS insulation boards (300–500 kPa, 40HQ container loads)")
-        : (refItem || pb.shortLabel + " industrial project supply");
+        : (refItem || shortForeign.toLowerCase() + " for industrial projects");
     var prodRu = pb.key === "valve_balance"
       ? (refItem || "фланцевые балансировочные клапаны и регуляторы перепада давления (Ду32–Ду700, Ру16/25, ГОСТ 33259 / EN 558-1)")
       : pb.key === "xps_board"
         ? (refItem || "экструдированный пенополистирол XPS высокой прочности (300–500 кПа, контейнерные поставки 40HQ)")
-        : (refItem || "промышленное оборудование и комплектующие (" + pb.shortLabel + ")");
+        : (refItem || "промышленное оборудование и комплектующие (" + shortForeign + ")");
 
     var greetingEn = isGulf ? ("Assalamu Alaikum" + (contact ? (" " + contact) : "") + ",") : ("Hello" + (contact ? (" " + contact) : "") + ",");
     var greetingRu = "Добрый день" + (contact ? (", " + contact) : "") + "!";
@@ -81,7 +89,7 @@
 
     if (lang === "ru") {
       if (track === "track1") {
-        subject = "Прямые поставки для проектов " + comp + " — " + (pb.key === "valve_balance" ? "HBBV (Ду32–700)" : pb.shortLabel);
+        subject = "Прямые поставки для проектов " + comp + " — " + (pb.key === "valve_balance" ? "HBBV (Ду32–700)" : shortForeign);
         foreign = greetingRu + "\n\nУвидели проекты " + comp + " в " + ctry + ". Мы напрямую поставляем " + prodRu + " с завода (100% опрессовка, фланцы ГОСТ 33259 / EN 1092-2, стабильные сроки без 12-недельных задержек).\n\nЕсли на ближайшие объекты потребуется резервный вариант или расчёт по спецификации (BOQ) за 24 часа — напишите, с кем в отделе закупок или ПТО удобнее держать связь?" + sigEmailRu;
         zh = "【中文 1:1 对照 · 俄语轨道一】\n您好" + (contact ? ("，" + contact) : "") + "！\n\n看到贵司 " + comp + " 在 " + ctry + " 的工程项目。我们直供 " + prodRu + "（出厂 100% 实测，支持俄标 ГОСТ 33259 / 欧标 EN 1092-2，交期稳定，避开 12 周长等待）。\n\n如果近期标段需要备选方案或 24 小时按清单核型，请问对接贵司采购部还是技术部哪位负责人最方便？";
       } else if (track === "track2") {
@@ -95,7 +103,7 @@
       }
     } else if (lang === "ar") {
       if (track === "track1") {
-        subject = "Direct Factory Supply for " + comp + " — " + pb.shortLabel;
+        subject = "Direct Factory Supply for " + comp + " — " + shortForeign;
         foreign = greetingAr + "\n\nاطلعنا على مشاريع " + comp + " في " + ctry + ". نوفر مباشرة من المصنع " + prodEn + " باختبار هيدروستاتيكي 100% ومطابقة كاملة لمعايير المشروع مع سرعة التسليم للأقطار الكبيرة.\n\nهل أنتم الجهة المناسبة لاستلام جدول المطابقة الفنية للمشاريع القادمة، أم ننسق مع مهندس المشتريات المختص؟" + sigEmail;
         zh = "【中文 1:1 对照 · 阿拉伯语轨道一（含海湾标准问候 Assalamu Alaikum）】\n您好！看到贵司 " + comp + " 在 " + ctry + " 的工程。我们源头直供 " + prodEn + "，100% 实测并解决大口径长交期。请问由您对接后续项目技术对照表，还是转接贵司采购工程师？";
       } else if (track === "track2") {
@@ -108,17 +116,17 @@
         zh = "【中文 1:1 对照 · 阿拉伯语轨道三】\n您好！快速确认一下：贵司 " + comp + " 本季度是否仍在推进涉及 " + prodEn + " 的工程供货？";
       }
     } else if (lang === "es") {
-      subject = "Suministro directo de fábrica para " + comp + " — " + pb.shortLabel;
+      subject = "Suministro directo de fábrica para " + comp + " — " + shortForeign;
       foreign = greetingEs + "\n\nVimos los proyectos de " + comp + " en " + ctry + ". Suministramos directamente " + prodEn + " con pruebas 100% en fábrica y tiempos de entrega cortos para proyectos EPC.\n\n¿Es usted la persona indicada para revisar una tabla técnica de equivalencia (BOQ en 24h) para sus próximas licitaciones?" + sigEmail;
       zh = "【中文 1:1 对照 · 西班牙语】\n您好！看到贵司 " + comp + " 在 " + ctry + " 的项目。我们工厂直供 " + prodEn + "，100% 出厂检测、短交期适配 EPC 标段。请问由您来对接 24 小时 BOQ 选型对照表吗？";
     } else if (lang === "vi") {
-      subject = "Nguồn cung trực tiếp nhà máy cho " + comp + " — " + pb.shortLabel;
+      subject = "Nguồn cung trực tiếp nhà máy cho " + comp + " — " + shortForeign;
       foreign = greetingVi + "\n\nChúng tôi thấy các dự án của " + comp + " tại " + ctry + ". Bên em cung cấp trực tiếp từ nhà máy " + prodEn + " với tiến độ giao hàng nhanh và hỗ trợ đối chiếu kỹ thuật BOQ trong 24h.\n\nAnh/chị có phải người phụ trách mảng vật tư dự án này không, hay em liên hệ với bộ phận kỹ thuật nào ạ?" + sigEmail;
       zh = "【中文 1:1 对照 · 越南语】\n您好！看到贵司 " + comp + " 在 " + ctry + " 的项目。我们工厂直供 " + prodEn + "，交期快并支持 24 小时 BOQ 选型核对。请问是您负责该板块采购，还是对接贵司技术部同事？";
     } else {
       // English default — strictly ZERO "Please", ZERO "I hope this email finds you well", ZERO "kindly", ZERO "just reply Catalog"
       if (track === "track1") {
-        subject = (pb.key === "valve_balance" ? "Direct HBBV Balancing Valve Supply (DN32–DN700) — " : "Direct Industrial Supply (" + pb.shortLabel + ") — ") + comp;
+        subject = (pb.key === "valve_balance" ? "Direct HBBV Balancing Valve Supply (DN32–DN700) — " : "Direct Industrial Supply (" + shortForeign + ") — ") + comp;
         foreign = greetingEn + "\n\nWe reviewed " + comp + "'s engineering projects in " + ctry + ". We supply " + prodEn + " directly from the factory with 100% pressure/QC testing and fast lead times—especially where European OEMs take 12–20 weeks.\n\nWho on your procurement or engineering team handles technical cross-checks when a backup source is needed for upcoming BOQs?" + sigEmail;
         zh = "【中文 1:1 对照 · 英语轨道一（0 个 Please · 0 废话 · 首轮不报价）】\n" + (isGulf ? "愿主赐你平安（海湾标准问候）" : "您好") + (contact ? ("，" + contact) : "") + "，\n\n看到贵司 " + comp + " 在 " + ctry + " 的工程项目。我们工厂直供 " + prodEn + "，出厂 100% 实测并解决欧美品牌 12–20 周长交期痛点。\n\n请问贵司后续项目清单需要备选方案做技术对照时，对接采购部还是工程部哪位负责人最合适？";
       } else if (track === "track2") {
@@ -218,7 +226,7 @@
       rule: "🧰 用总工对总工的平视口吻发工具链接，绝不写成推销广告，让对方自己点开体验产生技术信任。",
       en: "Sharing something our engineering team built for system designers & TAB engineers—an interactive 3D valve & hydronic system selector showing cross-sections from plant room to risers.\nNo login needed—if your engineers ever review plant schematics, curious to hear your feedback on it.",
       ru: "Делюсь инструментом, который наша инженерная команда сделала для проектировщиков и наладчиков: интерактивный 3D-разрез и подбор узлов от теплового пункта до стояков.\nРегистрация не нужна — интересно мнение ваших инженеров, насколько удобно в работе.",
-      zh: "【中文对照 · 技术平视口吻】分享一个我们工程团队为设计院和调试工程师做的 3D 剖面与水系统选型小工具，免登录即可看从机房到立管的完整剖面。欢迎贵司总工体验提意见。",
+      zh: "【中文对照 · 技术平视口吻】分享一个我们工程团队为工程咨询/顾问和调试工程师做的 3D 剖面与水系统选型小工具，免登录即可看从机房到立管的完整剖面。欢迎贵司总工体验提意见。",
     },
     {
       id: "proj_a_boq",
@@ -258,7 +266,11 @@
     },
   ];
 
-  // ===== Mount 1: Personal Sender Card + Universal 3-Track Outreach + 8 Playbooks + 6-Layer Strategy + Cross-Ref inside #email-gen =====
+  // ===== Mount 1: Consolidated Email Extras + Objections Merge + Finder Strategy Guide + Valve Xref =====
+  function isValvePipeProfile(k) {
+    return k === "valve_pump" || k === "valve_balance";
+  }
+
   function mountOutreachAndPlaybookSuite() {
     var sec = document.getElementById("email-gen");
     if (!sec || document.getElementById("v6SalesSuiteWrap")) return;
@@ -269,107 +281,85 @@
     wrap.id = "v6SalesSuiteWrap";
     wrap.style.cssText = "margin-top:14px;max-width:100%;min-width:0;box-sizing:border-box";
     wrap.innerHTML =
-      // 1. Personal Sender Card
-      '<div class="card" style="margin-bottom:12px;border:1.5px solid var(--orange);max-width:100%;min-width:0;box-sizing:border-box">'
-      + '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🪪 个人发信名片与网页邮箱设置（每位同事独立保存 · 邮件自动不含 Telegram）</h3>'
-      + '    <span class="meta-pill" style="padding:2px 8px;font-size:11.5px">直接打开网页版邮箱发信</span>'
-      + '  </div>'
-      + '  <div class="form-grid-4" style="gap:8px">'
-      + '    <input id="v6CardName" type="text" placeholder="你的英文名（如 Alex / Yusef / David）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <input id="v6CardCompany" type="text" placeholder="公司英文署名（如 FriesGo Global）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <input id="v6CardWa" type="text" placeholder="你的 WhatsApp（如 +86 138 xxxx xxxx）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <select id="v6CardWebmail" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '      <option value="copy_only">📋 仅一键复制（默认 · 不跳转网页邮箱）</option>'
-      + '      <option value="qqmail">🇨🇳 QQ 邮箱 (mail.qq.com · 自动复制正文)</option>'
-      + '      <option value="qqexmail">🇨🇳 腾讯企业邮 (自动复制正文)</option>'
-      + '      <option value="netease163">🇨🇳 网易 163 邮箱 (mail.163.com · 自动复制)</option>'
-      + '      <option value="netease">🇨🇳 网易企业邮 (自动复制正文)</option>'
-      + '      <option value="alimail">🇨🇳 阿里企业邮 (自动复制正文)</option>'
-      + '      <option value="gmail">🌐 Gmail 网页版</option>'
-      + '      <option value="outlook">🌐 Outlook 网页版</option>'
-      + '      <option value="office365">🌐 Office 365 企业邮</option>'
-      + '      <option value="zoho">🌐 Zoho Mail 网页版</option>'
-      + '      <option value="yahoo">🌐 Yahoo Mail 网页版</option>'
-      + '    </select>'
-      + '  </div>'
-      + '  <div class="pills" style="margin-top:8px;align-items:center">'
-      + '    <button type="button" class="pill primary" id="btnV6SaveSenderCard" style="min-height:28px;padding:2px 12px;font-size:12px">💾 保存我的发信名片</button>'
-      + '    <span class="src-ok" id="v6CardSavedHint">名片仅存在当前浏览器本机，团队成员各自维护互不冲突。</span>'
-      + '  </div>'
-      + '</div>'
-
-      // 2. Universal 3-Track Outreach Generator (ALL 9 Product Lines!)
-      + '<div class="card" style="margin-bottom:12px;max-width:100%;min-width:0;box-sizing:border-box">'
-      + '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🎯 3 种场景精准开发信生成（随顶部主推产品自动切换）</h3>'
-      + '    <span class="meta-pill" id="v6TrackProdBadge" style="padding:2px 8px;font-size:11.5px">全品类通用</span>'
-      + '  </div>'
-      + '  <div class="pills" id="v6TrackPills" style="margin:0 0 8px;gap:6px">'
-      + '    <button type="button" class="pill" data-v6-track="track1" aria-pressed="true" style="min-height:30px;padding:3px 10px;font-size:12px">🚀 场景1 · 直连采购/老板</button>'
-      + '    <button type="button" class="pill" data-v6-track="track2" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🔧 场景2 · 纯技术问题开场</button>'
-      + '    <button type="button" class="pill" data-v6-track="track3" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">⚡ 场景3 · 一句话快速确认</button>'
-      + '  </div>'
-      + '  <div class="form-grid-4" style="gap:8px;margin-bottom:8px">'
-      + '    <input id="v6TrCompany" type="text" placeholder="目标公司名（如 KazTeploStroy）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <input id="v6TrCountry" type="text" placeholder="目标国家（如 Kazakhstan / UAE / Belarus）" value="Kazakhstan" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <input id="v6TrEmail" type="text" placeholder="收件人邮箱或 WhatsApp 号（选填）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '    <select id="v6TrLang" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
-      + '      <option value="en">🇬🇧 English（通用/海湾自动 Assalamu Alaikum）</option>'
-      + '      <option value="ru">🇷🇺 Русский（中亚/白俄/独联体）</option>'
-      + '      <option value="ar">🇸🇦 العربية（沙特/阿联酋/埃及）</option>'
-      + '      <option value="es">🇪🇸 Español（拉美/墨西哥/秘鲁）</option>'
-      + '      <option value="vi">🇻🇳 Tiếng Việt（越南工程）</option>'
-      + '    </select>'
-      + '  </div>'
-      + '  <input id="v6TrSpec" type="text" placeholder="具体型号/竞品或场景钩子（选填，例如：Danfoss MSV-F2 DN150 / 300kPa 冷库 XPS / ASTM A325 高强螺栓）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;margin-bottom:8px">'
-      + '  <div id="v6TrGuardLine" class="v2-guard-bar lv-green" style="margin-bottom:8px;font-size:12px"></div>'
-      + '  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:100%">'
-      + '    <div style="min-width:0">'
-      + '      <div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:4px">📋 纯外文发送内容（简洁直接 · 首轮不乱报价 · 邮件不含 Telegram）</div>'
-      + '      <pre id="v6TrForeignOut" style="margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;box-sizing:border-box;font-family:inherit;min-height:110px"></pre>'
+      // 1. Personal Sender Card (folded & synced with #emSender / #emPhone)
+      '<details class="adv-drawer" id="v6SenderCardDrawer" style="margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:100%;min-width:0;box-sizing:border-box">'
+      + '  <summary style="padding:10px 14px;font-weight:800;font-size:13.5px;color:var(--brown);cursor:pointer">🪪 个人发信名片与网页邮箱设置（与上方发件人自动同步）</summary>'
+      + '  <div style="padding:12px 14px;border-top:1px dashed var(--line)">'
+      + '    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+      + '      <span class="src-ok">支持 QQ 邮箱 / 网易企业邮 / 阿里企业邮 / Gmail / Outlook 网页直达（邮件自动不含 Telegram）</span>'
       + '    </div>'
-      + '    <div style="min-width:0">'
-      + '      <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px">🇨🇳 1:1 逐句中文对照（仅供内部审核理解，发送时不复制）</div>'
-      + '      <pre id="v6TrZhOut" style="margin:0;padding:10px;border:1px dashed var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;box-sizing:border-box;font-family:inherit;min-height:110px"></pre>'
+      + '    <div class="form-grid-4" style="gap:8px">'
+      + '      <input id="v6CardName" type="text" placeholder="你的英文名（如 Alex / Yusef / David）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '      <input id="v6CardCompany" type="text" placeholder="公司英文署名（如 FriesGo Global）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '      <input id="v6CardWa" type="text" placeholder="你的 WhatsApp（如 +86 138 xxxx xxxx）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '      <select id="v6CardWebmail" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '        <option value="copy_only">📋 仅一键复制（默认 · 不跳转网页邮箱）</option>'
+      + '        <option value="qqmail">🇨🇳 QQ 邮箱 (mail.qq.com · 自动复制正文)</option>'
+      + '        <option value="qqexmail">🇨🇳 腾讯企业邮 (自动复制正文)</option>'
+      + '        <option value="netease163">🇨🇳 网易 163 邮箱 (mail.163.com · 自动复制)</option>'
+      + '        <option value="netease">🇨🇳 网易企业邮 (自动复制正文)</option>'
+      + '        <option value="alimail">🇨🇳 阿里企业邮 (自动复制正文)</option>'
+      + '        <option value="gmail">🌐 Gmail 网页版</option>'
+      + '        <option value="outlook">🌐 Outlook 网页版</option>'
+      + '        <option value="office365">🌐 Office 365 企业邮</option>'
+      + '        <option value="zoho">🌐 Zoho Mail 网页版</option>'
+      + '        <option value="yahoo">🌐 Yahoo Mail 网页版</option>'
+      + '      </select>'
+      + '    </div>'
+      + '    <div class="pills" style="margin-top:8px;align-items:center">'
+      + '      <button type="button" class="pill primary" id="btnV6SaveSenderCard" style="min-height:28px;padding:2px 12px;font-size:12px">💾 保存我的发信名片</button>'
+      + '      <span class="src-ok" id="v6CardSavedHint">名片仅存在当前浏览器本机，团队成员各自维护互不冲突。</span>'
       + '    </div>'
       + '  </div>'
-      + '  <div class="pills" style="margin-top:8px;gap:6px">'
-      + '    <button type="button" class="pill primary" id="btnV6CopyForeign" style="min-height:30px;padding:3px 12px;font-size:12px">📋 复制纯外文</button>'
-      + '    <button type="button" class="pill good-btn" id="btnV6OpenWebmail" style="min-height:30px;padding:3px 12px;font-size:12px">🌐 用网页邮箱发送</button>'
-      + '    <button type="button" class="pill" id="btnV6OpenWa" style="min-height:30px;padding:3px 12px;font-size:12px">💬 发 WhatsApp</button>'
-      + '  </div>'
-      + '</div>'
-
-      // 3. 8 Live-Reply Playbooks + 4 Zero-Please Project Templates
-      + '<div class="card" style="margin-bottom:12px;max-width:100%;min-width:0;box-sizing:border-box">'
-      + '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
-      + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🎭 8 种常见客户回复参考话术 & 4 套项目推进模板</h3>'
-      + '    <select id="v6PlaybookLang" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px;max-width:100%">'
-      + '      <option value="en">🇬🇧 English 话术</option><option value="ru">🇷🇺 Русский 话术</option>'
-      + '    </select>'
-      + '  </div>'
-      + '  <select id="v6PlaybookSel" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:13px;font-weight:700;margin-bottom:8px"></select>'
-      + '  <div id="v6PlaybookRule" class="v2-guard-bar lv-yellow" style="margin-bottom:8px;font-size:12.5px"></div>'
-      + '  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:100%">'
-      + '    <pre id="v6PlaybookForeign" style="margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;box-sizing:border-box;font-family:inherit"></pre>'
-      + '    <pre id="v6PlaybookZh" style="margin:0;padding:10px;border:1px dashed var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;box-sizing:border-box;font-family:inherit"></pre>'
-      + '  </div>'
-      + '  <div class="pills" style="margin-top:8px">'
-      + '    <button type="button" class="pill primary" id="btnV6CopyPlaybook" style="min-height:28px;padding:2px 12px;font-size:12px">📋 复制场景纯外文</button>'
-      + '    <button type="button" class="pill" id="btnV6MailPlaybook" style="min-height:28px;padding:2px 12px;font-size:12px">🌐 网页邮箱发送此回复</button>'
-      + '  </div>'
-      + '</div>'
-
-      // 4. Universal 6-Layer Acquisition Strategy Matrix (Dynamic across ALL 9 Product Lines)
-      + '<details class="adv-drawer" id="v6SixLayerDrawer" style="margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:100%;min-width:0;box-sizing:border-box">'
-      + '  <summary style="padding:10px 14px;font-weight:800;font-size:14px;color:var(--brown);cursor:pointer">🧭 按品类找大客户实操指南（下游成套厂 · 设计院 · 同行型号反查 · 工地标签）</summary>'
-      + '  <div id="v6SixLayerBody" style="padding:12px 14px;border-top:1px dashed var(--line);max-width:100%;min-width:0;box-sizing:border-box"></div>'
       + '</details>'
 
-      // 5. Interactive HBBV <-> Danfoss / IMI TA Cross-Reference & EN 558-1 Selector
-      + '<details class="adv-drawer" id="v6CrossRefDrawer" style="margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:100%;min-width:0;box-sizing:border-box">'
-      + '  <summary style="padding:10px 14px;font-weight:800;font-size:14px;color:var(--brown);cursor:pointer">📐 精密型号对照与选型工具 · HBBV (1992) ↔ Danfoss / IMI TA + EN 558-1 结构长度 & Kv 速查</summary>'
+      // 2. Universal 3-Track Outreach Generator (collapsed secondary templates)
+      + '<details class="adv-drawer" id="v6ThreeTrackDrawer" style="margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:100%;min-width:0;box-sizing:border-box">'
+      + '  <summary style="padding:10px 14px;font-weight:800;font-size:13.5px;color:var(--brown);cursor:pointer">🎯 更多开发信场景：3 套极简短开发信（随顶部主推产品自动切换）</summary>'
+      + '  <div style="padding:12px 14px;border-top:1px dashed var(--line)">'
+      + '    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+      + '      <div class="pills" id="v6TrackPills" style="margin:0;gap:6px">'
+      + '        <button type="button" class="pill" data-v6-track="track1" aria-pressed="true" style="min-height:30px;padding:3px 10px;font-size:12px">🚀 场景1 · 直连采购/老板</button>'
+      + '        <button type="button" class="pill" data-v6-track="track2" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🔧 场景2 · 纯技术问题开场</button>'
+      + '        <button type="button" class="pill" data-v6-track="track3" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">⚡ 场景3 · 一句话快速确认</button>'
+      + '      </div>'
+      + '      <span class="meta-pill" id="v6TrackProdBadge" style="padding:2px 8px;font-size:11.5px">全品类通用</span>'
+      + '    </div>'
+      + '    <div class="form-grid-4" style="gap:8px;margin-bottom:8px">'
+      + '      <input id="v6TrCompany" type="text" placeholder="目标公司名（如 KazTeploStroy）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '      <input id="v6TrCountry" type="text" placeholder="目标国家（如 Kazakhstan / UAE / Belarus）" value="Kazakhstan" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '      <input id="v6TrEmail" type="text" placeholder="收件人邮箱或 WhatsApp 号（选填）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '      <select id="v6TrLang" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:34px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px">'
+      + '        <option value="en">🇬🇧 English（通用/海湾自动 Assalamu Alaikum）</option>'
+      + '        <option value="ru">🇷🇺 Русский（中亚/白俄/独联体）</option>'
+      + '        <option value="ar">🇸🇦 العربية（沙特/阿联酋/埃及）</option>'
+      + '        <option value="es">🇪🇸 Español（拉美/墨西哥/秘鲁）</option>'
+      + '        <option value="vi">🇻🇳 Tiếng Việt（越南工程）</option>'
+      + '      </select>'
+      + '    </div>'
+      + '    <input id="v6TrSpec" type="text" placeholder="具体型号/竞品或场景钩子（选填，例如：Danfoss MSV-F2 DN150 / 300kPa 冷库 XPS / ASTM A325 高强螺栓）" style="width:100%;min-width:0;box-sizing:border-box;min-height:34px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;margin-bottom:8px">'
+      + '    <div id="v6TrGuardLine" class="v2-guard-bar lv-green" style="margin-bottom:8px;font-size:12px"></div>'
+      + '    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:100%">'
+      + '      <div style="min-width:0">'
+      + '        <div style="font-size:12px;font-weight:800;color:var(--brown);margin-bottom:4px">📋 纯外文发送内容（简洁直接 · 首轮不乱报价 · 邮件不含 Telegram）</div>'
+      + '        <pre id="v6TrForeignOut" style="margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;box-sizing:border-box;font-family:inherit;min-height:110px"></pre>'
+      + '      </div>'
+      + '      <div style="min-width:0">'
+      + '        <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px">🇨🇳 1:1 逐句中文对照（仅供内部审核理解，发送时不复制）</div>'
+      + '        <pre id="v6TrZhOut" style="margin:0;padding:10px;border:1px dashed var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;box-sizing:border-box;font-family:inherit;min-height:110px"></pre>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="pills" style="margin-top:8px;gap:6px">'
+      + '      <button type="button" class="pill primary" id="btnV6CopyForeign" style="min-height:30px;padding:3px 12px;font-size:12px">📋 复制纯外文</button>'
+      + '      <button type="button" class="pill good-btn" id="btnV6OpenWebmail" style="min-height:30px;padding:3px 12px;font-size:12px">🌐 用网页邮箱发送</button>'
+      + '      <button type="button" class="pill" id="btnV6OpenWa" style="min-height:30px;padding:3px 12px;font-size:12px">💬 发 WhatsApp</button>'
+      + '    </div>'
+      + '  </div>'
+      + '</details>'
+
+      // 3. Interactive HBBV <-> Danfoss / IMI TA Cross-Reference (auto-shown for Valve/PE Pipe profiles)
+      + '<details class="adv-drawer" id="v6CrossRefDrawer" style="margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:100%;min-width:0;box-sizing:border-box">'
+      + '  <summary style="padding:10px 14px;font-weight:800;font-size:13.5px;color:var(--brown);cursor:pointer">📐 阀门精密型号对照与选型工具 · HBBV (1992) ↔ Danfoss / IMI TA + EN 558-1 结构长度 & Kv 速查</summary>'
       + '  <div style="padding:12px 14px;border-top:1px dashed var(--line);max-width:100%;min-width:0;box-sizing:border-box">'
       + '    <div class="flag-note" style="margin:0 0 8px">严格源自 2026 版 HBBV 官方技术手册（ISO 9001:2015 <code>99225Q00464R0S</code> · B 级许可 <code>TS2713120-2029</code> · 清华设计流量压差实验台 100% 实测）。输入任意竞品型号（如 <code>MSV-F2</code>、<code>STAF</code>、<code>AFP</code>、<code>DA 516</code>）或口径（如 <code>DN150</code>、<code>DN200</code>）即时核对；其他品类支持扩展但不虚构任何参数。</div>'
       + '    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
@@ -385,27 +375,135 @@
 
     sec.appendChild(wrap);
 
-    // Load personal sender card
+    // Mount 8 Live-Reply Playbooks + 4 Project Templates inside #objections (谈判话术) above #objGrid!
+    var objSec = document.getElementById("objections");
+    var objGrid = document.getElementById("objGrid");
+    if (objSec && !document.getElementById("v6PlaybookCard")) {
+      var pbCard = document.createElement("div");
+      pbCard.id = "v6PlaybookCard";
+      pbCard.className = "card";
+      pbCard.style.cssText = "margin-bottom:14px;max-width:100%;min-width:0;box-sizing:border-box";
+      pbCard.innerHTML =
+        '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
+        + '    <h3 style="margin:0;font-size:15px;color:var(--brown)">🎭 8 种常见客户回复参考话术 & 4 套项目推进模板</h3>'
+        + '    <select id="v6PlaybookLang" style="min-height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12px;max-width:100%">'
+        + '      <option value="en">🇬🇧 English 话术</option><option value="ru">🇷🇺 Русский 话术</option>'
+        + '    </select>'
+        + '  </div>'
+        + '  <select id="v6PlaybookSel" style="width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:13px;font-weight:700;margin-bottom:8px"></select>'
+        + '  <div id="v6PlaybookRule" class="v2-guard-bar lv-yellow" style="margin-bottom:8px;font-size:12.5px"></div>'
+        + '  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:100%">'
+        + '    <pre id="v6PlaybookForeign" style="margin:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;box-sizing:border-box;font-family:inherit"></pre>'
+        + '    <pre id="v6PlaybookZh" style="margin:0;padding:10px;border:1px dashed var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%;box-sizing:border-box;font-family:inherit"></pre>'
+        + '  </div>'
+        + '  <div class="pills" style="margin-top:8px">'
+        + '    <button type="button" class="pill primary" id="btnV6CopyPlaybook" style="min-height:28px;padding:2px 12px;font-size:12px">📋 复制场景纯外文</button>'
+        + '    <button type="button" class="pill" id="btnV6MailPlaybook" style="min-height:28px;padding:2px 12px;font-size:12px">🌐 网页邮箱发送此回复</button>'
+        + '  </div>';
+      if (objGrid && objGrid.parentNode === objSec) {
+        objSec.insertBefore(pbCard, objGrid);
+      } else {
+        objSec.appendChild(pbCard);
+      }
+    }
+
+    // Mount 6-Layer Acquisition Strategy Matrix inside #lead-finder (找客户 -> 搜客工具)
+    var lfSec = document.getElementById("lead-finder");
+    if (lfSec && !document.getElementById("v6SixLayerDrawer")) {
+      var sixBox = document.createElement("details");
+      sixBox.id = "v6SixLayerDrawer";
+      sixBox.className = "adv-drawer";
+      sixBox.style.cssText = "margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);max-width:100%;min-width:0;box-sizing:border-box";
+      sixBox.innerHTML =
+        '  <summary style="padding:10px 14px;font-weight:800;font-size:14px;color:var(--brown);cursor:pointer">🧭 按品类找大客户实操指南（下游成套厂 · 工程咨询/顾问 · 同行型号反查 · 工地标签）</summary>'
+        + '  <div id="v6SixLayerBody" style="padding:12px 14px;border-top:1px dashed var(--line);max-width:100%;min-width:0;box-sizing:border-box"></div>';
+      lfSec.appendChild(sixBox);
+    }
+
+    // Load personal sender card & sync bidirectionally with #emSender / #emPhone
     var initCard = pbApi.getSenderCard();
     var cName = document.getElementById("v6CardName");
     var cCo = document.getElementById("v6CardCompany");
     var cWa = document.getElementById("v6CardWa");
     var cWm = document.getElementById("v6CardWebmail");
-    if (cName) cName.value = initCard.name || "";
+    var emSender = document.getElementById("emSender");
+    var emPhone = document.getElementById("emPhone");
+    var isSyncingCard = false;
+    if (cName) cName.value = initCard.name || (emSender && emSender.value) || "";
     if (cCo) cCo.value = initCard.company || "";
-    if (cWa) cWa.value = initCard.whatsapp || "";
+    if (cWa) cWa.value = initCard.whatsapp || (emPhone && emPhone.value) || "";
     if (cWm) cWm.value = initCard.webmailProvider || "copy_only";
+    if (emSender && !emSender.value && initCard.name) emSender.value = initCard.name;
+    if (emPhone && !emPhone.value && initCard.whatsapp) emPhone.value = initCard.whatsapp;
+
+    function pushCardToMainEmail() {
+      if (isSyncingCard) return;
+      isSyncingCard = true;
+      try {
+        pbApi.saveSenderCard({
+          name: cName ? cName.value : "",
+          company: cCo ? cCo.value : "",
+          whatsapp: cWa ? cWa.value : "",
+          webmailProvider: cWm ? cWm.value : "copy_only",
+        });
+        if (emSender && cName && cName.value.trim()) {
+          emSender.value = cName.value.trim() + (cCo && cCo.value.trim() ? (" · " + cCo.value.trim()) : "");
+          emSender.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        if (emPhone && cWa && cWa.value.trim()) {
+          emPhone.value = cWa.value.trim();
+          emPhone.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      } finally {
+        isSyncingCard = false;
+      }
+    }
+
+    if (emSender) {
+      emSender.addEventListener("input", function () {
+        if (isSyncingCard) return;
+        isSyncingCard = true;
+        try {
+          var rawS = (emSender.value || "").trim();
+          var partsS = rawS.split(/\s*·\s*/);
+          if (cName) cName.value = partsS[0] || "";
+          if (cCo && partsS.length > 1) cCo.value = partsS.slice(1).join(" · ");
+          pbApi.saveSenderCard({
+            name: cName ? cName.value : "",
+            company: cCo ? cCo.value : "",
+            whatsapp: cWa ? cWa.value : "",
+            webmailProvider: cWm ? cWm.value : "copy_only",
+          });
+          renderThreeTrack();
+        } finally {
+          isSyncingCard = false;
+        }
+      });
+    }
+    if (emPhone) {
+      emPhone.addEventListener("input", function () {
+        if (isSyncingCard) return;
+        isSyncingCard = true;
+        try {
+          if (cWa) cWa.value = (emPhone.value || "").trim();
+          pbApi.saveSenderCard({
+            name: cName ? cName.value : "",
+            company: cCo ? cCo.value : "",
+            whatsapp: cWa ? cWa.value : "",
+            webmailProvider: cWm ? cWm.value : "copy_only",
+          });
+          renderThreeTrack();
+        } finally {
+          isSyncingCard = false;
+        }
+      });
+    }
 
     var btnSaveCard = document.getElementById("btnV6SaveSenderCard");
     if (btnSaveCard) {
       btnSaveCard.addEventListener("click", function () {
-        pbApi.saveSenderCard({
-          name: cName.value,
-          company: cCo.value,
-          whatsapp: cWa.value,
-          webmailProvider: cWm.value,
-        });
-        toast("✅ 已保存你的个人发信名片与网页邮箱设置！");
+        pushCardToMainEmail();
+        toast("✅ 已保存你的个人发信名片与网页邮箱设置，并同步到上方签名！");
         renderThreeTrack();
       });
     }
@@ -532,7 +630,7 @@
         '<div style="font-size:13px;font-weight:800;color:var(--brown);margin-bottom:8px;overflow-wrap:anywhere">' + esc(pb.label) + ' <span class="meta-pill" style="padding:1px 7px;font-size:11px">' + (pb.logisticsMode === "cbm" ? "📦 轻泡货按方数（CBM）算运费" : "⚖️ 重货按吨/限重算运费") + '</span></div>'
         + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;font-size:12.5px">'
         + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>1. 下游成套厂（无竞争冲突，最易合作）：</b><ul style="margin:5px 0 0 16px;padding:0">' + pb.hostFactories.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div>'
-        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>2. 设计院、工程师与招标中标入口：</b><ul style="margin:5px 0 0 16px;padding:0">' + pb.specifiers.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><div class="src-ok" style="margin-top:5px;white-space:normal;overflow-wrap:anywhere">招标网站：' + esc(pb.tenderPortals.join(" · ")) + '</div></div>'
+        + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>2. 工程咨询/顾问、业主与招标入口：</b><ul style="margin:5px 0 0 16px;padding:0">' + pb.specifiers.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ul><div class="src-ok" style="margin-top:5px;white-space:normal;overflow-wrap:anywhere">招标网站：' + esc(pb.tenderPortals.join(" · ")) + '</div></div>'
         + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>3. 快速辨别真工厂与零售杂货店：</b><div style="margin-top:4px">' + esc(pb.physicalGate.brandLitmus) + '</div><div class="src-ok" style="margin-top:4px;white-space:normal;overflow-wrap:anywhere">看图判断：' + esc(pb.physicalGate.visualCheck) + '</div></div>'
         + '  <div class="fb-log-item" style="min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal"><b>4. 技术切入点与实事求是底线：</b><div style="margin-top:4px">' + esc(pb.engineeringHook) + '</div><div class="src-ok" style="margin-top:4px;white-space:normal;overflow-wrap:anywhere">📌 ' + esc(pb.factoryFactsNote) + '</div></div>'
         + '</div>'
@@ -587,14 +685,26 @@
       });
     }
 
-    // Re-sync when global product profile changes
+    // Re-sync when global product profile changes & auto-toggle Valve Xref visibility
+    function syncValveXrefVisibility() {
+      var xref = document.getElementById("v6CrossRefDrawer");
+      if (xref) xref.hidden = !isValvePipeProfile(getActiveProfileKey());
+    }
     var globProd = document.getElementById("globalProdProfile");
     if (globProd) {
       globProd.addEventListener("change", function () {
+        globProd.dataset.fgUserChanged = "1";
         renderThreeTrack();
         renderSixLayerStrategy();
+        syncValveXrefVisibility();
       });
     }
+    global.addEventListener("fg:profile-changed", function () {
+      renderThreeTrack();
+      renderSixLayerStrategy();
+      syncValveXrefVisibility();
+    });
+    syncValveXrefVisibility();
 
     renderThreeTrack();
     renderPlaybookCard();
@@ -678,22 +788,26 @@
     refreshQuoteV6();
   }
 
-  // ===== Mount 3: Boss Weekly 6-KPI Board (Market x Product Funnel) inside #tools =====
+  // ===== Mount 3: Boss Weekly 6-KPI Board inside #ai-ops-page (数据复盘统一收口) =====
   function renderBossKpiBoard() {
+    var aiOpsSec = document.getElementById("ai-ops-page");
     var toolsSec = document.getElementById("tools");
+    var hostSec = aiOpsSec || toolsSec;
     var pbApi = global.FG_PLAYBOOKS_V6;
-    if (!toolsSec || !pbApi) return;
+    if (!hostSec || !pbApi) return;
 
     var box = document.getElementById("v6BossKpiCard");
     if (!box) {
       box = document.createElement("details");
       box.id = "v6BossKpiCard";
       box.className = "adv-drawer";
-      box.style.cssText = "margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)";
+      box.style.cssText = "margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)";
       box.innerHTML =
         '<summary style="padding:10px 14px;font-weight:800;font-size:13.5px;color:var(--brown);cursor:pointer">📊 团队每周跟进汇总（按市场 × 产品 · 同行比例 &gt; 5% 自动提醒）</summary>'
         + '<div id="v6BossKpiBody" style="padding:12px 14px;border-top:1px dashed var(--line)"></div>';
-      toolsSec.appendChild(box);
+      hostSec.appendChild(box);
+    } else if (aiOpsSec && box.parentNode !== aiOpsSec) {
+      aiOpsSec.appendChild(box);
     }
 
     var cloudState = global.FG_CLOUD && global.FG_CLOUD.getState();

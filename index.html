@@ -712,14 +712,14 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       </div>
       <div class="mobile-more-drawer" id="mobileMoreDrawer" hidden>
         <button type="button" class="sub-tool-btn" id="btnMobileIntelWarehouse">🗄️ 全球线索库</button>
-        <button type="button" class="sub-tool-btn" id="btnMobileV3Hub">🤝 代理与合作</button>
+        <button type="button" class="sub-tool-btn" id="btnMobileV3Hub" hidden>⚙️ 合作审批与管理</button>
         <button type="button" class="sub-tool-btn" data-home-jump="market-table">🌍 市场资料（146国）</button>
         <button type="button" class="sub-tool-btn" data-home-jump="ai-ops-page">📊 数据复盘</button>
         <button type="button" class="sub-tool-btn" data-home-jump="radar-live">🏆 招投标商机</button>
         <button type="button" class="sub-tool-btn" data-home-jump="container-calc">📦 算装柜</button>
         <button type="button" class="sub-tool-btn" id="btnMobileFeedback">💬 问题反馈</button>
         <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方询价页（RFQ）</a>
-        <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 代理加入入口</a>
+        <a class="sub-tool-btn" id="lnkMobileJoin" href="join.html" target="_blank" rel="noopener">🤝 合作与申请试用</a>
       </div>
     </div>
 
@@ -728,10 +728,9 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       <button class="ws-btn" role="tab" data-ws="home" aria-selected="true"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>首页</span></button>
       <button class="ws-btn" role="tab" data-ws="social" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.5 3.5-2.5 5.5-2.5 9 0 1.8 1.2 3 2.5 3s2.5-1.2 2.5-3c0-1.2-.5-2.2-1-3 2.8 1.3 4.5 4.2 4.5 7.2A6 6 0 0 1 6 15.2C6 10.5 9.5 7 12 2z"/></svg></span><span>社媒询盘</span><span class="tab-badge" id="socialHotBadge" hidden>0</span></button>
       <button class="ws-btn" role="tab" data-ws="find" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>找客户</span></button>
-      <button class="ws-btn ws-btn-modal" type="button" id="btnTopOpenIntelWarehouse" title="自动沉淀的全部历史商机、全球买家与设计院名录、各国社媒入口"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg></span><span>全球线索库</span></button>
+      <button class="ws-btn ws-btn-modal" type="button" id="btnTopOpenIntelWarehouse" title="自动沉淀的历史招标与项目、海外企业名录与各国常用网站"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg></span><span>全球线索库</span></button>
       <button class="ws-btn" role="tab" data-ws="clients" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>客户管理</span><span class="tab-badge" id="followBadge" hidden>0</span></button>
       <button class="ws-btn" role="tab" data-ws="quote" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h8"/></svg></span><span>报价出运</span></button>
-      <button class="ws-btn ws-btn-modal" type="button" id="btnOpenV3Hub" title="海外代理协同、任务派单、社媒人工跟进与项目报备"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>代理与合作</span></button>
     </nav>
 
     <div class="sb-sub-wrap" id="sidebarSubWrap" hidden>
@@ -743,8 +742,9 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       <div class="sb-sub-title">资料与复盘</div>
       <button class="ws-btn ws-btn-quiet" role="tab" data-ws="market" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18z"/></svg></span><span>市场资料</span></button>
       <button class="ws-btn ws-btn-quiet" role="tab" data-ws="aiops" aria-selected="false"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span><span>数据复盘</span></button>
-      <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方询价页 (RFQ)</a>
-      <a class="sub-tool-btn" href="join.html" target="_blank" rel="noopener">🤝 代理加入入口 (Join)</a>
+      <a class="sub-tool-btn" href="rfq.html" target="_blank" rel="noopener">📄 买方询价页（RFQ）</a>
+      <a class="sub-tool-btn" id="lnkSidebarJoin" href="join.html" target="_blank" rel="noopener">🤝 合作与申请试用</a>
+      <button class="ws-btn ws-btn-modal" type="button" id="btnOpenV3Hub" hidden title="外部试用审批、代理与合作管理及核准产品目录"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span>⚙️ 合作审批与管理</span></button>
     </div>
   </aside>
 
@@ -810,7 +810,7 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
       <div class="stats">
         <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">今天待联系</div><div class="v" id="homeKpiToday">0</div><div class="d">今天到期的客户提醒</div></div>
         <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">已逾期</div><div class="v" id="homeKpiOverdue" style="color:var(--danger)">0</div><div class="d">超过预定跟进日期</div></div>
-        <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k">待完善资料</div><div class="v" id="homeKpiIncomplete">0</div><div class="d">缺邮箱/电话或未设跟进日</div></div>
+        <div class="stat" style="cursor:pointer" data-home-jump="client-list"><div class="k" id="homeKpiIncompleteLbl">待完善资料</div><div class="v" id="homeKpiIncomplete">0</div><div class="d" id="homeKpiIncompleteSub">缺邮箱/电话或未设跟进日</div></div>
         <div class="stat" style="cursor:pointer" data-home-jump="radar-live"><div class="k">最新商机</div><div class="v" id="homeKpiRadar"><em>…</em></div><div class="d" id="homeKpiRadarSub">正在加载最新商机…</div></div>
       </div>
 
@@ -836,6 +836,20 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
           </div>
           <div id="homeSocialPreview" style="font-size:13px;color:var(--muted)">登录成员账号后自动展示最新高意向阀门 / PE管道及工业品询盘。</div>
         </div>
+      </div>
+
+      <div class="card" id="homeNewLeadsPoolCard" style="margin-top:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <div>
+            <h3 style="margin:0">🎯 待联系新客户池（自动抓取直接送达 · 点联系锁 24 小时防撞单）</h3>
+            <div class="src-ok" style="white-space:normal;margin-top:2px" id="homeNewLeadsPoolSub">点击「领取并联系」后 24 小时内锁定归你，其他同事看到提示不会重复联系；反馈后永久锁定或释放回池。</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="pill" type="button" id="btnHomeSyncNewLeads" style="min-height:30px;padding:3px 10px;font-size:12px">⚡ 同步最新抓取客户</button>
+            <button class="pill" type="button" data-home-jump="client-list" style="min-height:30px;padding:3px 10px;font-size:12px">进入团队客户库 →</button>
+          </div>
+        </div>
+        <div id="homeNewLeadsPoolList" style="display:grid;gap:8px;margin-top:8px"></div>
       </div>
 
       <div class="card" style="margin-top:14px">
@@ -872,7 +886,7 @@ footer img{height:36px;width:auto;object-fit:contain;display:block;background:tr
 
       <details class="adv-drawer" id="homeWeeklyFunnelCard" style="margin-top:10px">
         <summary>
-          <span>📊 近 7 天跟进统计（点击展开）</span>
+          <span>📊 本机客户跟进统计（点击展开）</span>
           <span class="src-ok">按本机真实客户记录统计</span>
         </summary>
         <div class="adv-body">
@@ -2422,11 +2436,11 @@ Best regards,
           <button class="pill" type="button" data-cmode="mine" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">👤 我的跟进</button>
           <button class="pill" type="button" data-cmode="team" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">👥 团队跟进动态</button>
           <button class="pill" type="button" data-cmode="osm" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">🗃️ 免费地图待确认</button>
-          <button class="pill" type="button" data-cmode="local" aria-pressed="false" style="min-height:30px;padding:3px 10px;font-size:12px">💻 本机暂存客户</button>
         </div>
         <div class="pills" style="margin:0;gap:6px">
           <button class="pill primary" type="button" id="btnCloudNewCompany" style="min-height:28px;padding:2px 9px;font-size:12px">＋ 新增</button>
-          <button class="pill" type="button" id="btnCloudOpenMigrate" style="min-height:28px;padding:2px 9px;font-size:12px">📤 迁移</button>
+          <button class="pill" type="button" id="btnCloudOpenMigrate" style="min-height:28px;padding:2px 9px;font-size:12px">📤 导入旧数据</button>
+          <button class="pill" type="button" data-cmode="local" aria-pressed="false" title="查看未登录前保存在本浏览器的旧记录" style="min-height:28px;padding:2px 9px;font-size:11.5px;color:var(--muted)">💻 本机旧档</button>
         </div>
       </div>
     </div>
@@ -2615,7 +2629,7 @@ Best regards,
   <!-- Daily Auto-Updated Global Opportunity Intelligence Feed -->
   <section class="block" id="radar-live">
     <h2>招投标商机</h2>
-    <p class="sub">每日自动汇聚<b>世界银行中标总包商与工程设计院</b>、在投工业招标、区域基建及新建厂线索，并<b>自动归类沉淀至「全球线索库」</b>。</p>
+    <p class="sub">每日自动汇聚<b>世界银行中标总包商与工程咨询顾问</b>、在投工业招标、区域基建及新建厂线索，并<b>自动归类沉淀至「全球线索库」</b>。</p>
     <div class="card">
       <div id="rfStaleBannerWrap"></div>
       <div id="rfDeepLinkBanner" class="v2-guard-bar lv-yellow" hidden style="margin-top:8px"></div>
@@ -2635,7 +2649,7 @@ Best regards,
         <div class="pills" id="rfCatPills" style="margin:0">
           <button class="pill" type="button" data-rfcat="all" aria-pressed="true">全部 <span class="cnt" id="rfCntAll">0</span></button>
           <button class="pill" type="button" data-rfcat="award" aria-pressed="false">🏆 中标总包商 <span class="cnt" id="rfCntA">0</span></button>
-          <button class="pill" type="button" data-rfcat="design" aria-pressed="false">📐 设计院 <span class="cnt" id="rfCntD">0</span></button>
+          <button class="pill" type="button" data-rfcat="design" aria-pressed="false">📐 工程咨询/顾问 <span class="cnt" id="rfCntD">0</span></button>
           <button class="pill" type="button" data-rfcat="loan" aria-pressed="false">世行招标 <span class="cnt" id="rfCntL">0</span></button>
           <button class="pill" type="button" data-rfcat="news" aria-pressed="false">新建厂/总包线索 <span class="cnt" id="rfCntN">0</span></button>
           <button class="pill" type="button" data-rfcat="weather" aria-pressed="false">灾害与旱季 <span class="cnt" id="rfCntW">0</span></button>
@@ -2939,7 +2953,7 @@ Best regards,
 
 <footer>
   <img class="js-logo" src="favicon.png?v=3" alt="FriesGo Global">
-  <div><b>FriesGo Global · 工业品外贸系统</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">V7.0</span><span class="sr-only" hidden>v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
+  <div><b>FriesGo Global · 工业品外贸系统</b> <span class="meta-pill" id="fgBuildBadge" style="padding:1px 6px;font-size:10.5px;margin-left:4px">V7.1</span><span class="sr-only" hidden>v3.2 · Cloud Schema v7</span><br>宏观统计参考（UN Comtrade，核查日 2026-11-25）：146 国 HS84+85 机电总盘（117 国 2025 / 29 国 2024*）· 120 国工业净口径（剔除 9 类消费/算力电子）· 143 国钢材钢构（HS72+73 剔除 7201–7205）· 76 国 2026 月度 YTD + 中国海关总署 2026.01–10｜宏观口径不等同于单一产品进口规模，签约前须按具体 HS 编码复核官方税则与制裁清单｜<a href="#sources" onclick="if(window.navigateTo){navigateTo('sources');return false;}" style="color:var(--orange);font-weight:700">口径、保质期与清洗说明</a> · <a href="./terms.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">服务条款</a> · <a href="./privacy.html" target="_blank" rel="noopener" style="color:var(--orange);font-weight:700">隐私政策</a> <button type="button" class="pill" id="btnFooterFeedback" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">💬 反馈/提建议</button> <button type="button" class="pill" id="btnFooterCloudAuth" style="min-height:24px;padding:1px 8px;font-size:11.5px;margin-left:4px">🔒 成员登录</button></div>
 </footer>
   </main>
 </div>
@@ -3023,29 +3037,29 @@ Best regards,
 <script src="data/radar_feed.js"></script>
 <script src="data/trade_data.js"></script>
 <script src="data/policy_sources.js"></script>
-<script src="js/fg-core.js?v=7.0.0"></script>
+<script src="js/fg-core.js?v=7.1.0"></script>
 <script src="js/fg-country-router.js"></script>
 <script src="js/fg-i18n-catalog.js"></script>
-<script src="js/fg-channels.js?v=7.0.0"></script>
-<script src="js/fg-playbooks-v6.js?v=7.0.0"></script>
+<script src="js/fg-channels.js?v=7.1.0"></script>
+<script src="js/fg-playbooks-v6.js?v=7.1.0"></script>
 <script src="js/fg-store.js"></script>
-<script src="js/fg-cloud.js?v=7.0.0"></script>
+<script src="js/fg-cloud.js?v=7.1.0"></script>
 
 <script>
 var CN = {"United States":"美国","China":"中国","Hong Kong SAR":"中国香港","Germany":"德国","Mexico":"墨西哥","Singapore":"新加坡","South Korea":"韩国","Taiwan (Other Asia nes)":"中国台湾","Japan":"日本","United Kingdom":"英国","France":"法国","Vietnam":"越南","Netherlands":"荷兰","India":"印度","Canada":"加拿大","Malaysia":"马来西亚","Italy":"意大利","Thailand":"泰国","Poland":"波兰","Czechia":"捷克","Spain":"西班牙","Brazil":"巴西","Australia":"澳大利亚","Turkey (Türkiye)":"土耳其","Indonesia":"印度尼西亚","Saudi Arabia":"沙特阿拉伯","Belgium":"比利时","Sweden":"瑞典","Hungary":"匈牙利","Austria":"奥地利","Switzerland":"瑞士","Philippines":"菲律宾","Slovakia":"斯洛伐克","Romania":"罗马尼亚","Ireland":"爱尔兰","Denmark":"丹麦","Norway":"挪威","South Africa":"南非","Israel":"以色列","Morocco":"摩洛哥","Portugal":"葡萄牙","Finland":"芬兰","Chile":"智利","Ukraine":"乌克兰","Argentina":"阿根廷","Kazakhstan":"哈萨克斯坦","Egypt":"埃及","Colombia":"哥伦比亚","Greece":"希腊","Peru":"秘鲁","New Zealand":"新西兰","Bulgaria":"保加利亚","Qatar":"卡塔尔","Algeria":"阿尔及利亚","Uzbekistan":"乌兹别克斯坦","Pakistan":"巴基斯坦","Slovenia":"斯洛文尼亚","Serbia":"塞尔维亚","Lithuania":"立陶宛","Croatia":"克罗地亚","Nigeria":"尼日利亚","Kuwait":"科威特","Iraq":"伊拉克","Ecuador":"厄瓜多尔","Dominican Republic":"多米尼加","Guatemala":"危地马拉","Tunisia":"突尼斯","Estonia":"爱沙尼亚","Costa Rica":"哥斯达黎加","Latvia":"拉脱维亚","Azerbaijan":"阿塞拜疆","Angola":"安哥拉","Kyrgyz Republic":"吉尔吉斯斯坦","Cambodia":"柬埔寨","Luxembourg":"卢森堡","Jordan":"约旦","Bahrain":"巴林","Tanzania":"坦桑尼亚","Kenya":"肯尼亚","Armenia":"亚美尼亚","Iceland":"冰岛","Sri Lanka":"斯里兰卡","Bosnia and Herzegovina":"波黑","North Macedonia":"北马其顿","Georgia":"格鲁吉亚","El Salvador":"萨尔瓦多","Honduras":"洪都拉斯","Panama":"巴拿马","Macao":"中国澳门","Uruguay":"乌拉圭","Guyana":"圭亚那","Uganda":"乌干达","Moldova":"摩尔多瓦","Malta":"马耳他","Senegal":"塞内加尔","Papua New Guinea":"巴布亚新几内亚","Mozambique":"莫桑比克","Namibia":"纳米比亚","Cyprus":"塞浦路斯","Lebanon":"黎巴嫩","Nicaragua":"尼加拉瓜","Albania":"阿尔巴尼亚","Trinidad and Tobago":"特立尼达和多巴哥","Congo Republic":"刚果（布）","Botswana":"博茨瓦纳","Mali":"马里","Jamaica":"牙买加","Myanmar":"缅甸","Burkina Faso":"布基纳法索","Mauritius":"毛里求斯","Bahamas":"巴哈马","Rwanda":"卢旺达","Mauritania":"毛里塔尼亚","Maldives":"马尔代夫","Madagascar":"马达加斯加","Montenegro":"黑山","Brunei":"文莱","Suriname":"苏里南","Malawi":"马拉维","Fiji":"斐济","Togo":"多哥","Barbados":"巴巴多斯","Lesotho":"莱索托","Liberia":"利比里亚","Belize":"伯利兹","French Polynesia":"法属波利尼西亚","Seychelles":"塞舌尔","Cayman Islands":"开曼群岛","Yemen":"也门","Niger":"尼日尔","Andorra":"安道尔","Bermuda":"百慕大","Central African Republic":"中非","Cabo Verde":"佛得角","Antigua and Barbuda":"安提瓜和巴布达","Grenada":"格林纳达","Gambia":"冈比亚","Samoa":"萨摩亚","Sao Tome and Principe":"圣多美和普林西比","Comoros":"科摩罗","Montserrat":"蒙特塞拉特","United Arab Emirates":"阿联酋","Russia":"俄罗斯","Iran":"伊朗","Ethiopia":"埃塞俄比亚","Belarus":"白俄罗斯"};
 </script>
 <script src="js/fg-market-datasets.js"></script>
-<script src="js/fg-workbench-app.js?v=7.0.0"></script>
-<script src="js/fg-cloud-ui.js?v=7.0.0"></script>
+<script src="js/fg-workbench-app.js?v=7.1.0"></script>
+<script src="js/fg-cloud-ui.js?v=7.1.0"></script>
 <script src="js/fg-v3-client.js"></script>
-<script src="js/fg-v3-ui.js?v=7.0.0"></script>
-<script src="js/fg-valve-pipe-pro.js?v=7.0.0"></script>
-<script src="js/fg-auto-social.js?v=7.0.0"></script>
-<script src="js/fg-intel-ui.js?v=7.0.0"></script>
-<script src="js/fg-enrichment-ui.js?v=7.0.0"></script>
+<script src="js/fg-v3-ui.js?v=7.1.0"></script>
+<script src="js/fg-valve-pipe-pro.js?v=7.1.0"></script>
+<script src="js/fg-auto-social.js?v=7.1.0"></script>
+<script src="js/fg-intel-ui.js?v=7.1.0"></script>
+<script src="js/fg-enrichment-ui.js?v=7.1.0"></script>
 <script src="js/fg-win-flags.js" defer></script>
-<script src="js/fg-roi-and-outreach-ui.js?v=7.0.0"></script>
-<script src="js/fg-v6-crm-hub.js?v=7.0.0"></script>
-<script src="js/fg-sales-playbooks-ui.js?v=7.0.0"></script>
+<script src="js/fg-roi-and-outreach-ui.js?v=7.1.0"></script>
+<script src="js/fg-v6-crm-hub.js?v=7.1.0"></script>
+<script src="js/fg-sales-playbooks-ui.js?v=7.1.0"></script>
 </body>
 </html>
