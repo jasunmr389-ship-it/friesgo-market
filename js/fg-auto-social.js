@@ -1232,9 +1232,9 @@
 
     container.innerHTML =
       '<div class="fg-aiops-tabs" role="tablist" aria-label="数据复盘模块">' +
-      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "evolution" ? " active" : "") + '" data-aiops-tab="evolution">🧠 关键词与话术优化</button>' +
-      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "roi" ? " active" : "") + '" data-aiops-tab="roi">📊 平台与语种 ROI（投入产出）</button>' +
-      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "settings" ? " active" : "") + '" data-aiops-tab="settings">⚙️ 自动收集与同行设置</button>' +
+      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "evolution" ? " active" : "") + '" data-aiops-tab="evolution">🧠 搜索词与屏蔽词管理</button>' +
+      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "roi" ? " active" : "") + '" data-aiops-tab="roi">📊 各平台获客效果统计</button>' +
+      '  <button type="button" class="fg-aiops-tab' + (state.aiOpsTab === "settings" ? " active" : "") + '" data-aiops-tab="settings">⚙️ 自动抓客开关与盯同行</button>' +
       "</div>" +
       '<div id="fgAiOpsBody"></div>';
 
@@ -1271,6 +1271,9 @@
   var _homePreviewToken = "";
   async function renderHomePreview(container) {
     if (!container) return;
+    if (w.FG_CLOUD && typeof w.FG_CLOUD.ensureSessionVerified === "function") {
+      await w.FG_CLOUD.ensureSessionVerified();
+    }
     var tok = getAuthToken();
     if (!tok) {
       _homePreviewToken = "";
@@ -1380,7 +1383,9 @@
     if (spBox) renderHomePreview(spBox);
 
     if (w.FG_CLOUD && typeof w.FG_CLOUD.subscribe === "function") {
-      w.FG_CLOUD.subscribe(function () {
+      var authRefreshEvs = { login: 1, account_switched: 1, cleared: 1, totp_confirmed: 1, session_sync: 1, me: 1 };
+      w.FG_CLOUD.subscribe(function (_st, evType) {
+        if (evType && !authRefreshEvs[evType]) return;
         _homePreviewToken = "";
         var sp = d.getElementById("homeSocialPreview");
         if (sp) {

@@ -18,6 +18,8 @@
   var flushInFlight = null;
   var flushRequestedAgain = false;
   var idbQueuePromise = null;
+  var sessionVerifyPromise = null;
+  var sessionVerified = false;
   var state = {
     session: null, // { token, sessionId, expiresAt, employee, requireTotpSetup }
     syncStatus: "guest", // guest | synced | syncing | offline | error
@@ -242,6 +244,8 @@
     state.lastSyncedAt = "";
     state.lastError = reason || "";
     state.restoreFrozen = false;
+    sessionVerified = false;
+    sessionVerifyPromise = null;
     emitChange("cleared");
   }
 
@@ -412,6 +416,8 @@
           requireTotpSetup: Boolean(r.data.requireTotpSetup),
         });
         state.restoreFrozen = Boolean(r.data.restoreFrozen);
+        sessionVerified = true;
+        sessionVerifyPromise = null;
         state.syncStatus = computeHealthySyncStatus();
         state.lastSyncedAt = new Date().toISOString();
         state.lastError = "";
@@ -441,9 +447,21 @@
   }
 
   function refreshMe() {
-    if (!state.session) return Promise.resolve({ ok: false, status: 401, data: { error: "未登录" } });
-    return apiFetch("/api/auth/me", { method: "GET" }).then(function (r) {
-      if (r.ok && r.data && r.data.employee && state.session) {
+    if (!state.session) {
+      sessionVerified = true;
+      return Promise.resolve({ ok: false, status: 401, data: { error: "未登录" } });
+    }
+    if (sessionVerifyPromise) return sessionVerifyPromise;
+    var p = Promise.resolve().then(function () {
+      return apiFetch("/api/auth/me", { method: "GET", trackSync: false });
+    }).then(function (r) {
+      sessionVerified = true;
+      sessionVerifyPromise = null;
+      if (r && r.status === 401 && state.session) {
+        clearAllPrivateState((r.data && r.data.error) || "登录会话已失效，请重新登录");
+        return r;
+      }
+      if (r && r.ok && r.data && r.data.employee && state.session) {
         state.session.employee = r.data.employee;
         state.session.requireTotpSetup = Boolean(r.data.requireTotpSetup);
         state.restoreFrozen = Boolean(r.data.restoreFrozen);
@@ -452,6 +470,20 @@
         emitChange("me");
       }
       return r;
+    }, function (err) {
+      sessionVerified = true;
+      sessionVerifyPromise = null;
+      throw err;
+    });
+    sessionVerifyPromise = p;
+    return p;
+  }
+
+  function ensureSessionVerified() {
+    if (!state.session) return Promise.resolve({ ok: false, loggedIn: false });
+    if (sessionVerified) return Promise.resolve({ ok: true, loggedIn: true });
+    return refreshMe().then(function (r) {
+      return { ok: Boolean(r && r.ok && state.session), loggedIn: Boolean(state.session) };
     });
   }
 
@@ -1211,6 +1243,7 @@
     totpSetup: totpSetup,
     totpConfirm: totpConfirm,
     refreshMe: refreshMe,
+    ensureSessionVerified: ensureSessionVerified,
     logout: logout,
     changePassword: changePassword,
     listOwnSessions: listOwnSessions,

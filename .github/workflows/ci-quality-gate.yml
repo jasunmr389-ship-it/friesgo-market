@@ -153,6 +153,9 @@ jobs:
       - name: Run V6.7 Growth Intel (Maps Low-Rating, BCA Portal, EngForum & ScrapeCreators TikTok) Gate
         run: node tests/v67-growth-intel-verify.js
 
+      - name: Run V7.1 Overhaul & QA Regression (Home 24h Lock Pool, Role Gates, Folded UI & Bug Regression) Gate
+        run: node tests/v71-qa-regression-verify.js
+
       - name: Run V3.1 1A Social Assist, Watchlist, Smart Paste, Batch Import & Fact-Grounded Draft Gate
         run: node tests/v31-social-1a-verify.js
 

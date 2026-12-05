@@ -797,6 +797,49 @@
 
     renderNesting();
     renderQuickDn();
+
+    // V7.1: Auto show for Valve/PE Pipe profiles, tidy collapsed hint for general/other profiles
+    var hintBar = d.getElementById("fgValvePipeProCollapsedHint");
+    if (!hintBar) {
+      hintBar = d.createElement("div");
+      hintBar.id = "fgValvePipeProCollapsedHint";
+      hintBar.className = "v2-guard-bar";
+      hintBar.style.cssText = "margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap";
+      hintBar.innerHTML =
+        '<span>🔧 当前主推档位未选阀门/管道，已自动收起「阀门 / PE管道套管装柜与 DN/PN 换算」（不影响使用）</span>' +
+        '<button type="button" class="pill" id="btnShowValvePipePro" style="min-height:28px;padding:2px 10px;font-size:12px">展开查看阀门/管道装柜工具</button>';
+      sec.insertBefore(hintBar, card);
+      var showBtn = d.getElementById("btnShowValvePipePro");
+      if (showBtn) {
+        showBtn.addEventListener("click", function () {
+          card.hidden = false;
+          hintBar.hidden = true;
+        });
+      }
+    }
+    function syncValvePipeVisibility() {
+      var sel = d.getElementById("globalProdProfile");
+      var k = (sel && sel.value) || "";
+      if (!k || (k === "all" && (!sel || !sel.dataset.fgUserChanged))) {
+        try {
+          var saved = localStorage.getItem("friesgo_prod_profile_v1");
+          if (saved) k = saved;
+        } catch (_e) {}
+      }
+      if (!k) k = "all";
+      var isVp = k === "valve_pump" || k === "valve_balance";
+      card.hidden = !isVp;
+      hintBar.hidden = isVp;
+    }
+    var gSel = d.getElementById("globalProdProfile");
+    if (gSel) {
+      gSel.addEventListener("change", function () {
+        gSel.dataset.fgUserChanged = "1";
+        syncValvePipeVisibility();
+      });
+    }
+    w.addEventListener("fg:profile-changed", syncValvePipeVisibility);
+    syncValvePipeVisibility();
   }
 
   function initAll() {

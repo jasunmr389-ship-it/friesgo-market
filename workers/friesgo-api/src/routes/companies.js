@@ -2316,6 +2316,7 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       follow_up: { stage: "待开发", pool_stage: "verified_pool", eventOutcome: null, nextDays: 2 },
       promote_pool: { stage: cur.stage || "待开发", pool_stage: "verified_pool", eventOutcome: null, nextDays: 1 },
       claim: { stage: cur.stage === "待开发" ? "已建联" : cur.stage, pool_stage: "active", eventOutcome: null, nextDays: 1 },
+      release: { stage: "待开发", pool_stage: "verified_pool", eventOutcome: null, nextDays: 0 },
       contacted: { stage: "已建联", pool_stage: "active", eventOutcome: "sent", nextDays: 3 },
       interested: { stage: "有意向", pool_stage: "active", eventOutcome: "replied", nextDays: 2 },
       in_progress: { stage: "推进中", pool_stage: "active", eventOutcome: "replied", nextDays: 3 },
@@ -2358,15 +2359,16 @@ export async function handleCompanyRoutes(request, env, cors, url) {
       .bind(nextStage, nextPoolStage, nextOptOut, nextFollowDate, nextNote, auth.actor.id, now, compId)
       .run();
 
-    // Sync contact_locks ownership when entering active follow-up or exiting to Plan B / Peer / No-Intent
+    // Sync contact_locks ownership when entering active follow-up or exiting to Plan B / Peer / No-Intent / Release
     const activeFollowActions = new Set(["claim", "contacted", "interested", "in_progress", "quoted", "won"]);
-    const releaseLockActions = new Set(["direct_peer", "no_intent", "plan_b"]);
+    const releaseLockActions = new Set(["direct_peer", "no_intent", "plan_b", "release"]);
     let activeLockId = activeLock ? activeLock.lock_id : null;
     if (releaseLockActions.has(action) || nextOptOut !== "none") {
       await env.DB.prepare("DELETE FROM contact_locks WHERE company_id = ?").bind(compId).run();
       activeLockId = null;
     } else if (activeFollowActions.has(action) && (!activeLock || activeLock.employee_id === auth.actor.id)) {
-      const ttlSec = Math.max(60, Number((env && env.LOCK_TTL_SECONDS) || 600));
+      const claimTtlSec = Math.max(60, Number((env && env.CLAIM_LOCK_TTL_SECONDS) || 86400));
+      const ttlSec = action === "claim" ? claimTtlSec : Math.max(60, Number((env && env.LOCK_TTL_SECONDS) || 600));
       const expiresAt = addSecondsIso(ttlSec);
       const triageLockId = randomId("lck");
       const lockRes = await env.DB
