@@ -4,7 +4,7 @@
  *   - Network-First with Cache Fallback: HTML documents & data/*.json (always fresh when online, works offline on flights/expos)
  *   - Stale-While-Revalidate: same-origin JS bundles, static datasets, icons & manifest (instant repeat opens)
  */
-const CACHE_NAME = "friesgo-shell-v6.6.0";
+const CACHE_NAME = "friesgo-shell-v6.6.1";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -19,12 +19,12 @@ const PRECACHE_ASSETS = [
   "./js/fg-core.js",
   "./js/fg-country-router.js",
   "./js/fg-i18n-catalog.js",
-  "./js/fg-channels.js",
+  "./js/fg-channels.js?v=6.6.1",
   "./js/fg-playbooks-v6.js",
   "./js/fg-store.js",
   "./js/fg-cloud.js?v=6.6.0",
   "./js/fg-market-datasets.js",
-  "./js/fg-workbench-app.js",
+  "./js/fg-workbench-app.js?v=6.6.1",
   "./js/fg-cloud-ui.js?v=6.6.0",
   "./js/fg-v3-client.js",
   "./js/fg-v3-ui.js",

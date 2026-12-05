@@ -187,8 +187,12 @@ MEDIUM_INTENT_RE = re.compile(
 )
 
 SPAM_OR_COMPETITOR_RE = re.compile(
-    r"(?:subscribe\s+to\s+my\s+channel|check\s+out\s+my\s+channel|we\s+are\s+a?\s*manufacturer|"
-    r"we\s+are\s+a?\s*factory|contact\s+us\s+for\s+best\s+price|made-in-china\.com|alibaba\.com|"
+    r"(?:subscribe\s+to\s+my\s+channel|check\s+out\s+my\s+channel|"
+    r"we\s+are\s+(?:a\s+|an\s+)?(?:[\w-]+\s+){0,5}(?:manufacturer|exporter)\b|"
+    r"we\s+are\s+a?\s*factory\b|"
+    r"(?:send|email|forward)\s+(?:us\s+)?(?:your\s+)?(?:requirements|inquiry|inquiries|rfq)\s+to\b|"
+    r"contact\s+us\s+for\s+best\s+price|made-in-china\.com|alibaba\.com|"
+    r"\b(?:quran\s+tuition|online\s+tuition|tutoring\s+is\s+available|spell\s+caster|loan\s+offer)\b|"
     r"crypto|forex|bitcoin|earn\s+\$\d+|click\s+my\s+profile)",
     re.I,
 )
@@ -1292,7 +1296,7 @@ def rule_score_comment(raw_item, max_age_days=0, negative_rules=None, rule_hits=
     elif source_mode in ("ig_contractor_profile", "fb_advertiser_page"):
         grade, score = ("A", 84) if (has_ct or (has_b2b and has_ind_spec)) else ("B", 74)
         signal_kind = "b2b_entity_profile"
-    elif source_mode in ("telegram_public_channel", "linkedin_public_rfq"):
+    elif source_mode in ("telegram_public_channel", "linkedin_public_rfq", "eng_forum_rfq"):
         grade, score = ("A", 86 if has_ct else 82) if (has_b2b or has_ct or has_med) else ("B", 70)
         signal_kind = "public_rfq_channel"
     elif has_ct and (has_med or has_short_inq):
@@ -3028,6 +3032,330 @@ def harvest_linkedin_public_rfq(max_items=25, max_age_days=DEFAULT_MAX_AGE_DAYS,
     return raw_items
 
 
+ENG_FORUM_DOMAINS = ("eng-tips.com", "control.com", "practicalmachinist.com")
+ENG_FORUM_SEARCH_QUERIES = [
+    ('("replacement" OR "alternative" OR "supplier" OR "lead time") ("valve" OR "actuator" OR "pump" OR "flange")', "valve_pipe"),
+    ('("replacement" OR "supplier" OR "alternative" OR "recommend") ("transformer" OR "switchgear" OR "XLPE" OR "slurry pump")', "building_materials"),
+]
+
+
+def is_eng_forum_url(url_val):
+    low = str(url_val or "").lower()
+    return any(dom in low for dom in ENG_FORUM_DOMAINS)
+
+
+def harvest_engineering_forum_rfq(max_items=15, max_age_days=DEFAULT_MAX_AGE_DAYS, negative_rules=None, rule_hits=None):
+    """GI-008 Search-indexed engineering forum harvester (Eng-Tips / Control.com / Practical Machinist) via Tavily/Serper/Brave/RSS."""
+    raw_items = []
+    seen = set()
+    counts = {"tavily": 0, "serper": 0, "brave": 0, "rss": 0}
+    age_days = max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS))
+    now_dt = datetime.datetime.now(datetime.timezone.utc)
+    cutoff_ts = now_dt.timestamp() - age_days * 86400
+    day_slot = now_dt.timetuple().tm_yday * 4 + (now_dt.hour // 6)
+
+    def _emit_ef(title, body, link, pub_iso, default_cat, source_tag, count_key):
+        if len(raw_items) >= max_items:
+            return
+        if not is_eng_forum_url(link):
+            return
+        combined = f"{title} {body}".strip()
+        if len(combined) < 16 or is_chinese_factory_peer(combined, title):
+            return
+        if is_hr_recruiting_post(combined, title):
+            return
+        if V6_RETAIL_HARDWARE_RE.search(combined) and not V6_INDUSTRIAL_SPEC_RE.search(combined):
+            return
+        if not (REDDIT_VALVE_PIPE_RE.search(combined) or V6_INDUSTRIAL_SPEC_RE.search(combined)):
+            return
+        if negative_rules and match_dynamic_negative_rules(combined, negative_rules, scope="comment", hit_counter=rule_hits):
+            return
+        norm_u = str(link or "").split("?")[0].strip().rstrip("/").lower()
+        pid = hashlib.sha1((norm_u or f"{title}|{link}").encode("utf-8")).hexdigest()[:12]
+        if pid in seen or (norm_u and norm_u in seen):
+            return
+        seen.add(pid)
+        if norm_u:
+            seen.add(norm_u)
+        auto_country, _ = detect_country(combined, "Global")
+        auto_cat = detect_product_category(combined, default_cat)
+        clean_link = str(link or "").split("?")[0].strip()
+        raw_items.append({
+            "platform": "reddit",
+            "sourceMode": "eng_forum_rfq",
+            "watchlistHandle": source_tag,
+            "watchlistId": "",
+            "seedArmId": "",
+            "externalCommentId": f"ef_{pid}",
+            "replyCount": None,
+            "countryHint": auto_country,
+            "langHint": detect_script_lang(combined, "en"),
+            "tier": "T1",
+            "productCategory": auto_cat,
+            "authorName": "Forum Engineer",
+            "authorHandle": source_tag,
+            "authorProfileUrl": clean_link,
+            "commentText": combined[:1000],
+            "postTitle": f"[EngForum] {str(title or 'Engineering Inquiry')[:160]}",
+            "postUrl": clean_link,
+            "publishedAt": pub_iso or now_iso(),
+        })
+        counts[count_key] += 1
+
+    picked_ef = [ENG_FORUM_SEARCH_QUERIES[(day_slot + i) % len(ENG_FORUM_SEARCH_QUERIES)] for i in range(len(ENG_FORUM_SEARCH_QUERIES))]
+    site_clause = "(site:eng-tips.com OR site:control.com OR site:practicalmachinist.com)"
+
+    tavily_key = os.environ.get("TAVILY_API_KEY", "").strip()
+    if tavily_key and len(raw_items) < max_items:
+        for q_text, default_cat in picked_ef:
+            try:
+                _, tv = http_json(
+                    "https://api.tavily.com/search",
+                    method="POST",
+                    payload={
+                        "api_key": tavily_key,
+                        "query": q_text,
+                        "include_domains": list(ENG_FORUM_DOMAINS),
+                        "days": age_days,
+                        "max_results": 8,
+                        "search_depth": "basic",
+                    },
+                    timeout=18,
+                )
+                for res in (tv or {}).get("results") or []:
+                    if not isinstance(res, dict):
+                        continue
+                    _emit_ef(res.get("title") or "", res.get("content") or "", res.get("url") or "", res.get("published_date") or now_iso(), default_cat, "tavily_eng_forum", "tavily")
+            except Exception as e:
+                print(f"[INFO] EngForum Tavily query skipped: {e}")
+
+    serper_key = os.environ.get("SERPER_API_KEY", "").strip()
+    if serper_key and len(raw_items) < max_items:
+        tbs_val = "qdr:w" if age_days <= 7 else "qdr:m"
+        for q_text, default_cat in picked_ef:
+            try:
+                _, sp = http_json(
+                    "https://google.serper.dev/search",
+                    method="POST",
+                    headers={"X-API-KEY": serper_key},
+                    payload={"q": f"{site_clause} {q_text}", "num": 10, "tbs": tbs_val},
+                    timeout=15,
+                )
+                for res in (sp or {}).get("organic") or []:
+                    if not isinstance(res, dict):
+                        continue
+                    _emit_ef(res.get("title") or "", res.get("snippet") or "", res.get("link") or "", now_iso(), default_cat, "serper_eng_forum", "serper")
+            except Exception as e:
+                print(f"[INFO] EngForum Serper query skipped: {e}")
+
+    brave_key = os.environ.get("BRAVE_API_KEY", "").strip()
+    if brave_key and len(raw_items) < max_items:
+        fresh_val = "pw" if age_days <= 7 else "pm"
+        for q_text, default_cat in picked_ef:
+            try:
+                bqs = urllib.parse.urlencode({"q": f"{site_clause} {q_text}", "count": 10, "freshness": fresh_val})
+                _, br = http_json(
+                    f"https://api.search.brave.com/res/v1/web/search?{bqs}",
+                    headers={"X-Subscription-Token": brave_key, "Accept": "application/json"},
+                    timeout=15,
+                )
+                for res in ((br or {}).get("web") or {}).get("results") or []:
+                    if not isinstance(res, dict):
+                        continue
+                    _emit_ef(res.get("title") or "", res.get("description") or "", res.get("url") or "", now_iso(), default_cat, "brave_eng_forum", "brave")
+            except Exception as e:
+                print(f"[INFO] EngForum Brave query skipped: {e}")
+
+    for q_idx, (q_text, default_cat) in enumerate(picked_ef):
+        if len(raw_items) >= max_items:
+            break
+        if q_idx > 0:
+            time.sleep(0.8)
+        try:
+            qs = urllib.parse.urlencode({"q": f"{site_clause} {q_text} when:{age_days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+            xml_txt = http_text(f"https://news.google.com/rss/search?{qs}", timeout=12)
+            root = ET.fromstring(xml_txt)
+            for item in root.findall(".//item")[:10]:
+                raw_title = html.unescape(str(item.findtext("title") or "")).strip()
+                link = str(item.findtext("link") or "").strip()
+                pub_raw = str(item.findtext("pubDate") or "").strip()
+                desc = re.sub(r"<[^>]+>", " ", html.unescape(str(item.findtext("description") or ""))).strip()
+                pub_iso = now_iso()
+                if pub_raw:
+                    try:
+                        pdt = email.utils.parsedate_to_datetime(pub_raw)
+                        if pdt.tzinfo is None:
+                            pdt = pdt.replace(tzinfo=datetime.timezone.utc)
+                        if pdt.timestamp() < cutoff_ts:
+                            continue
+                        pub_iso = pdt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    except Exception:
+                        pass
+                _emit_ef(raw_title, desc, link, pub_iso, default_cat, "rss_eng_forum", "rss")
+        except Exception as e:
+            print(f"[INFO] EngForum RSS query skipped: {e}")
+
+    print(
+        f"[INFO] EngForum search harvest (tavily={counts['tavily']}, serper={counts['serper']}, "
+        f"brave={counts['brave']}, rss={counts['rss']}) collected {len(raw_items)} fresh post(s) (<= {age_days}d)"
+    )
+    return raw_items
+
+
+SCRAPECREATORS_TIKTOK_QUERIES = [
+    ("industrial valve factory", "valve_pipe"),
+    ("water pump supplier factory", "valve_pipe"),
+    ("HDPE pipe flange supplier", "valve_pipe"),
+    ("slurry pump power transformer factory", "building_materials"),
+]
+
+
+def harvest_tiktok_scrapecreators(max_items=35, max_age_days=DEFAULT_MAX_AGE_DAYS, negative_rules=None, rule_hits=None):
+    """GI-006 ScrapeCreators TikTok comment-mining harvester (<=10 req/run budget cap, comment_count>=5 pre-filter, 45s retry)."""
+    api_key = os.environ.get("SCRAPECREATORS_API_KEY", "").strip()
+    if not api_key:
+        print("[INFO] SCRAPECREATORS_API_KEY not configured; skipping ScrapeCreators TikTok harvester.")
+        return []
+
+    raw_items = []
+    seen_cids = set()
+    try:
+        max_requests = max(1, min(10, int(os.environ.get("SCRAPECREATORS_MAX_REQ", "10") or 10)))
+    except Exception:
+        max_requests = 10
+    req_count = 0
+    age_days = max(1, int(max_age_days or DEFAULT_MAX_AGE_DAYS))
+    now_dt = datetime.datetime.now(datetime.timezone.utc)
+    day_slot = now_dt.timetuple().tm_yday * 4 + (now_dt.hour // 6)
+    query_txt, default_cat = SCRAPECREATORS_TIKTOK_QUERIES[day_slot % len(SCRAPECREATORS_TIKTOK_QUERIES)]
+
+    def _sc_call(path, params):
+        nonlocal req_count
+        if req_count >= max_requests:
+            return None
+        req_count += 1
+        qs = urllib.parse.urlencode(params)
+        url = f"https://api.scrapecreators.com{path}?{qs}"
+        for attempt in range(2):
+            try:
+                _, data = http_json(url, headers={"x-api-key": api_key}, timeout=45)
+                return data if isinstance(data, dict) else {}
+            except Exception as err:
+                if attempt == 0:
+                    time.sleep(1.0)
+                    continue
+                print(f"[INFO] ScrapeCreators {path} skipped: {err}")
+                return None
+        return None
+
+    search_data = _sc_call("/v1/tiktok/search/top", {"query": query_txt})
+    if not search_data:
+        return []
+
+    candidates = (
+        search_data.get("items")
+        or search_data.get("search_item_list")
+        or search_data.get("aweme_list")
+        or search_data.get("videos")
+        or []
+    )
+    videos = []
+    seen_vurls = set()
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        aw = item.get("aweme_info") if isinstance(item.get("aweme_info"), dict) else item
+        vid = str(aw.get("aweme_id") or aw.get("id") or "").strip()
+        author_obj = aw.get("author") if isinstance(aw.get("author"), dict) else {}
+        author_uid = str(author_obj.get("unique_id") or author_obj.get("uniqueId") or "").strip()
+        vurl = str(aw.get("url") or aw.get("share_url") or (f"https://www.tiktok.com/@{author_uid}/video/{vid}" if (author_uid and vid) else "")).strip()
+        stats = aw.get("statistics") or aw.get("stats") or {}
+        try:
+            cc = int(stats.get("comment_count") or stats.get("commentCount") or 0)
+        except Exception:
+            cc = 0
+        if not vurl or vurl in seen_vurls or cc < 5:
+            continue
+        seen_vurls.add(vurl)
+        videos.append({
+            "url": vurl,
+            "title": str(aw.get("desc") or aw.get("title") or "TikTok Industrial Video")[:180],
+            "comment_count": cc,
+        })
+
+    videos.sort(key=lambda x: x["comment_count"], reverse=True)
+    for v in videos:
+        if req_count >= max_requests or len(raw_items) >= max_items:
+            break
+        cdata = _sc_call("/v1/tiktok/video/comments", {"url": v["url"]})
+        if not cdata:
+            continue
+        comments = cdata.get("comments") or cdata.get("items") or cdata.get("data") or []
+        for idx, c in enumerate(comments):
+            if not isinstance(c, dict) or len(raw_items) >= max_items:
+                break
+            txt = str(c.get("text") or c.get("content") or "").strip()
+            if not txt:
+                continue
+            user_obj = c.get("user") if isinstance(c.get("user"), dict) else {}
+            author_name = str(user_obj.get("unique_id") or user_obj.get("nickname") or c.get("author") or "TikTok User").strip()[:80]
+            cid = str(c.get("cid") or c.get("id") or hashlib.sha1(f"{v['url']}|{author_name}|{txt[:60]}".encode("utf-8", errors="ignore")).hexdigest()[:12])
+            if cid in seen_cids:
+                continue
+            if SPAM_OR_COMPETITOR_RE.search(txt) or is_chinese_factory_peer(txt, author_name) or is_hr_recruiting_post(txt, author_name) or is_supplier_self_promo(txt, author_name, platform="tiktok"):
+                continue
+            if negative_rules and match_dynamic_negative_rules(txt, negative_rules, scope="comment", hit_counter=rule_hits):
+                continue
+            seen_cids.add(cid)
+
+            pub_iso = now_iso()
+            ct_raw = c.get("create_time") or c.get("publishedAt") or ""
+            if isinstance(ct_raw, (int, float)) or (isinstance(ct_raw, str) and ct_raw.strip().isdigit()):
+                try:
+                    pub_iso = datetime.datetime.fromtimestamp(float(ct_raw), tz=datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                except Exception:
+                    pub_iso = now_iso()
+            elif isinstance(ct_raw, str) and ct_raw.strip():
+                pub_iso = ct_raw.strip()
+
+            if max_age_days and not is_within_max_age(pub_iso, age_days):
+                continue
+
+            combined_ctx = f"{txt} {v['title']}"
+            auto_country, _ = detect_country(combined_ctx, "Global")
+            auto_cat = detect_product_category(combined_ctx, default_cat)
+            try:
+                rc = int(c.get("reply_comment_total") or c.get("replyCount") or 0)
+            except Exception:
+                rc = 0
+            raw_items.append({
+                "platform": "tiktok",
+                "sourceMode": "scrapecreators_tiktok",
+                "watchlistHandle": "scrapecreators_tiktok",
+                "watchlistId": "",
+                "seedArmId": "",
+                "externalCommentId": f"sc_tt_{cid}",
+                "replyCount": rc,
+                "countryHint": auto_country,
+                "langHint": detect_script_lang(txt, "en"),
+                "tier": "T1",
+                "productCategory": auto_cat,
+                "authorName": author_name,
+                "authorHandle": author_name,
+                "authorProfileUrl": v["url"],
+                "commentText": txt[:1000],
+                "postTitle": v["title"],
+                "postUrl": v["url"],
+                "publishedAt": pub_iso,
+            })
+
+    print(
+        f"[INFO] ScrapeCreators TikTok harvest (query={query_txt!r}, reqs={req_count}/{max_requests}, "
+        f"videos={len(videos)}) collected {len(raw_items)} comment(s) (<= {age_days}d)"
+    )
+    return raw_items
+
+
 def build_tracked_rfq_link(public_url, ld):
     """Build buyer-specific 12-language tracked rfq.html reverse-funnel URL (triggers >=10s dwell WeChat radar)."""
     base = str(public_url or "https://jasunmr389-ship-it.github.io/friesgo-market").rstrip("/")
@@ -3305,6 +3633,27 @@ def run_harvest(args):
             raw_items.extend(li_rows)
             if li_rows:
                 used_platforms.append("linkedin")
+        if "reddit" in enabled_plats or "youtube" in enabled_plats:
+            ef_rows = harvest_engineering_forum_rfq(
+                max_items=15,
+                max_age_days=max_age_days,
+                negative_rules=negative_rules,
+                rule_hits=rule_hits,
+            )
+            raw_items.extend(ef_rows)
+            if ef_rows and "reddit" not in used_platforms:
+                used_platforms.append("reddit")
+        sc_rows = []
+        if "tiktok" in enabled_plats or "youtube" in enabled_plats:
+            sc_rows = harvest_tiktok_scrapecreators(
+                max_items=35,
+                max_age_days=max_age_days,
+                negative_rules=negative_rules,
+                rule_hits=rule_hits,
+            )
+            raw_items.extend(sc_rows)
+            if sc_rows and "tiktok" not in used_platforms:
+                used_platforms.append("tiktok")
         apify_rows, est_usd, budget_fused = harvest_apify_platforms(
             enabled_plats,
             watchlists,
@@ -3317,11 +3666,15 @@ def run_harvest(args):
             rule_hits=rule_hits,
             arm_metrics=arm_metrics,
         )
-        # Deduplicate LinkedIn posts across free search APIs + Apify by canonical postUrl
+        # Deduplicate LinkedIn posts & ScrapeCreators TikTok comments against Apify rows
         seen_li_post_urls = {
             str(x.get("postUrl") or "").split("?")[0].rstrip("/").lower()
             for x in raw_items
             if x.get("platform") == "linkedin" and x.get("postUrl")
+        }
+        seen_sc_tt = {
+            (str(x.get("authorHandle") or "").strip().lower(), str(x.get("commentText") or "").strip()[:80].lower())
+            for x in sc_rows
         }
         for ar in apify_rows:
             if ar.get("platform") == "linkedin":
@@ -3330,6 +3683,10 @@ def run_harvest(args):
                     continue
                 if u_key:
                     seen_li_post_urls.add(u_key)
+            if ar.get("platform") == "tiktok":
+                tt_key = (str(ar.get("authorHandle") or "").strip().lower(), str(ar.get("commentText") or "").strip()[:80].lower())
+                if tt_key in seen_sc_tt:
+                    continue
             raw_items.append(ar)
         for pl in ("tiktok", "facebook", "instagram", "linkedin"):
             if any(r.get("platform") == pl for r in apify_rows) and pl not in used_platforms:

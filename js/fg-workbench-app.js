@@ -2208,13 +2208,17 @@ function buildLeadUrls(countryEn, product){
   // 6. Competitor Authorized Distributors / Stockists in Target Country
   var qDist = encodeURIComponent('("our distributors" OR "authorized distributor" OR "stockist" OR "dealer") ' + prodExpr + ' "' + searchCountry + '" -alibaba -made-in-china');
 
+  // 7. Industrial Engineering Forums (Eng-Tips / Control.com / Practical Machinist) replacement & supplier hunting
+  var qEngForum = encodeURIComponent('(site:eng-tips.com OR site:control.com OR site:practicalmachinist.com) ' + prodExpr + ' ("replacement" OR "supplier" OR "alternative" OR "lead time" OR "recommend")');
+
   var links = [
     {label:"🌐 本地域名+找当地经销商" + (cleanTld && cleanTld !== "com" ? " (." + cleanTld + ")" : ""), url:"https://www.google.com/search?q="+qLocal+glParam},
     {label:"🗺️ Google Maps 工业区扫街", url:"https://www.google.com/maps/search/?api=1&query="+qMaps},
     {label:"🚢 ImportYeti 查美国海关提单（仅美国进口）", url:"https://www.importyeti.com/search?q="+qYeti},
     {label:"🏗️ Google 找当地 EPC / 招标", url:"https://www.google.com/search?q="+qEpc+glParam},
     {label:"👔 LinkedIn 找该国采购负责人", url:"https://www.google.com/search?q="+qLiIn+glParam},
-    {label:"🎯 竞品官网当地经销商截流", url:"https://www.google.com/search?q="+qDist+glParam}
+    {label:"🎯 竞品官网当地经销商截流", url:"https://www.google.com/search?q="+qDist+glParam},
+    {label:"🔧 硬核工程论坛找替代件/求购帖", url:"https://www.google.com/search?q="+qEngForum}
   ];
 
   // V4.0 Dual-Track Native Language Deep Search (25 languages x 12 industrial categories)
@@ -9617,6 +9621,9 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
 
   var msHideNonBuyerEl = document.getElementById("msHideNonBuyer");
   if(msHideNonBuyerEl) msHideNonBuyerEl.addEventListener("change", renderMapResults);
+  var msLowRatingOnlyEl = document.getElementById("msLowRatingOnly");
+  var msLowRatingLabelEl = document.getElementById("msLowRatingLabel");
+  if(msLowRatingOnlyEl) msLowRatingOnlyEl.addEventListener("change", renderMapResults);
 
   function openCleanManualCrmEntry(){
     navigateTo("client-list");
@@ -9643,32 +9650,51 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     if(btnPush) btnPush.hidden = (!companyLeadsCount || isGmapsResults);
     if(btnExp) btnExp.hidden = (!companyLeadsCount || isGmapsResults);
     if(termsBanner) termsBanner.hidden = !isGmapsResults;
+    if(msLowRatingLabelEl) msLowRatingLabelEl.hidden = !isGmapsResults;
+    if(!isGmapsResults && msLowRatingOnlyEl) msLowRatingOnlyEl.checked = false;
     if(!mapLeads.length){ wrap.innerHTML = ""; return; }
 
     var hideSus = !!(msHideNonBuyerEl && msHideNonBuyerEl.checked);
+    var lowRatingOnly = !!(msLowRatingOnlyEl && msLowRatingOnlyEl.checked && isGmapsResults);
     var suspectTotal = 0;
     var zoneTotal = 0;
+    var lowRatingTotal = 0;
     var indexed = mapLeads.map(function(r, idx){
       var isZone = r && r._entityKind === "zone";
       if(isZone) zoneTotal++;
       var rk = (!isZone && window.FG_FRESH) ? window.FG_FRESH.detectLeadRisk(r) : {suspect:"", suspectLabel:""};
       if(rk.suspect) suspectTotal++;
-      return {r:r, idx:idx, rk:rk, isZone:isZone};
+      var ratingNum = Number((r && r.rating) || 0);
+      var ratingCnt = Number((r && r.ratingCount) || 0);
+      var isLowRatingTarget = !isZone && isGmapsResults && ratingNum > 0 && ratingNum <= 4.0 && ratingCnt >= 3;
+      if(isLowRatingTarget) lowRatingTotal++;
+      return {r:r, idx:idx, rk:rk, isZone:isZone, isLowRatingTarget:isLowRatingTarget, ratingNum:ratingNum, ratingCnt:ratingCnt};
     }).filter(function(o){
-      return !(hideSus && (o.rk.suspect || o.isZone));
+      if(hideSus && (o.rk.suspect || o.isZone)) return false;
+      if(lowRatingOnly && !o.isLowRatingTarget) return false;
+      return true;
     });
+    if(lowRatingOnly){
+      indexed.sort(function(a, b){
+        if(a.ratingNum !== b.ratingNum) return a.ratingNum - b.ratingNum;
+        return b.ratingCnt - a.ratingCnt;
+      });
+    }
 
     var shownSlice = indexed.slice(0, 80);
     var rowsHtml = shownSlice.map(function(o){
-      var r = o.r, idx = o.idx, rk = o.rk, isZone = o.isZone;
+      var r = o.r, idx = o.idx, rk = o.rk, isZone = o.isZone, isLowRatingTarget = o.isLowRatingTarget;
       var isG = (r._source === "gmaps") || isGmapsResults;
       var safeMapHref = r.mapsUrl ? window.FG_CORE.safeHttpUrl(r.mapsUrl) : "";
       var safeWebHref = r.website ? window.FG_CORE.safeHttpUrl(r.website.indexOf("http")===0 ? r.website : ("https://" + r.website)) : "";
       var mapA = safeMapHref ? '<a target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'">🗺️</a> ' : '';
       var webA = safeWebHref ? '<a target="_blank" rel="noopener noreferrer" href="'+esc(safeWebHref)+'">'+esc(r.website.replace(/^https?:\/\/(www\.)?/,"").slice(0,26))+'</a>' : '<span class="src-ok">—</span>';
-      var susHtml = isZone
+      var lowRatingBadge = isLowRatingTarget
+        ? ' <span class="mx-warn" style="font-size:11px">🔥 低分差评截流（★'+esc(o.ratingNum)+' / '+esc(o.ratingCnt)+'评）</span>'
+        : '';
+      var susHtml = (isZone
         ? ' <span class="mx-warn" style="font-size:11px">📍 工业园区/地理线索（非单一企业）</span>'
-        : (rk.suspect ? (' <span class="mx-warn" style="font-size:11px">'+esc(rk.suspectLabel)+'</span>') : '');
+        : (rk.suspect ? (' <span class="mx-warn" style="font-size:11px">'+esc(rk.suspectLabel)+'</span>') : '')) + lowRatingBadge;
       var distHtml = (r._distKm != null && r._distKm !== "") ? (' · 距中心约 ' + esc(r._distKm) + 'km') : '';
       var qGoogle = encodeURIComponent('"' + r.company + '" ' + (r.city || window.FG_GEO.cleanCountryForPitch(r.country) || '') + (isZone ? ' companies directory factories' : ' (website OR email OR contact)'));
       var osmWaBtn = (!isG && !isZone && r.phone && window.FG_I18N_CATALOG && typeof window.FG_I18N_CATALOG.buildWhatsAppDirectLink === "function")
@@ -9681,7 +9707,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
         ? ((safeWebHref
             ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeWebHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">打开官网</a> '
             : '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜官网</a> ')
-          + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">Google 原页</a> ' : '')
+          + (safeMapHref ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">'+(isLowRatingTarget?'💬 直达差评区':'Google 原页')+'</a> ' : '')
           + '<button class="pill primary" type="button" data-map-manual-crm="1" style="min-height:26px;padding:2px 8px;font-size:11.5px">核实后手填建档</button>')
         : (isZone
           ? ('<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'" style="min-height:26px;padding:2px 7px;font-size:11.5px">搜园区企业</a> '
@@ -9701,7 +9727,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
 
     // Mobile (<=768px) vertical customer card stream (0px horizontal overflow, thumb-friendly action bar)
     var cardsHtml = shownSlice.map(function(o){
-      var r = o.r, idx = o.idx, rk = o.rk, isZone = o.isZone;
+      var r = o.r, idx = o.idx, rk = o.rk, isZone = o.isZone, isLowRatingTarget = o.isLowRatingTarget;
       var isG = (r._source === "gmaps") || isGmapsResults;
       var safeMapHref = r.mapsUrl ? window.FG_CORE.safeHttpUrl(r.mapsUrl) : "";
       var safeWebHref = r.website ? window.FG_CORE.safeHttpUrl(r.website.indexOf("http")===0 ? r.website : ("https://" + r.website)) : "";
@@ -9709,9 +9735,12 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       var srcTag = isG
         ? '<span class="meta-pill" style="padding:1px 7px;font-size:11px">Google</span>'
         : (isZone ? '<span class="meta-pill" style="padding:1px 7px;font-size:11px">园区线索</span>' : '<span class="meta-pill" style="padding:1px 7px;font-size:11px">OSM</span>');
-      var susHtml = isZone
+      var lowRatingBadge = isLowRatingTarget
+        ? ' <span class="mx-warn" style="font-size:11px">🔥 低分差评截流（★'+esc(o.ratingNum)+' / '+esc(o.ratingCnt)+'评）</span>'
+        : '';
+      var susHtml = (isZone
         ? ' <span class="mx-warn" style="font-size:11px">📍 工业园区/地理线索（非单一企业）</span>'
-        : (rk.suspect ? (' <span class="mx-warn" style="font-size:11px">'+esc(rk.suspectLabel)+'</span>') : '');
+        : (rk.suspect ? (' <span class="mx-warn" style="font-size:11px">'+esc(rk.suspectLabel)+'</span>') : '')) + lowRatingBadge;
       var metaLines = [];
       if(r.category) metaLines.push('<div><b>类型：</b>'+esc(r.category)+(r._distKm != null && r._distKm !== "" ? (' · 约 '+esc(r._distKm)+'km') : '')+'</div>');
       if(r.phone) metaLines.push('<div><b>电话：</b>'+esc(r.phone)+'</div>');
@@ -9731,7 +9760,7 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
             ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeWebHref)+'">🌐 打开官网</a>'
             : '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 搜官网</a>')
           + (safeMapHref
-            ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'">🗺️ 原页</a>'
+            ? '<a class="pill" target="_blank" rel="noopener noreferrer" href="'+esc(safeMapHref)+'">'+(isLowRatingTarget?'💬 直达差评区':'🗺️ 原页')+'</a>'
             : '<a class="pill" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q='+qGoogle+'">🔍 核实</a>')
           + '<button class="pill primary" type="button" data-map-manual-crm="1">✍️ 手填建档</button>')
         : (isZone
@@ -9754,6 +9783,9 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
       : '<p class="flag-note">数据来源：© OpenStreetMap contributors（ODbL 开源许可），内部业务建档或导出请保留署名说明。</p>';
 
     var topNotices = [];
+    if(isGmapsResults && lowRatingTotal > 0){
+      topNotices.push('<p class="flag-note" style="margin:0 0 6px;color:var(--brown);font-weight:700">🔥 已发现 '+lowRatingTotal+' 家低分高评论竞品/批发商（≤4.0★ 且 ≥3 评），勾选上方「🔥 低分差评竞品」可按评分从低到高排序，点「💬 直达差评区」接盘不满交期/缺货的当地工程客户。</p>');
+    }
     if(suspectTotal){
       topNotices.push('<p class="flag-note" style="margin:0 0 6px;color:var(--med);font-weight:700">提示：共识别出 '+suspectTotal+' 家疑似货代/物流或非工业主体'+(hideSus?'（已隐藏）':'（已标黄，可勾选上方「隐藏疑似货代/非工业主体」过滤）')+'。</p>');
     }
@@ -9762,8 +9794,10 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
     }
 
     wrap.innerHTML = topNotices.join("")
-      + '<div class="ms-table-view"><table><thead><tr><th>企业/商家名</th><th>电话</th><th>邮箱</th><th>官网</th><th>地址</th><th>操作</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
-      + '<div class="ms-card-list" aria-label="手机端客户卡片流">'+cardsHtml+'</div>'
+      + (lowRatingOnly && indexed.length === 0
+        ? '<p class="flag-note" style="padding:12px;border:1px dashed var(--line);border-radius:8px;color:var(--muted)">当前这批 Google 商户中暂无评分 ≤ 4.0★ 且评论 ≥ 3 条的低分竞品，可取消勾选或点击「加载下一页」继续排查。</p>'
+        : '<div class="ms-table-view"><table><thead><tr><th>企业/商家名</th><th>电话</th><th>邮箱</th><th>官网</th><th>地址</th><th>操作</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
+          + '<div class="ms-card-list" aria-label="手机端客户卡片流">'+cardsHtml+'</div>')
       + (indexed.length > 80 ? '<p class="flag-note">预览前 80 条（当前共 '+indexed.length+' 条'+(isGmapsResults?'':'，可导出 CSV 或送入「导入与洗名单」处理全部企业')+'）。</p>' : '')
       + footerAttr;
 
@@ -10472,6 +10506,8 @@ window.FG_CORE.safeInit("MapAndCsv", function(){
           _source: "gmaps",
           placeId: p.id || "",
           company: nm, country: country, city: city, category: cat + rt,
+          rating: typeof p.rating === "number" ? p.rating : (parseFloat(p.rating) || 0),
+          ratingCount: typeof p.userRatingCount === "number" ? p.userRatingCount : (parseInt(p.userRatingCount, 10) || 0),
           phone: p.internationalPhoneNumber || "", email: "", website: p.websiteUri || "",
           address: p.formattedAddress || "", mapsUrl: p.googleMapsUri || ""
         };

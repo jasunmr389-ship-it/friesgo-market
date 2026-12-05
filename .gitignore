@@ -15,3 +15,6 @@ workers/friesgo-cron-dispatcher/.dev.vars
 backups/
 *.sqlite
 *.sql.bak
+
+# Local private growth intelligence knowledge base (not deployed to GitHub Pages)
+docs/growth-intel/
